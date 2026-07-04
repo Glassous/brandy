@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
+import { AnimatedPortal } from './AnimatedPortal';
 
 interface AvatarCropperProps {
+  isOpen: boolean;
   imageSrc: string;
   onCrop: (blob: Blob) => void;
   onClose: () => void;
 }
 
-export function AvatarCropper({ imageSrc, onCrop, onClose }: AvatarCropperProps) {
+export function AvatarCropper({ isOpen, imageSrc, onCrop, onClose }: AvatarCropperProps) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -126,6 +128,7 @@ export function AvatarCropper({ imageSrc, onCrop, onClose }: AvatarCropperProps)
   };
 
   return (
+    <AnimatedPortal isOpen={isOpen}>
     <div className="crop-modal-overlay">
       <style>{`
         .crop-modal-overlay {
@@ -297,5 +300,6 @@ export function AvatarCropper({ imageSrc, onCrop, onClose }: AvatarCropperProps)
         </div>
       </div>
     </div>
+    </AnimatedPortal>
   );
 }

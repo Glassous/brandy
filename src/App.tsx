@@ -40,7 +40,7 @@ export default function App() {
       let depth = 0;
       while (el && depth < 3) {
         if (el.tagName === 'IFRAME') break;
-        if (el.hasAttribute('title')) {
+        if (typeof el.hasAttribute === 'function' && el.hasAttribute('title')) {
           const titleText = el.getAttribute('title');
           if (titleText) {
             el.setAttribute('data-tooltip', titleText);

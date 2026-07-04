@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useApp } from '../../contexts/AppContext';
 import { API_BASE } from '../../config';
 import { QRCodeSVG } from 'qrcode.react';
+import { SwipeNavigator } from './SwipeNavigator';
 
 export function MainLayout() {
   const { pathname } = useLocation();
@@ -37,21 +38,21 @@ export function MainLayout() {
     <div className="main-layout-container">
       <style>{`
         :root {
-          --rail-bg: var(--bg-card);
-          --rail-active-pill: rgba(51, 144, 236, 0.15);
-          --rail-active-text: var(--primary);
-          --rail-inactive-text: var(--text-secondary);
-          --rail-hover-pill: var(--hover);
-          --rail-badge-bg: var(--badge-unread);
+          --rail-bg: #1e6eb0; /* 侧栏保留明亮的品牌色（Telegram 蓝） */
+          --rail-active-pill: rgba(255, 255, 255, 0.2);
+          --rail-active-text: #ffffff;
+          --rail-inactive-text: #aadaff;
+          --rail-hover-pill: rgba(255, 255, 255, 0.1);
+          --rail-badge-bg: #e06c75;
           --rail-badge-text: #FFFFFF;
         }
 
         [data-theme="dark"] {
-          --rail-bg: var(--bg-card);
-          --rail-active-pill: rgba(82, 136, 193, 0.18);
-          --rail-active-text: var(--text);
-          --rail-inactive-text: var(--text-secondary);
-          --rail-hover-pill: var(--hover);
+          --rail-bg: #111822; /* 暗色模式侧栏保留偏深邃的品牌暗蓝 */
+          --rail-active-pill: rgba(51, 144, 236, 0.25);
+          --rail-active-text: #ffffff;
+          --rail-inactive-text: #8c9ba5;
+          --rail-hover-pill: rgba(255, 255, 255, 0.05);
           --rail-badge-bg: var(--badge-unread);
           --rail-badge-text: #FFFFFF;
         }
@@ -383,7 +384,7 @@ export function MainLayout() {
       {/* Main Content Pane */}
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, height: '100%', overflow: 'hidden' }}>
         <main className="content">
-          <Outlet />
+          <SwipeNavigator />
         </main>
       </div>
 

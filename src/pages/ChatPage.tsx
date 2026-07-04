@@ -4,8 +4,8 @@ import { ChatList } from '../components/Chat/ChatList';
 import { ChatRoom } from '../components/Chat/ChatRoom';
 import { Avatar } from '../components/shared/Avatar';
 import { CloseIcon } from '../components/shared/Icons';
+import { AnimatedPortal } from '../components/shared/AnimatedPortal';
 import { API_BASE } from '../config';
-
 export function ChatPage() {
   const {
     chats,
@@ -533,7 +533,7 @@ export function ChatPage() {
       </div>
 
       {/* Create Group Modal */}
-      {showCreateGroupModal && (
+      <AnimatedPortal isOpen={showCreateGroupModal}>
         <div className="modal-overlay" onClick={() => setShowCreateGroupModal(false)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
@@ -592,15 +592,15 @@ export function ChatPage() {
             </form>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Details Profile / Group Info Modal */}
-      {detailModalSession && (
+      <AnimatedPortal isOpen={!!detailModalSession}>
         <div className="modal-overlay" onClick={() => setDetailModalSession(null)}>
           <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '380px' }}>
             <div className="modal-header">
               <span className="modal-title">
-                {detailModalSession.is_group ? '群聊资料' : '详细资料'}
+                {detailModalSession?.is_group ? '群聊资料' : '详细资料'}
               </span>
               <button 
                 className="modal-close-btn" 
@@ -621,7 +621,7 @@ export function ChatPage() {
                   `}</style>
                   <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>正在加载详情...</span>
                 </div>
-              ) : detailModalSession.is_group && detailModalGroup ? (
+              ) : detailModalSession && detailModalSession.is_group && detailModalGroup ? (
                 <>
                   <Avatar name={detailModalGroup.name} url={detailModalGroup.avatar} size={72} fontSize={28} />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -646,7 +646,7 @@ export function ChatPage() {
                     进入群聊
                   </button>
                 </>
-              ) : !detailModalSession.is_group && detailModalUser ? (
+              ) : detailModalSession && !detailModalSession.is_group && detailModalUser ? (
                 <>
                   <Avatar name={remarks[detailModalUser.id] || detailModalUser.nickname || detailModalUser.username} url={detailModalUser.avatar} size={72} fontSize={28} />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -698,7 +698,7 @@ export function ChatPage() {
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
     </div>
   );
 }

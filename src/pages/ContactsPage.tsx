@@ -182,7 +182,7 @@ export function ContactsPage() {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg)' }}>
+    <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg)' }}>
       <style>{`
         .ct-header {
           display: flex;
@@ -329,7 +329,7 @@ export function ContactsPage() {
           color: var(--text-dim);
         }
         .ct-az-index {
-          position: fixed;
+          position: absolute;
           right: 4px;
           top: 50%;
           transform: translateY(-50%);

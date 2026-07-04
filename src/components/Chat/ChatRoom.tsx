@@ -15,7 +15,7 @@ import { ChatMediaContext, type MediaItem } from './ChatMediaContext';
 import { Folder, File, Trash2, Upload, Plus, Edit3, ArrowLeft } from 'lucide-react';
 import GameRoomModal from './GameRoomModal';
 import EmojiPicker, { Theme } from 'emoji-picker-react';
-
+import { AnimatedPortal } from '../shared/AnimatedPortal';
 interface ChatRoomProps {
 
   currentUserId: string;
@@ -3725,7 +3725,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       )}
 
       {/* Invite Friends Modal */}
-      {showInviteModal && (
+      <AnimatedPortal isOpen={showInviteModal}>
         <div className="modal-overlay" onClick={() => setShowInviteModal(false)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
@@ -3778,10 +3778,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </form>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Forward Message Modal */}
-      {showForwardModal && (
+      <AnimatedPortal isOpen={showForwardModal}>
         <div className="modal-overlay" onClick={() => setShowForwardModal(false)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
@@ -3839,7 +3839,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Right-click Floating Context Menu */}
       {contextMenu && (
@@ -3903,7 +3903,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       )}
 
       {/* Add AI Member Modal */}
-      {showAddAIModal && (
+      <AnimatedPortal isOpen={showAddAIModal}>
         <div className="modal-overlay" onClick={() => setShowAddAIModal(false)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
@@ -3946,9 +3946,9 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
       {/* Edit AI Member Modal */}
-      {editingAI && (
+      <AnimatedPortal isOpen={!!editingAI}>
         <div className="modal-overlay" onClick={() => setEditingAI(null)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
@@ -4009,11 +4009,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
     </div>
 
     {/* Game Config Modal */}
-    {showGameConfig && (
+    <AnimatedPortal isOpen={showGameConfig}>
       <div className="modal-overlay" onClick={() => setShowGameConfig(false)}>
         <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '380px' }}>
           <div className="modal-header">
@@ -4086,7 +4086,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           </div>
         </div>
       </div>
-    )}
+      </AnimatedPortal>
 
     {/* Global media viewer — navigates across ALL chat media */}
     {viewerUrl !== null && allChatMedia.length > 0 && (

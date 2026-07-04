@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../../contexts/AppContext';
+import { AnimatedPortal } from '../shared/AnimatedPortal';
 import { API_BASE } from '../../config';
 
 interface DiskItem {
@@ -135,9 +136,8 @@ export default function CloudFilePicker({ isOpen, onClose, onSelect }: CloudFile
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
+    <AnimatedPortal isOpen={isOpen}>
     <div className="modal-overlay" onClick={onClose} style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
       backdropFilter: 'blur(4px)', display: 'flex',
@@ -302,5 +302,6 @@ export default function CloudFilePicker({ isOpen, onClose, onSelect }: CloudFile
         </div>
       </div>
     </div>
+    </AnimatedPortal>
   );
 }

@@ -4,6 +4,7 @@ import { useToast } from '../components/shared/Toast';
 import COS from 'cos-js-sdk-v5';
 import { API_BASE } from '../config';
 import DiskPreview from './DiskPreview';
+import { AnimatedPortal } from '../components/shared/AnimatedPortal';
 import {
   Folder, Trash2, ArrowLeft, Upload, FolderPlus, List,
   FileImage, FileArchive, FileVideo, FileAudio, FileText, File,
@@ -1054,6 +1055,14 @@ export function DiskPage() {
           gap: 12px;
         }
 
+        .disk-header-left {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex: 1;
+          min-width: 0;
+        }
+
         .breadcrumbs {
           display: flex;
           align-items: center;
@@ -1623,9 +1632,9 @@ export function DiskPage() {
           .disk-header {
             height: auto !important;
             min-height: 48px;
-            padding: 6px 12px !important;
+            padding: 10px 12px !important;
             flex-wrap: wrap;
-            gap: 4px !important;
+            gap: 8px !important;
           }
           .back-btn {
             padding: 4px 6px;
@@ -1633,8 +1642,24 @@ export function DiskPage() {
             background: transparent;
           }
           .back-btn span { display: none; }
-          .breadcrumbs { order: 1; font-size: 13px; }
-          .header-actions { order: 2; gap: 2px; }
+          .disk-header-left {
+            width: 100%;
+            flex: 0 0 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          }
+          .breadcrumbs { order: 1; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; }
+          .top-usage-container {
+            order: 3;
+            flex: 1;
+            max-width: 100% !important;
+            padding: 4px 0 0 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            background: transparent !important;
+          }
+          .header-actions { order: 2; gap: 2px; flex-shrink: 0; }
           .header-actions .btn,
           .header-actions .btn-secondary,
           .header-actions .btn-danger {
@@ -1786,47 +1811,49 @@ export function DiskPage() {
         )}
         {/* Navigation Breadcrumbs Header & Space Usage & Controls */}
         <div className="disk-header">
-          {activeTab === 'drive' && currentFolderId && (
-            <button
-              className="back-btn"
-              onClick={() => {
-                if (breadcrumbs.length <= 1) {
-                  setCurrentFolderId(null);
-                } else {
-                  setCurrentFolderId(breadcrumbs[breadcrumbs.length - 2].id);
-                }
-              }}
-            >
-              <ArrowLeft size={14} />
-              返回上一级
-            </button>
-          )}
-
-          {activeTab === 'drive' ? (
-            <div className="breadcrumbs">
-              <span
-                className="breadcrumb-item"
-                onClick={() => { setCurrentFolderId(null); }}
+          <div className="disk-header-left">
+            {activeTab === 'drive' && currentFolderId && (
+              <button
+                className="back-btn"
+                onClick={() => {
+                  if (breadcrumbs.length <= 1) {
+                    setCurrentFolderId(null);
+                  } else {
+                    setCurrentFolderId(breadcrumbs[breadcrumbs.length - 2].id);
+                  }
+                }}
               >
-                根目录
-              </span>
-              {breadcrumbs.map((crumb) => (
-                <span key={crumb.id} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span className="breadcrumb-separator">/</span>
-                  <span
-                    className="breadcrumb-item"
-                    onClick={() => { setCurrentFolderId(crumb.id); }}
-                  >
-                    {crumb.name}
-                  </span>
+                <ArrowLeft size={14} />
+                返回上一级
+              </button>
+            )}
+
+            {activeTab === 'drive' ? (
+              <div className="breadcrumbs">
+                <span
+                  className="breadcrumb-item"
+                  onClick={() => { setCurrentFolderId(null); }}
+                >
+                  根目录
                 </span>
-              ))}
-            </div>
-          ) : (
-            <div style={{ flex: 1, fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}>
-              回收站
-            </div>
-          )}
+                {breadcrumbs.map((crumb) => (
+                  <span key={crumb.id} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span className="breadcrumb-separator">/</span>
+                    <span
+                      className="breadcrumb-item"
+                      onClick={() => { setCurrentFolderId(crumb.id); }}
+                    >
+                      {crumb.name}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div style={{ flex: 1, fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}>
+                回收站
+              </div>
+            )}
+          </div>
 
           {/* Horizontal Capacity Bar */}
           <div className="top-usage-container">
@@ -2201,7 +2228,7 @@ export function DiskPage() {
       )}
 
       {/* Modal: URL Transfer */}
-      {showUrlTransferModal && (
+      <AnimatedPortal isOpen={showUrlTransferModal}>
         <div className="modal-overlay" onClick={() => setShowUrlTransferModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title">URL 链接转存</h3>
@@ -2250,10 +2277,10 @@ export function DiskPage() {
             </form>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Modal: New Folder */}
-      {showNewFolderModal && (
+      <AnimatedPortal isOpen={showNewFolderModal}>
         <div className="modal-overlay" onClick={() => setShowNewFolderModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title">新建文件夹</h3>
@@ -2272,13 +2299,13 @@ export function DiskPage() {
             </form>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Modal: Rename */}
-      {renameTarget && (
+      <AnimatedPortal isOpen={!!renameTarget}>
         <div className="modal-overlay" onClick={() => setRenameTarget(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title">重命名「{renameTarget.name}」</h3>
+            <h3 className="modal-title">重命名「{renameTarget?.name}」</h3>
             <form onSubmit={handleRename} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <input
                 type="text"
@@ -2289,15 +2316,15 @@ export function DiskPage() {
               />
               <div className="modal-actions">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenameTarget(null)}>取消</button>
-                <button type="submit" className="btn btn-sm" disabled={!renameValue.trim() || renameValue === renameTarget.name}>确定</button>
+                <button type="submit" className="btn btn-sm" disabled={!renameValue.trim() || renameValue === renameTarget?.name}>确定</button>
               </div>
             </form>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Modal: Share */}
-      {shareTarget && (
+      <AnimatedPortal isOpen={!!shareTarget}>
         <div className="modal-overlay" onClick={() => setShareTarget(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title">分享文件</h3>
@@ -2306,8 +2333,8 @@ export function DiskPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>公开下载链接：</span>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <input type="text" readOnly value={shareTarget.url} style={{ flex: 1, fontSize: '12px', background: 'var(--hover)' }} />
-                  <button className="btn btn-sm" onClick={() => handleCopyLink(shareTarget.url!)}>复制</button>
+                  <input type="text" readOnly value={shareTarget?.url || ''} style={{ flex: 1, fontSize: '12px', background: 'var(--hover)' }} />
+                  <button className="btn btn-sm" onClick={() => handleCopyLink(shareTarget?.url || '')}>复制</button>
                 </div>
               </div>
 
@@ -2342,7 +2369,7 @@ export function DiskPage() {
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Floating Selection Action Toolbar */}
       {selectedIds.size > 0 && activeTab === 'drive' && (
@@ -2382,7 +2409,7 @@ export function DiskPage() {
       )}
 
       {/* Mobile/Tablet Action Overflow Menu */}
-      {actionMenuTarget && activeTab === 'drive' && (
+      <AnimatedPortal isOpen={!!actionMenuTarget && activeTab === 'drive'}>
         <div className="action-overlay" onClick={() => setActionMenuTarget(null)}>
           <div className="action-sheet" ref={actionMenuRef} onClick={(e) => e.stopPropagation()}>
             <div className="action-sheet-arrow" />
@@ -2435,10 +2462,10 @@ export function DiskPage() {
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
 
       {/* Modal: Target Folder Selector Tree Browser */}
-      {showFolderSelector && (
+      <AnimatedPortal isOpen={!!showFolderSelector}>
         <div className="modal-overlay" onClick={() => { setShowFolderSelector(null); setSingleActionItem(null); }}>
           <div className="modal-content" style={{ width: '460px', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px', margin: 0 }}>
@@ -2509,7 +2536,7 @@ export function DiskPage() {
             </div>
           </div>
         </div>
-      )}
+        </AnimatedPortal>
     </div>
   );
 }

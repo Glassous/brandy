@@ -768,9 +768,7 @@ export function AccountSettingsPage() {
         </div>
       </div>
 
-      {selectedImage && (
-        <AvatarCropper imageSrc={selectedImage} onCrop={handleCropComplete} onClose={() => { setSelectedImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
-      )}
+      <AvatarCropper isOpen={!!selectedImage} imageSrc={selectedImage || ''} onCrop={handleCropComplete} onClose={() => { setSelectedImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
     </div>
   );
 }
