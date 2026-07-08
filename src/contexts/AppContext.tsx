@@ -289,12 +289,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
-      const since = (!lastSyncTime || lastSyncTime < threeDaysAgo) ? threeDaysAgo : lastSyncTime;
+      const since = lastSyncTime || "";
 
       const url = isGroup
-        ? `${API_BASE}/api/groups/${friendId}/messages?since=${since}`
-        : `${API_BASE}/api/chats/${friendId}/messages?since=${since}`;
+        ? `${API_BASE}/api/groups/${friendId}/messages${since ? `?since=${since}` : ""}`
+        : `${API_BASE}/api/chats/${friendId}/messages${since ? `?since=${since}` : ""}`;
 
       const res = await fetch(url, { headers: getHeaders });
       if (res.ok) {
@@ -303,7 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const messagesToSave = serverMsgs.map(m => isGroup ? { ...m, group_id: friendId } : { ...m, friend_id: friendId });
           await db.saveMessages(messagesToSave);
           
-          const maxTime = serverMsgs.reduce((max, m) => m.created_at > max ? m.created_at : max, since);
+          const maxTime = serverMsgs.reduce((max, m) => !max || m.created_at > max ? m.created_at : max, since);
           await db.updateSyncState({
             friend_id: friendId,
             last_sync_time: maxTime,

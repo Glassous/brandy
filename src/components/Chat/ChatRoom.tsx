@@ -3735,13 +3735,13 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             <form onSubmit={handleInviteSubmit}>
               <div className="modal-body" style={{ maxHeight: '50vh' }}>
                 <div className="friends-select-list">
-                  {friends.filter(f => !groupDetail.members?.some((mb: any) => mb.id === f.id)).length === 0 ? (
+                  {friends.filter(f => !groupDetail?.members?.some((mb: any) => mb.id === f.id)).length === 0 ? (
                     <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-dim)' }}>
                       所有好友均已在群聊中。
                     </div>
                   ) : (
                     friends
-                      .filter(f => !groupDetail.members?.some((mb: any) => mb.id === f.id))
+                      .filter(f => !groupDetail?.members?.some((mb: any) => mb.id === f.id))
                       .map(f => (
                         <div
                           key={f.id}
