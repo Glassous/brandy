@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../../contexts/AppContext';
 import { API_BASE } from '../../config';
 import { QRCodeSVG } from 'qrcode.react';
