@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="cloudSVG" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+
+    <defs>
+        <linearGradient id="brandyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#D89A45"/>
+            <stop offset="55%" stop-color="#C57A3C"/>
+            <stop offset="100%" stop-color="#87413F"/>
+        </linearGradient>
+    </defs>
+
+    <path fill="url(#brandyGradient)" transform="translate(12, 38)" d="
+        M172 340
+        H340
+        C390 340 428 304 428 258
+        C428 215 395 180 351 176
+        C338 129 297 96 248 96
+        C190 96 143 138 140 194
+        C95 198 60 235 60 281
+        C60 314 83 340 116 340
+        Z"/>
+
+</svg>
