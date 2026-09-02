@@ -59,7 +59,7 @@ export function DiskPage() {
   const [items, setItems] = useState<DiskItem[]>([]);
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([]);
   const [usedSpace, setUsedSpace] = useState<number>(0);
-  const [limitSpace, setLimitSpace] = useState<number>(2 * 1024 * 1024 * 1024); // Upgrade default to 2GB
+  const [limitSpace, setLimitSpace] = useState<number>(30 * 1024 * 1024 * 1024); // 30GB
 
   const [loading, setLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -137,7 +137,7 @@ export function DiskPage() {
       if (res.ok) {
         const data = await res.json();
         setUsedSpace(data.used_space || 0);
-        setLimitSpace(data.limit_space || 500 * 1024 * 1024);
+        setLimitSpace(data.limit_space || 30 * 1024 * 1024 * 1024);
       }
     } catch { /* ignore */ }
   }, [token, getHeaders]);
@@ -2234,7 +2234,7 @@ export function DiskPage() {
             <h3 className="modal-title">URL 链接转存</h3>
             <form onSubmit={handleUrlTransfer} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                输入 HTTP/HTTPS 文件直链，系统会自动下载该文件并保存至当前文件夹目录（大小限制 2GB 以内）。
+                输入 HTTP/HTTPS 文件直链，系统会自动下载该文件并保存至当前文件夹目录（大小限制 30GB 以内）。
               </div>
               <textarea
                 value={transferUrl}

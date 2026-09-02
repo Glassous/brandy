@@ -27,7 +27,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-const DiskLimit = 2 * 1024 * 1024 * 1024 // 2GB in bytes
+const DiskLimit = 30 * 1024 * 1024 * 1024 // 30GB in bytes
 
 type TransferTask struct {
 	ID           string    `json:"id"`
@@ -372,7 +372,7 @@ func GetUploadCredential(c *gin.Context) {
 	}
 
 	if usedSpace+req.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 500MB）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 30GB）"})
 		return
 	}
 
@@ -543,7 +543,7 @@ func CompleteUploadDiskFile(c *gin.Context) {
 
 	if usedSpace+actualSize > DiskLimit {
 		_, _ = client.Object.Delete(ctx, req.CosKey)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 500MB）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 30GB）"})
 		return
 	}
 
@@ -1029,7 +1029,7 @@ func TransferDiskFile(c *gin.Context) {
 	}
 
 	if usedSpace+originItem.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（转存文件大小超过限额，限额 500MB）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（转存文件大小超过限额，限额 30GB）"})
 		return
 	}
 
@@ -1185,7 +1185,7 @@ func SaveChatFileToDisk(c *gin.Context) {
 	}
 
 	if usedSpace+req.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 500MB）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 30GB）"})
 		return
 	}
 
@@ -1731,7 +1731,7 @@ func CopyDiskItems(c *gin.Context) {
 	usedSpace, err := calculateUsedSpace(ctx, userID)
 	if err == nil {
 		if usedSpace+totalSizeToCopy > DiskLimit {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "复制失败，超出云盘存储空间限额（500MB）"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "复制失败，超出云盘存储空间限额（30GB）"})
 			return
 		}
 	}
@@ -1919,7 +1919,7 @@ func URLTransferDiskFile(c *gin.Context) {
 
 	remainingSpace := DiskLimit - usedSpace
 	if remainingSpace <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 2GB）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 30GB）"})
 		return
 	}
 

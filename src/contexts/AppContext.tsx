@@ -1,7 +1,26 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '../components/shared/Toast';
 import { API_BASE, getWsUrl } from '../config';
 import { LocalChatDB } from '../utils/indexedDB';
+
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+function getJwtExpMs(token: string): number | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof json.exp === 'number' ? json.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function isJwtExpired(token: string): boolean {
+  const expMs = getJwtExpMs(token);
+  return expMs == null || expMs <= Date.now();
+}
 
 export interface User {
   id: string;
@@ -131,6 +150,7 @@ const AppContext = createContext<AppCtx | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [user, setUser] = useState<User | null>(() => {
@@ -190,6 +210,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const reconnectRef = useRef<number | null>(null);
   const localDbRef = useRef<LocalChatDB | null>(null);
   const fetchChatsTimerRef = useRef<any>(null);
+  const tokenRef = useRef(token);
+  const logoutRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   // Manage IndexedDB connection based on logged-in user
   useEffect(() => {
@@ -216,10 +242,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Authorization: `Bearer ${token}`,
   }), [token]);
 
+  const authFetch = useCallback(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await fetch(input, init);
+    if (res.status === 401) {
+      logoutRef.current();
+    }
+    return res;
+  }, []);
+
   const fetchChats = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/chats`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/chats`, { headers: getHeaders });
       if (res.ok) setChats(await res.json());
     } catch { /* ignore */ }
   }, [token, getHeaders]);
@@ -236,7 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchFriends = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/friends`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/friends`, { headers: getHeaders });
       if (res.ok) {
         const data: Friend[] = await res.json();
         setFriends(data);
@@ -255,7 +289,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchFriendRequests = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/friends/requests`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/friends/requests`, { headers: getHeaders });
       if (res.ok) setFriendRequests(await res.json());
     } catch { /* ignore */ }
   }, [token, getHeaders]);
@@ -295,7 +329,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ? `${API_BASE}/api/groups/${friendId}/messages${since ? `?since=${since}` : ""}`
         : `${API_BASE}/api/chats/${friendId}/messages${since ? `?since=${since}` : ""}`;
 
-      const res = await fetch(url, { headers: getHeaders });
+      const res = await authFetch(url, { headers: getHeaders });
       if (res.ok) {
         const serverMsgs: Message[] = await res.json();
         if (db && serverMsgs.length > 0) {
@@ -333,7 +367,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addFriend = useCallback(async (targetUsername: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/friends/request`, {
+      const res = await authFetch(`${API_BASE}/api/friends/request`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ username: targetUsername }),
@@ -349,7 +383,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const handleFriendRequest = useCallback(async (requestId: string, status: 'accepted' | 'rejected') => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/friends/requests/${requestId}`, {
+      const res = await authFetch(`${API_BASE}/api/friends/requests/${requestId}`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({ status }),
@@ -374,7 +408,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateRemark = useCallback(async (friendId: string, remarkName: string) => {
     if (!token || !user) return;
     try {
-      const res = await fetch(`${API_BASE}/api/friends/${friendId}/remark`, {
+      const res = await authFetch(`${API_BASE}/api/friends/${friendId}/remark`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({ remark: remarkName.trim() }),
@@ -414,7 +448,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteFriend = useCallback(async (friendId: string) => {
     if (!token || !user) return;
     try {
-      const res = await fetch(`${API_BASE}/api/friends/${friendId}`, { method: 'DELETE', headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/friends/${friendId}`, { method: 'DELETE', headers: getHeaders });
       if (!res.ok) { showToast((await res.json()).error || '删除失败', 'error'); return; }
       showToast('已删除', 'success');
       setActiveChatFriendId(null);
@@ -444,7 +478,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(async (profileData: Partial<User>): Promise<boolean> => {
     if (!token || !user) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/user/profile`, {
+      const res = await authFetch(`${API_BASE}/api/user/profile`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({
@@ -483,7 +517,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const formData = new FormData();
       formData.append('avatar', file);
 
-      const res = await fetch(`${API_BASE}/api/user/avatar`, {
+      const res = await authFetch(`${API_BASE}/api/user/avatar`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -581,7 +615,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const recallMessage = useCallback(async (messageId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/chats/messages/${messageId}/recall`, {
+      const res = await authFetch(`${API_BASE}/api/chats/messages/${messageId}/recall`, {
         method: 'POST',
         headers: getHeaders,
       });
@@ -602,7 +636,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const editMessage = useCallback(async (messageId: string, newContent: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/chats/messages/${messageId}/edit`, {
+      const res = await authFetch(`${API_BASE}/api/chats/messages/${messageId}/edit`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({ content: newContent }),
@@ -624,7 +658,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createGroup = useCallback(async (name: string, members: string[]) => {
     if (!token) return null;
     try {
-      const res = await fetch(`${API_BASE}/api/groups`, {
+      const res = await authFetch(`${API_BASE}/api/groups`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ name, members }),
@@ -647,7 +681,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchGroupDetail = useCallback(async (groupId: string) => {
     if (!token) return null;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}`, { headers: getHeaders });
       if (res.ok) {
         return await res.json();
       }
@@ -658,7 +692,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateGroupName = useCallback(async (groupId: string, name: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({ name }),
@@ -681,7 +715,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addGroupMembers = useCallback(async (groupId: string, members: string[]) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/members`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/members`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ members }),
@@ -703,7 +737,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const removeGroupMember = useCallback(async (groupId: string, userId: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/members/${userId}`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/members/${userId}`, {
         method: 'DELETE',
         headers: getHeaders,
       });
@@ -725,7 +759,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addGroupAdmin = useCallback(async (groupId: string, userId: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/admins`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/admins`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ user_id: userId }),
@@ -747,7 +781,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const removeGroupAdmin = useCallback(async (groupId: string, userId: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/admins/${userId}`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/admins/${userId}`, {
         method: 'DELETE',
         headers: getHeaders,
       });
@@ -768,7 +802,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addAIMember = useCallback(async (groupId: string, name: string, personality: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/ai-members`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/ai-members`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ name, personality }),
@@ -790,7 +824,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const getAIMembers = useCallback(async (groupId: string) => {
     if (!token) return [];
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/ai-members`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/ai-members`, { headers: getHeaders });
       if (res.ok) {
         return await res.json();
       }
@@ -801,7 +835,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const removeAIMember = useCallback(async (groupId: string, aiId: string) => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/ai-members/${aiId}`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/ai-members/${aiId}`, {
         method: 'DELETE',
         headers: getHeaders,
       });
@@ -822,7 +856,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateGroupAnnouncement = useCallback(async (groupId: string, announcement: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/announcement`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/announcement`, {
         method: 'PUT',
         headers: getHeaders,
         body: JSON.stringify({ announcement }),
@@ -844,7 +878,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const dissolveGroup = useCallback(async (groupId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/dissolve`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/dissolve`, {
         method: 'DELETE',
         headers: getHeaders,
       });
@@ -867,7 +901,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const muteAllGroup = useCallback(async (groupId: string, muteAll: boolean): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/mute-all`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/mute-all`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ mute_all: muteAll }),
@@ -889,7 +923,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const muteGroupMember = useCallback(async (groupId: string, userId: string, mute: boolean): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/groups/${groupId}/mute-member`, {
+      const res = await authFetch(`${API_BASE}/api/groups/${groupId}/mute-member`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ user_id: userId, mute }),
@@ -911,7 +945,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchTrashItems = useCallback(async (): Promise<any[]> => {
     if (!token) return [];
     try {
-      const res = await fetch(`${API_BASE}/api/disk/trash`, { headers: getHeaders });
+      const res = await authFetch(`${API_BASE}/api/disk/trash`, { headers: getHeaders });
       if (res.ok) return await res.json();
     } catch { /* ignore */ }
     return [];
@@ -920,7 +954,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const restoreTrashItem = useCallback(async (itemId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/trash/${itemId}/restore`, {
+      const res = await authFetch(`${API_BASE}/api/disk/trash/${itemId}/restore`, {
         method: 'POST',
         headers: getHeaders,
       });
@@ -941,7 +975,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteTrashItemPermanently = useCallback(async (itemId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/trash/${itemId}`, {
+      const res = await authFetch(`${API_BASE}/api/disk/trash/${itemId}`, {
         method: 'DELETE',
         headers: getHeaders,
       });
@@ -962,7 +996,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearTrashPermanently = useCallback(async (): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/trash/clear`, {
+      const res = await authFetch(`${API_BASE}/api/disk/trash/clear`, {
         method: 'POST',
         headers: getHeaders,
       });
@@ -983,7 +1017,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const batchDeleteDiskItems = useCallback(async (itemIds: string[]): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/items/batch-delete`, {
+      const res = await authFetch(`${API_BASE}/api/disk/items/batch-delete`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ item_ids: itemIds }),
@@ -1005,7 +1039,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const moveDiskItems = useCallback(async (itemIds: string[], targetParentId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/items/move`, {
+      const res = await authFetch(`${API_BASE}/api/disk/items/move`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ item_ids: itemIds, target_parent_id: targetParentId }),
@@ -1027,7 +1061,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const copyDiskItems = useCallback(async (itemIds: string[], targetParentId: string): Promise<boolean> => {
     if (!token) return false;
     try {
-      const res = await fetch(`${API_BASE}/api/disk/items/copy`, {
+      const res = await authFetch(`${API_BASE}/api/disk/items/copy`, {
         method: 'POST',
         headers: getHeaders,
         body: JSON.stringify({ item_ids: itemIds, target_parent_id: targetParentId }),
@@ -1047,6 +1081,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [token, getHeaders, showToast]);
 
   const login = useCallback((newToken: string, loggedUser: User) => {
+    tokenRef.current = newToken;
     setToken(newToken);
     setUser(loggedUser);
     localStorage.setItem('token', newToken);
@@ -1055,6 +1090,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    const hadSession = !!tokenRef.current || !!localStorage.getItem('token');
+    if (!hadSession) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    tokenRef.current = null;
     wsRef.current?.close();
     wsRef.current = null;
     if (reconnectRef.current) { clearTimeout(reconnectRef.current); reconnectRef.current = null; }
@@ -1068,7 +1109,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     showToast('已登出', 'info');
-  }, [showToast]);
+    navigate('/login', { replace: true });
+  }, [showToast, navigate]);
+
+  useEffect(() => {
+    logoutRef.current = logout;
+  }, [logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (isJwtExpired(token)) {
+      logout();
+      return;
+    }
+    let timeoutId: number;
+    const schedule = () => {
+      const remaining = (getJwtExpMs(token) ?? 0) - Date.now();
+      if (remaining <= 0) {
+        logout();
+        return;
+      }
+      timeoutId = window.setTimeout(schedule, Math.min(remaining, MAX_TIMEOUT_MS));
+    };
+    schedule();
+    return () => clearTimeout(timeoutId);
+  }, [token, logout]);
 
   const deleteLocalChatHistory = useCallback(async (friendId: string, isGroup?: boolean) => {
     const db = localDbRef.current;
@@ -1251,7 +1316,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       ws.onclose = () => {
         wsRef.current = null;
-        if (token) reconnectRef.current = window.setTimeout(connect, 3000);
+        const currentToken = tokenRef.current;
+        if (!currentToken || isJwtExpired(currentToken)) {
+          if (currentToken) logoutRef.current();
+          return;
+        }
+        reconnectRef.current = window.setTimeout(connect, 3000);
       };
 
       ws.onerror = () => ws.close();
