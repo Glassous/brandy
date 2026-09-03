@@ -1745,20 +1745,21 @@ export function DiskPage() {
           .modal-content { width: calc(100% - 32px) !important; max-width: 400px; }
         }
 
-        /* VIP 徽章 (DiskPage 顶部) */
+        /* VIP 徽章 (DiskPage 顶部) - 极小卡片: 仅背景 + VIP 字样 */
         .disk-vip-badge {
           display: inline-flex;
           align-items: center;
           background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
           color: #78350f;
-          border-radius: 999px;
-          padding: 2px 8px;
-          font-size: 10px;
+          border-radius: 3px;
+          padding: 1px 5px;
+          font-size: 9px;
           font-weight: 700;
-          border: 1px solid rgba(245, 158, 11, 0.4);
+          line-height: 1.5;
+          flex-shrink: 0;
         }
 
-        /* 超支 / 升级 banner */
+        /* 超支 banner */
         .quota-over-banner {
           margin-top: 6px;
           padding: 6px 10px;
@@ -1769,25 +1770,6 @@ export function DiskPage() {
           font-weight: 600;
           border: 1px solid rgba(220, 38, 38, 0.3);
         }
-        .quota-vip-banner {
-          margin-top: 6px;
-          padding: 5px 10px;
-          border-radius: 6px;
-          background: linear-gradient(135deg, rgba(254, 243, 199, 0.6), rgba(253, 230, 138, 0.4));
-          color: #92400e;
-          font-size: 11px;
-          font-weight: 600;
-          border: 1px solid rgba(245, 158, 11, 0.35);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-        .quota-vip-banner a {
-          color: #b45309;
-          text-decoration: none;
-          font-weight: 700;
-        }
-        .quota-vip-banner a:hover { text-decoration: underline; }
 
         /* trash 列表 剩余天数列 */
         .item-remaining-col { font-size: 12px; }
@@ -1924,44 +1906,41 @@ export function DiskPage() {
             )}
           </div>
 
-          {/* Capacity Bar (主盘 + 回收站) */}
+          {/* Capacity Bar (文件页显示主盘 / 回收站页显示回收站) */}
           <div className="top-usage-container">
-            <div className="usage-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="top-usage-text">
-                主盘: {formatBytes(usedSpace)} / {formatBytes(limitSpace)}
+            {activeTab === 'drive' ? (
+              <>
+                <div className="usage-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="top-usage-text">
+                    主盘: {formatBytes(usedSpace)} / {formatBytes(limitSpace)}
+                    {overSpace > 0 && (
+                      <span style={{ color: '#dc2626', marginLeft: 6 }}>⚠ 超出 {formatBytes(overSpace)}</span>
+                    )}
+                  </span>
+                  {diskLevel === 'vip' && (
+                    <span className="disk-vip-badge">VIP</span>
+                  )}
+                </div>
+                <div className="top-progress-container" title={`主盘已使用 ${Math.min(usagePercent, 100).toFixed(1)}%`}>
+                  <div
+                    className="top-progress-fill"
+                    style={{
+                      width: `${Math.min(usagePercent, 100)}%`,
+                      backgroundColor: overSpace > 0 ? '#dc2626' : getProgressColor(),
+                    }}
+                  />
+                </div>
                 {overSpace > 0 && (
-                  <span style={{ color: '#dc2626', marginLeft: 6 }}>⚠ 超出 {formatBytes(overSpace)}</span>
+                  <div className="quota-over-banner">
+                    您当前超出当前等级配额 {formatBytes(overSpace)}，无法上传新文件，请删除部分文件或重新激活 VIP
+                  </div>
                 )}
-              </span>
-              {diskLevel === 'vip' && (
-                <span className="disk-vip-badge">VIP</span>
-              )}
-            </div>
-            <div className="top-progress-container" title={`主盘已使用 ${Math.min(usagePercent, 100).toFixed(1)}%`}>
-              <div
-                className="top-progress-fill"
-                style={{
-                  width: `${Math.min(usagePercent, 100)}%`,
-                  backgroundColor: overSpace > 0 ? '#dc2626' : getProgressColor(),
-                }}
-              />
-            </div>
-            {/* 回收站用量 */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
-              <span className="top-usage-text" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+              </>
+            ) : (
+              /* 回收站用量 (仅回收站页显示) */
+              <span className="top-usage-text">
                 回收站: {formatBytes(recycleUsed)} / {formatBytes(recycleLimit)} · {recycleDays} 天自动清除
               </span>
-            </div>
-            {overSpace > 0 && (
-              <div className="quota-over-banner">
-                您当前超出当前等级配额 {formatBytes(overSpace)}，无法上传新文件，请删除部分文件或重新激活 VIP
-              </div>
-            )}
-            {diskLevel === 'free' && (
-              <div className="quota-vip-banner">
-                <span>升级 VIP 解锁更大云盘</span>
-                <a href="/profile/account?tab=vip&action=redeem">立即激活 →</a>
-              </div>
             )}
           </div>
 
