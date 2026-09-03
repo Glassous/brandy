@@ -492,6 +492,39 @@ export function AccountSettingsPage() {
           .ac-sidebar { width:100%; border-right:none; border-bottom:1px solid var(--border); flex-direction:row; overflow-x:auto; padding:8px; }
           .ac-tab-btn { padding:8px 12px; font-size:13px; }
         }
+
+        /* 激活 VIP 邀请码弹窗 */
+        .vip-redeem-modal-mask {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.45);
+          backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 1000;
+        }
+        .vip-redeem-modal {
+          background: var(--bg-card);
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          padding: 22px;
+          width: 360px;
+          max-width: calc(100vw - 40px);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+          animation: vipRedeemModalIn 0.18s ease-out;
+        }
+        .vip-redeem-modal h3 {
+          margin: 0 0 8px;
+          font-size: 17px;
+          font-weight: 700;
+          color: var(--text);
+        }
+        @keyframes vipRedeemModalIn {
+          from { opacity: 0; transform: translateY(10px) scale(0.97); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
       `}</style>
       <div className="ac-header">
         <Link to="/profile" className="ac-back-btn" title="返回设置">
