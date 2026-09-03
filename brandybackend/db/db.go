@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-redis/redis/v8"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -15,6 +16,20 @@ var (
 	MongoClient *mongo.Client
 	MongoDB     *mongo.Database
 	RedisClient *redis.Client
+)
+
+// 集合名常量(集中管理避免拼写错误)
+const (
+	CollUsers           = "users"
+	CollGroups          = "groups"
+	CollMessages        = "messages"
+	CollDiskItems       = "disk_items"
+	CollFriends         = "friends"
+	CollFriendRequests  = "friend_requests"
+	CollStickers        = "stickers"
+	CollSystemSettings  = "system_settings"
+	CollInviteCodes     = "invite_codes"
+	CollAppVersions     = "app_versions"
 )
 
 func InitDB() {
@@ -67,4 +82,49 @@ func InitDB() {
 	}
 
 	log.Printf("Successfully connected to Redis: %s", redisAddr)
+
+	// 3. Create collections and indices for new features
+	ensureCollections(ctx)
+}
+
+func ensureCollections(ctx context.Context) {
+	names, err := MongoDB.ListCollectionNames(ctx, bson.M{})
+	if err != nil {
+		log.Printf("[WARN] failed to list collections: %v", err)
+		return
+	}
+	have := make(map[string]bool, len(names))
+	for _, n := range names {
+		have[n] = true
+	}
+	createIfMissing := func(name string) {
+		if !have[name] {
+			// Create the collection explicitly so it appears in MongoDB
+			if err := MongoDB.CreateCollection(ctx, name); err != nil {
+				// race condition (someone else created it concurrently) is non-fatal
+				cmdErr, ok := err.(mongo.CommandError)
+				if ok && cmdErr.Code == 48 {
+					return // already exists
+				}
+				log.Printf("[WARN] failed to create collection %s: %v", name, err)
+				return
+			}
+			log.Printf("[INFO] created collection: %s", name)
+		}
+	}
+
+	createIfMissing(CollSystemSettings)
+	createIfMissing(CollInviteCodes)
+
+	// invite_codes.code unique index
+	_, _ = MongoDB.Collection(CollInviteCodes).Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "code", Value: 1}},
+		Options: options.Index().SetUnique(true).SetName("idx_code_unique"),
+	})
+
+	// disk_items is_deleted (used by recycle cleaner)
+	_, _ = MongoDB.Collection(CollDiskItems).Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "deleted_at", Value: 1}},
+		Options: options.Index().SetName("idx_deleted_at").SetSparse(true),
+	})
 }

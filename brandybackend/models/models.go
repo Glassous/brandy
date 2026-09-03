@@ -24,6 +24,11 @@ type User struct {
 	City               string             `bson:"city" json:"city"`
 	Website            string             `bson:"website" json:"website"`
 	Job                string             `bson:"job" json:"job"`
+	// 新增 VIP 字段
+	IsVIP         bool       `bson:"is_vip,omitempty" json:"is_vip,omitempty"`
+	VIPExpiresAt  *time.Time `bson:"vip_expires_at,omitempty" json:"vip_expires_at,omitempty"`
+	// VIP 操作审计（仅记最后一次变更时间）
+	VIPUpdatedAt  *time.Time `bson:"vip_updated_at,omitempty" json:"vip_updated_at,omitempty"`
 }
 
 type Friend struct {
@@ -80,23 +85,28 @@ type Group struct {
 
 // REST request/response shapes helper
 type UserResponse struct {
-	ID                 string    `json:"id"`
-	Username           string    `json:"username"`
-	Nickname           string    `json:"nickname"`
-	Avatar             string    `json:"avatar"`
-	CustomTransferPath string    `json:"custom_transfer_path"`
-	IsAI               bool      `json:"is_ai,omitempty"`
-	Role               string    `json:"role,omitempty"`
-	DiskUsed           *int64    `json:"disk_used,omitempty"`
-	DiskLimit          *int64    `json:"disk_limit,omitempty"`
-	CreatedAt          time.Time `json:"created_at"`
-	Bio                string    `json:"bio"`
-	Gender             string    `json:"gender"`
-	Birthday           string    `json:"birthday"`
-	Country            string    `json:"country"`
-	City               string    `json:"city"`
-	Website            string    `json:"website"`
-	Job                string    `json:"job"`
+	ID                 string     `json:"id"`
+	Username           string     `json:"username"`
+	Nickname           string     `json:"nickname"`
+	Avatar             string     `json:"avatar"`
+	Email              string     `json:"email,omitempty"`
+	CustomTransferPath string     `json:"custom_transfer_path"`
+	IsAI               bool       `json:"is_ai,omitempty"`
+	Role               string     `json:"role,omitempty"`
+	IsVIP              bool       `json:"is_vip,omitempty"`
+	VIPExpiresAt       *time.Time `json:"vip_expires_at,omitempty"`
+	DiskUsed           *int64     `json:"disk_used,omitempty"`
+	DiskLimit          *int64     `json:"disk_limit,omitempty"`
+	RecycleUsed        *int64     `json:"recycle_used,omitempty"`
+	RecycleLimit       *int64     `json:"recycle_limit,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	Bio                string     `json:"bio"`
+	Gender             string     `json:"gender"`
+	Birthday           string     `json:"birthday"`
+	Country            string     `json:"country"`
+	City               string     `json:"city"`
+	Website            string     `json:"website"`
+	Job                string     `json:"job"`
 }
 
 type GroupResponse struct {
@@ -232,6 +242,32 @@ type AppVersion struct {
 	ForceUpdate             bool               `bson:"force_update" json:"force_update"`
 	MinSupportedVersionCode int                `bson:"min_supported_version_code" json:"min_supported_version_code"`
 	CreatedAt               time.Time          `bson:"created_at" json:"created_at"`
+}
+
+// 邀请码(用户端 VIP 兑换使用)
+type InviteCode struct {
+	ID             primitive.ObjectID  `bson:"_id,omitempty" json:"id"`
+	Code           string              `bson:"code" json:"code"`
+	DurationMonths int                 `bson:"duration_months" json:"duration_months"` // 0=永久卡，>0 月数
+	CreatedBy      primitive.ObjectID  `bson:"created_by" json:"created_by"`
+	CreatedAt      time.Time           `bson:"created_at" json:"created_at"`
+	UsedBy         *primitive.ObjectID `bson:"used_by,omitempty" json:"used_by,omitempty"`
+	UsedAt         *time.Time          `bson:"used_at,omitempty" json:"used_at,omitempty"`
+	Revoked        bool                `bson:"revoked" json:"revoked"`
+}
+
+// 系统设置(管理员可覆盖的额度配置)
+type SystemSetting struct {
+	ID                     primitive.ObjectID `bson:"_id,omitempty" json:"id"`
+	// 字段为空时使用 utils 中的写死默认值
+	FreeMainQuotaBytes     int64              `bson:"free_main_quota_bytes,omitempty" json:"free_main_quota_bytes,omitempty"`
+	VIPMainQuotaBytes      int64              `bson:"vip_main_quota_bytes,omitempty" json:"vip_main_quota_bytes,omitempty"`
+	FreeRecycleQuotaBytes  int64              `bson:"free_recycle_quota_bytes,omitempty" json:"free_recycle_quota_bytes,omitempty"`
+	VIPRecycleQuotaBytes   int64              `bson:"vip_recycle_quota_bytes,omitempty" json:"vip_recycle_quota_bytes,omitempty"`
+	FreeRecycleDays        int                `bson:"free_recycle_days,omitempty" json:"free_recycle_days,omitempty"`
+	VIPRecycleDays         int                `bson:"vip_recycle_days,omitempty" json:"vip_recycle_days,omitempty"`
+	UpdatedAt              time.Time          `bson:"updated_at" json:"updated_at"`
+	UpdatedBy              string             `bson:"updated_by,omitempty" json:"updated_by,omitempty"`
 }
 
 

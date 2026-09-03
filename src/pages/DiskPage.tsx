@@ -26,6 +26,12 @@ export interface DiskItem {
   url?: string;
   created_at: string;
   updated_at: string;
+  deleted_at?: string | null;
+  is_deleted?: boolean;
+  directly_deleted?: boolean;
+  expires_at?: string;
+  days_remaining?: number;
+  hours_remaining?: number;
 }
 
 interface Breadcrumb {
@@ -60,6 +66,11 @@ export function DiskPage() {
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([]);
   const [usedSpace, setUsedSpace] = useState<number>(0);
   const [limitSpace, setLimitSpace] = useState<number>(30 * 1024 * 1024 * 1024); // 30GB
+  const [overSpace, setOverSpace] = useState<number>(0);
+  const [recycleUsed, setRecycleUsed] = useState<number>(0);
+  const [recycleLimit, setRecycleLimit] = useState<number>(30 * 1024 * 1024 * 1024);
+  const [recycleDays, setRecycleDays] = useState<number>(15);
+  const [diskLevel, setDiskLevel] = useState<'free' | 'vip'>('free');
 
   const [loading, setLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -138,6 +149,11 @@ export function DiskPage() {
         const data = await res.json();
         setUsedSpace(data.used_space || 0);
         setLimitSpace(data.limit_space || 30 * 1024 * 1024 * 1024);
+        setOverSpace(data.over_space || 0);
+        setRecycleUsed(data.recycle_used_space || 0);
+        setRecycleLimit(data.recycle_limit || 30 * 1024 * 1024 * 1024);
+        setRecycleDays(data.recycle_days || 15);
+        setDiskLevel(data.level || 'free');
       }
     } catch { /* ignore */ }
   }, [token, getHeaders]);
@@ -189,7 +205,13 @@ export function DiskPage() {
     try {
       const res = await fetch(`${API_BASE}/api/disk/trash`, { headers: getHeaders() });
       if (res.ok) {
-        setTrashItems(await res.json());
+        const data = await res.json();
+        // 后端返回 {items: [...], recycle_days: N}; 老版本(数组)也兼容
+        const items = Array.isArray(data) ? data : (data.items || []);
+        if (!Array.isArray(data) && data.recycle_days) {
+          setRecycleDays(typeof data.recycle_days === 'number' ? data.recycle_days : 15);
+        }
+        setTrashItems(items);
       } else {
         showToast('获取回收站失败', 'error');
       }
@@ -1722,6 +1744,53 @@ export function DiskPage() {
           .floating-select-toolbar .btn-sm { font-size: 12px !important; padding: 6px 10px !important; }
           .modal-content { width: calc(100% - 32px) !important; max-width: 400px; }
         }
+
+        /* VIP 徽章 (DiskPage 顶部) */
+        .disk-vip-badge {
+          display: inline-flex;
+          align-items: center;
+          background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+          color: #78350f;
+          border-radius: 999px;
+          padding: 2px 8px;
+          font-size: 10px;
+          font-weight: 700;
+          border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        /* 超支 / 升级 banner */
+        .quota-over-banner {
+          margin-top: 6px;
+          padding: 6px 10px;
+          border-radius: 6px;
+          background: rgba(220, 38, 38, 0.1);
+          color: #b91c1c;
+          font-size: 11px;
+          font-weight: 600;
+          border: 1px solid rgba(220, 38, 38, 0.3);
+        }
+        .quota-vip-banner {
+          margin-top: 6px;
+          padding: 5px 10px;
+          border-radius: 6px;
+          background: linear-gradient(135deg, rgba(254, 243, 199, 0.6), rgba(253, 230, 138, 0.4));
+          color: #92400e;
+          font-size: 11px;
+          font-weight: 600;
+          border: 1px solid rgba(245, 158, 11, 0.35);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .quota-vip-banner a {
+          color: #b45309;
+          text-decoration: none;
+          font-weight: 700;
+        }
+        .quota-vip-banner a:hover { text-decoration: underline; }
+
+        /* trash 列表 剩余天数列 */
+        .item-remaining-col { font-size: 12px; }
       `}</style>
 
       {/* Sidebar for Navigation & Tabs */}
@@ -1855,20 +1924,45 @@ export function DiskPage() {
             )}
           </div>
 
-          {/* Horizontal Capacity Bar */}
+          {/* Capacity Bar (主盘 + 回收站) */}
           <div className="top-usage-container">
-            <span className="top-usage-text">
-              容量: {formatBytes(usedSpace)} / {formatBytes(limitSpace)}
-            </span>
-            <div className="top-progress-container" title={`已使用 ${usagePercent.toFixed(1)}%`}>
+            <div className="usage-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span className="top-usage-text">
+                主盘: {formatBytes(usedSpace)} / {formatBytes(limitSpace)}
+                {overSpace > 0 && (
+                  <span style={{ color: '#dc2626', marginLeft: 6 }}>⚠ 超出 {formatBytes(overSpace)}</span>
+                )}
+              </span>
+              {diskLevel === 'vip' && (
+                <span className="disk-vip-badge">VIP</span>
+              )}
+            </div>
+            <div className="top-progress-container" title={`主盘已使用 ${Math.min(usagePercent, 100).toFixed(1)}%`}>
               <div
                 className="top-progress-fill"
                 style={{
-                  width: `${usagePercent}%`,
-                  backgroundColor: getProgressColor(),
+                  width: `${Math.min(usagePercent, 100)}%`,
+                  backgroundColor: overSpace > 0 ? '#dc2626' : getProgressColor(),
                 }}
               />
             </div>
+            {/* 回收站用量 */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+              <span className="top-usage-text" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                回收站: {formatBytes(recycleUsed)} / {formatBytes(recycleLimit)} · {recycleDays} 天自动清除
+              </span>
+            </div>
+            {overSpace > 0 && (
+              <div className="quota-over-banner">
+                您当前超出当前等级配额 {formatBytes(overSpace)}，无法上传新文件，请删除部分文件或重新激活 VIP
+              </div>
+            )}
+            {diskLevel === 'free' && (
+              <div className="quota-vip-banner">
+                <span>升级 VIP 解锁更大云盘</span>
+                <a href="/profile/account?tab=vip&action=redeem">立即激活 →</a>
+              </div>
+            )}
           </div>
 
           {/* Operation Buttons */}
@@ -1940,7 +2034,7 @@ export function DiskPage() {
           ) : (
             <>
               {/* Header Titles */}
-              <div className="list-header" style={{ gridTemplateColumns: activeTab === 'trash' ? '2fr 1fr 1fr 160px' : '40px 2fr 1fr 1fr 120px' }}>
+              <div className="list-header" style={{ gridTemplateColumns: activeTab === 'trash' ? '2fr 1fr 1fr 1fr 160px' : '40px 2fr 1fr 1fr 120px' }}>
                 {activeTab === 'drive' && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <input
@@ -1960,6 +2054,7 @@ export function DiskPage() {
                 <div>名称</div>
                 <div>大小</div>
                 <div>{activeTab === 'drive' ? '修改日期' : '删除日期'}</div>
+                {activeTab === 'trash' && <div>剩余</div>}
                 <div style={{ textAlign: 'right' }}>操作</div>
               </div>
 
@@ -1968,7 +2063,7 @@ export function DiskPage() {
                 <div
                   key={item.id}
                   className={`item-row ${selectedIds.has(item.id) ? 'selected' : ''}`}
-                  style={{ gridTemplateColumns: activeTab === 'trash' ? '2fr 1fr 1fr 160px' : '40px 2fr 1fr 1fr 120px' }}
+                  style={{ gridTemplateColumns: activeTab === 'trash' ? '2fr 1fr 1fr 1fr 160px' : '40px 2fr 1fr 1fr 120px' }}
                 >
                   {/* Select Checkbox (Only in drive view) */}
                   {activeTab === 'drive' && (
@@ -2025,6 +2120,25 @@ export function DiskPage() {
                   <div className="item-time-col">
                     {new Date(item.updated_at).toLocaleDateString()}
                   </div>
+
+                  {/* Remaining days (回收站): 0 = 已到期, 将很快被自动清理 */}
+                  {activeTab === 'trash' && (
+                    <div className="item-remaining-col">
+                      {(() => {
+                        const remain = typeof item.days_remaining === 'number' ? item.days_remaining : 0;
+                        if (remain <= 0) {
+                          return <span style={{ color: '#dc2626', fontWeight: 600 }}>即将被自动清除</span>;
+                        }
+                        if (remain <= 3) {
+                          return <span style={{ color: '#dc2626' }}>⚠ 还剩 {remain} 天</span>;
+                        }
+                        if (remain <= 7) {
+                          return <span style={{ color: '#d97706' }}>还剩 {remain} 天</span>;
+                        }
+                        return <span style={{ color: 'var(--text-dim)' }}>还剩 {remain} 天</span>;
+                      })()}
+                    </div>
+                  )}
 
                   {/* Action Buttons Column */}
                   <div className="item-actions-col" onClick={(e) => e.stopPropagation()}>

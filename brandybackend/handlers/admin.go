@@ -11,6 +11,7 @@ import (
 	"brandybackend/db"
 	"brandybackend/middleware"
 	"brandybackend/models"
+	"brandybackend/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -363,21 +364,37 @@ func GetAdminUsers(c *gin.Context) {
 	}
 
 	userResponses := make([]models.UserResponse, 0, len(users))
+	now := time.Now()
 	for _, u := range users {
 		used, _ := calculateUsedSpace(ctx, u.ID)
-		limit := int64(DiskLimit)
+		recycled, _ := calculateRecycleUsedSpace(ctx, u.ID)
+		mainLimit, recycleLimit, _ /*recycleDays*/, level, _ := resolveMainLimits(ctx, u.ID)
+		_ = now
 		userResponses = append(userResponses, models.UserResponse{
 			ID:                 u.ID.Hex(),
 			Username:           u.Username,
 			Nickname:           u.Nickname,
+			Email:              u.Email,
 			Avatar:             u.Avatar,
 			CustomTransferPath: u.CustomTransferPath,
 			Role:               u.Role,
 			IsAI:               u.IsAI,
+			IsVIP:              u.IsVIP,
+			VIPExpiresAt:       u.VIPExpiresAt,
 			DiskUsed:           &used,
-			DiskLimit:          &limit,
+			DiskLimit:          &mainLimit,
+			RecycleUsed:        &recycled,
+			RecycleLimit:       &recycleLimit,
 			CreatedAt:          u.CreatedAt,
+			Bio:                u.Bio,
+			Gender:             u.Gender,
+			Birthday:           u.Birthday,
+			Country:            u.Country,
+			City:               u.City,
+			Website:            u.Website,
+			Job:                u.Job,
 		})
+		_ = level
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -389,8 +406,11 @@ func GetAdminUsers(c *gin.Context) {
 }
 
 type UpdateUserReq struct {
-	Nickname string `json:"nickname" binding:"required,min=2,max=20"`
-	Role     string `json:"role" binding:"required,oneof=admin user"`
+	Nickname  string `json:"nickname" binding:"required,min=2,max=20"`
+	Role      string `json:"role" binding:"required,oneof=admin user"`
+	// VIP 操作
+	VipAction  string `json:"vip_action,omitempty"`  // "none" | "permanent" | "cancel" | "extend"
+	VipMonths  int    `json:"vip_months,omitempty"`  // 用于 extend (单位月)
 }
 
 // UpdateAdminUser updates user details.
@@ -408,10 +428,22 @@ func UpdateAdminUser(c *gin.Context) {
 		return
 	}
 
+	adminID, _ := primitive.ObjectIDFromHex(c.GetString("userID"))
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	userColl := db.MongoDB.Collection("users")
+
+	// 自保: 管理员不能改自己的角色
+	if userID == adminID && req.Role != "" {
+		var me models.User
+		_ = userColl.FindOne(ctx, bson.M{"_id": adminID}).Decode(&me)
+		if me.Role != req.Role {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您不能修改自己的角色"})
+			return
+		}
+	}
 
 	// Ensure we don't accidentally remove the last admin
 	if req.Role == "user" {
@@ -431,13 +463,59 @@ func UpdateAdminUser(c *gin.Context) {
 		"role":     req.Role,
 	}
 
+	// 处理 VIP 操作 (VipAction == "none"/空 跳过)
+	now := time.Now()
+	switch req.VipAction {
+	case "permanent":
+		updateFields["is_vip"] = true
+		updateFields["vip_expires_at"] = nil
+		updateFields["vip_updated_at"] = now
+	case "cancel":
+		updateFields["is_vip"] = false
+		updateFields["vip_expires_at"] = nil
+		updateFields["vip_updated_at"] = now
+	case "extend":
+		if req.VipMonths <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "vip_months 必须大于 0"})
+			return
+		}
+		var targetUser models.User
+		if e := userColl.FindOne(ctx, bson.M{"_id": userID}).Decode(&targetUser); e != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
+			return
+		}
+		if targetUser.IsVIP && targetUser.VIPExpiresAt == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "该用户已是永久VIP, 请先取消再延长"})
+			return
+		}
+		// 借用 utils.ApplyRedeem
+		result, err := utils.ApplyRedeem(&targetUser, req.VipMonths, now)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		updateFields["is_vip"] = targetUser.IsVIP
+		updateFields["vip_expires_at"] = targetUser.VIPExpiresAt
+		updateFields["vip_updated_at"] = targetUser.VIPUpdatedAt
+		_ = result
+	case "", "none":
+		// noop
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "vip_action 必须是 none|permanent|cancel|extend"})
+		return
+	}
+
 	_, err = userColl.UpdateOne(ctx, bson.M{"_id": userID}, bson.M{"$set": updateFields})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新用户信息失败"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "用户信息更新成功"})
+	c.JSON(http.StatusOK, gin.H{
+		"message":        "用户信息更新成功",
+		"is_vip":         updateFields["is_vip"],
+		"vip_expires_at": updateFields["vip_expires_at"],
+	})
 }
 
 // DeleteAdminUser deletes/bans a user.

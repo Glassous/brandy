@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 
@@ -42,6 +43,11 @@ func main() {
 
 	// Start WebSocket Hub in background
 	go handlers.GlobalHub.Start()
+
+	// Start recycle cleaner (定时清理过期回收站项, 物理删 COS)
+	rootCtx, rootCancel := context.WithCancel(context.Background())
+	defer rootCancel()
+	handlers.StartRecycleCleaner(rootCtx)
 
 	// Setup Gin
 	r := gin.Default()
@@ -92,6 +98,15 @@ func main() {
 		adminAPI.POST("/app/version", handlers.PublishAppVersion)
 		adminAPI.GET("/app/versions", handlers.GetVersionHistory)
 		adminAPI.POST("/app/upload", handlers.UploadApk)
+
+		// System settings (admin)
+		adminAPI.GET("/system/settings", handlers.GetAdminSystemSettings)
+		adminAPI.PUT("/system/settings", handlers.UpdateAdminSystemSettings)
+
+		// Invite codes management (admin)
+		adminAPI.GET("/invite-codes", handlers.ListInviteCodes)
+		adminAPI.POST("/invite-codes", handlers.CreateInviteCodes)
+		adminAPI.POST("/invite-codes/:id/revoke", handlers.RevokeInviteCode)
 	}
 
 	// Public Version Check Route
@@ -103,6 +118,13 @@ func main() {
 	api.Use(middleware.AuthMiddleware())
 	api.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
 	{
+		// System settings (public to logged-in users)
+		api.GET("/system/settings", handlers.GetSystemSettingsPublic)
+
+		// VIP & invite codes (user side)
+		api.GET("/vip/status", handlers.GetVipStatus)
+		api.POST("/vip/redeem", handlers.RedeemInviteCode)
+
 		// User profile
 		api.GET("/user/profile", handlers.GetProfile)
 		api.PUT("/user/profile", handlers.UpdateProfile)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 
 	"brandybackend/db"
 	"brandybackend/models"
+	"brandybackend/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -27,7 +29,118 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-const DiskLimit = 30 * 1024 * 1024 * 1024 // 30GB in bytes
+// 配额常量已迁移到 utils/quota.go (DefaultFreeMainQuotaBytes / DefaultVIPMainQuotaBytes 等)
+// 兼容旧调用点: 旧 DiskLimit 名称保留为 FreeMainQuotaBytes 别名
+const DiskLimit = utils.DefaultFreeMainQuotaBytes
+
+// 校验用户是否可以新增 `newSize` 字节到主盘(若已超支, 直接拒绝)
+// 返回 error 表示配额不足(nil 表示通过)
+func ensureMainQuotaAllowAdd(ctx context.Context, user *models.User, newSize int64, now time.Time) error {
+	used, err := calculateUsedSpace(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+	mainLimit, _, err := utils.CurrentLimits(ctx, user, now)
+	if err != nil {
+		return err
+	}
+	if used+newSize > mainLimit {
+		if used > mainLimit {
+			return fmt.Errorf("您当前已超出当前等级配额 (%d / %d 字节), 已超出 %d 字节, 无法新增, 请删除部分文件或重新激活VIP", used, mainLimit, used-mainLimit)
+		}
+		return fmt.Errorf("云盘空间不足(已用 %d / 上限 %d 字节)", used, mainLimit)
+	}
+	return nil
+}
+
+// 计算用户主盘用量(排除回收站)
+func calculateUsedSpace(ctx context.Context, userID primitive.ObjectID) (int64, error) {
+	collection := db.MongoDB.Collection("disk_items")
+	filter := bson.M{"user_id": userID, "type": "file", "is_deleted": bson.M{"$ne": true}}
+	cursor, err := collection.Find(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	defer cursor.Close(ctx)
+
+	var total int64
+	for cursor.Next(ctx) {
+		var item models.DiskItem
+		if err := cursor.Decode(&item); err != nil {
+			return 0, err
+		}
+		total += item.Size
+	}
+	return total, nil
+}
+
+// 计算用户回收站用量(每个文件单独占用空间, sum 所有 is_deleted=true 且 directly_deleted=true 的 file)
+func calculateRecycleUsedSpace(ctx context.Context, userID primitive.ObjectID) (int64, error) {
+	collection := db.MongoDB.Collection("disk_items")
+	filter := bson.M{"user_id": userID, "type": "file", "is_deleted": true, "directly_deleted": true}
+	cursor, err := collection.Find(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	defer cursor.Close(ctx)
+
+	var total int64
+	for cursor.Next(ctx) {
+		var item models.DiskItem
+		if err := cursor.Decode(&item); err != nil {
+			return 0, err
+		}
+		total += item.Size
+	}
+	return total, nil
+}
+
+// 增加新文件到主盘前: 同时校验主盘和回收站配额(主盘配额是 used+new, 回收站是单独计算的, 不受 newSize 影响)
+// 主盘配额校验在调用方; 这里只校验: 加了 newSize 后主盘用量 <= 主盘上限; 回收站只要当前 used <= recycle 上限
+// 注意: 上传进入主盘的瞬间 回收站用量没变化, 所以这里不校验回收站和事一起算
+// 但若调用方希望"加的同时校验"则使用 ensureMainQuotaAllowAdd
+func ensureRecycleQuotaWith(ctx context.Context, user *models.User, extra int64) error {
+	used, err := calculateRecycleUsedSpace(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+	settings := &utils.EffectiveSettings{}
+	_ = settings // 占位保留, 实际逻辑展开到 utils
+	eff, err := utils.LoadEffectiveSettings(ctx)
+	if err != nil {
+		return err
+	}
+	recycleLimit := eff.FreeRecycleQuotaBytes
+	if utils.IsUserVipEffective(user, time.Now()) {
+		recycleLimit = eff.VIPRecycleQuotaBytes
+	}
+	if used+extra > recycleLimit {
+		return fmt.Errorf("回收站空间不足(已用 %d / 上限 %d 字节)", used, recycleLimit)
+	}
+	return nil
+}
+
+// resolveMainLimits 解析当前用户主盘+回收站上限(根据VIP状态与管理员/默认配置)
+func resolveMainLimits(ctx context.Context, userID primitive.ObjectID) (main int64, recycle int64, recycleDays int, level string, err error) {
+	var u models.User
+	if e := db.MongoDB.Collection(db.CollUsers).FindOne(ctx, bson.M{"_id": userID}).Decode(&u); e != nil {
+		return 0, 0, 0, "free", e
+	}
+	now := time.Now()
+	m, r, e := utils.CurrentLimits(ctx, &u, now)
+	if e != nil {
+		return 0, 0, 0, "free", e
+	}
+	rd, _ := utils.RecycleDaysForUser(ctx, &u, now)
+	lv := "free"
+	if utils.IsUserVipEffective(&u, now) {
+		lv = "vip"
+	}
+	return m, r, rd, lv, nil
+}
+
+// 替换原 calculateUsedSpace 避免重复(已合并到上方)
+var _ = fmt.Sprintf
 
 type TransferTask struct {
 	ID           string    `json:"id"`
@@ -93,25 +206,9 @@ func getAppIDFromBucket(bucket string) string {
 	return ""
 }
 
-// Helper to calculate used space
-func calculateUsedSpace(ctx context.Context, userID primitive.ObjectID) (int64, error) {
-	collection := db.MongoDB.Collection("disk_items")
-	filter := bson.M{"user_id": userID, "type": "file", "is_deleted": bson.M{"$ne": true}}
-	cursor, err := collection.Find(ctx, filter)
-	if err != nil {
-		return 0, err
-	}
-	defer cursor.Close(ctx)
-
-	var totalSize int64 = 0
-	for cursor.Next(ctx) {
-		var item models.DiskItem
-		if err := cursor.Decode(&item); err == nil {
-			totalSize += item.Size
-		}
-	}
-	return totalSize, nil
-}
+// Helper to calculate used space (保留旧版本以兼容历史调用, 推荐使用 ensureMainQuotaAllowAdd)
+// 原始实现已合并到上方
+var _ = "calculateUsedSpace merged"
 
 // 1. 获取当前目录下文件与文件夹列表 (支持 group_id 及 category 分类检索)
 func GetDiskItems(c *gin.Context) {
@@ -222,9 +319,35 @@ func GetDiskUsage(c *gin.Context) {
 		return
 	}
 
+	mainLimit, recycleLimit, recycleDays, level, _ := resolveMainLimits(ctx, userID)
+	recycleUsed, _ := calculateRecycleUsedSpace(ctx, userID)
+	overSpace := int64(0)
+	if used > mainLimit {
+		overSpace = used - mainLimit
+	}
+	available := int64(0)
+	if used < mainLimit {
+		available = mainLimit - used
+	}
+	recycleOver := int64(0)
+	if recycleUsed > recycleLimit {
+		recycleOver = recycleUsed - recycleLimit
+	}
+	recycleAvailable := int64(0)
+	if recycleUsed < recycleLimit {
+		recycleAvailable = recycleLimit - recycleUsed
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"used_space":  used,
-		"limit_space": DiskLimit,
+		"used_space":         used,
+		"limit_space":        mainLimit,
+		"over_space":         overSpace,
+		"available_space":    available,
+		"level":              level,
+		"recycle_used_space": recycleUsed,
+		"recycle_limit":      recycleLimit,
+		"recycle_over_space": recycleOver,
+		"recycle_available":  recycleAvailable,
+		"recycle_days":       recycleDays,
 	})
 }
 
@@ -371,8 +494,13 @@ func GetUploadCredential(c *gin.Context) {
 		return
 	}
 
-	if usedSpace+req.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 30GB）"})
+	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+	if usedSpace+req.Size > mainLimit {
+		if usedSpace > mainLimit {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足"})
 		return
 	}
 
@@ -541,9 +669,14 @@ func CompleteUploadDiskFile(c *gin.Context) {
 		return
 	}
 
-	if usedSpace+actualSize > DiskLimit {
+	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+	if usedSpace+actualSize > mainLimit {
 		_, _ = client.Object.Delete(ctx, req.CosKey)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足（限额 30GB）"})
+		if usedSpace > mainLimit {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "云盘空间不足"})
 		return
 	}
 
@@ -1028,8 +1161,13 @@ func TransferDiskFile(c *gin.Context) {
 		return
 	}
 
-	if usedSpace+originItem.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（转存文件大小超过限额，限额 30GB）"})
+	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+	if usedSpace+originItem.Size > mainLimit {
+		if usedSpace > mainLimit {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足"})
 		return
 	}
 
@@ -1184,8 +1322,13 @@ func SaveChatFileToDisk(c *gin.Context) {
 		return
 	}
 
-	if usedSpace+req.Size > DiskLimit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 30GB）"})
+	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+	if usedSpace+req.Size > mainLimit {
+		if usedSpace > mainLimit {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足"})
 		return
 	}
 
@@ -1311,6 +1454,10 @@ func GetTrashItems(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// 计算当前用户角色的回收站保留天数(用于计算每项 expires_at 与 days_remaining)
+	_, _, recycleDays, _, _ := resolveMainLimits(ctx, userID)
+	now := time.Now()
+
 	filter := bson.M{
 		"user_id":          userID,
 		"is_deleted":       true,
@@ -1335,7 +1482,39 @@ func GetTrashItems(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, items)
+	type TrashItemView struct {
+		models.DiskItem
+		ExpiresAt     time.Time `json:"expires_at"`
+		DaysRemaining int       `json:"days_remaining"`
+		HoursRemaining int      `json:"hours_remaining"`
+	}
+
+	views := make([]TrashItemView, 0, len(items))
+	for _, it := range items {
+		view := TrashItemView{DiskItem: it}
+		if it.DeletedAt != nil {
+			expires := it.DeletedAt.AddDate(0, 0, recycleDays)
+			view.ExpiresAt = expires
+			dur := expires.Sub(now)
+			// 向上取整天数
+			days := int(math.Ceil(dur.Hours() / 24.0))
+			if days < 0 {
+				days = 0
+			}
+			hours := int(math.Ceil(dur.Hours()))
+			if hours < 0 {
+				hours = 0
+			}
+			view.DaysRemaining = days
+			view.HoursRemaining = hours
+		}
+		views = append(views, view)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":        views,
+		"recycle_days": recycleDays,
+	})
 }
 
 // 12. 还原回收站中的项目
@@ -1730,8 +1909,13 @@ func CopyDiskItems(c *gin.Context) {
 
 	usedSpace, err := calculateUsedSpace(ctx, userID)
 	if err == nil {
-		if usedSpace+totalSizeToCopy > DiskLimit {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "复制失败，超出云盘存储空间限额（30GB）"})
+		mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+		if usedSpace+totalSizeToCopy > mainLimit {
+			if usedSpace > mainLimit {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+				return
+			}
+			c.JSON(http.StatusBadRequest, gin.H{"error": "复制失败，云盘空间不足"})
 			return
 		}
 	}
@@ -1917,9 +2101,14 @@ func URLTransferDiskFile(c *gin.Context) {
 		return
 	}
 
-	remainingSpace := DiskLimit - usedSpace
+	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
+	remainingSpace := mainLimit - usedSpace
 	if remainingSpace <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足（限额 30GB）"})
+		if usedSpace > mainLimit {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您的云盘空间不足"})
 		return
 	}
 

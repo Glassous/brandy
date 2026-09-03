@@ -43,9 +43,9 @@ const ArrowBackIcon = () => (
 );
 
 export function AccountSettingsPage() {
-  const { user, token, updateProfile, logout, uploadAvatar, deleteAllLocalChatHistories } = useApp();
+  const { user, token, updateProfile, logout, uploadAvatar, deleteAllLocalChatHistories, vipStatus, redeemInviteCode, refreshVipStatus } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'app'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'app' | 'vip'>('profile');
 
   // Profile fields
   const [nick, setNick] = useState(user?.nickname || '');
@@ -83,6 +83,30 @@ export function AccountSettingsPage() {
   const [showOldPwd, setShowOldPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+
+  // VIP redemption
+  const [vipCode, setVipCode] = useState('');
+  const [vipRedeeming, setVipRedeeming] = useState(false);
+  const [vipRedeemResult, setVipRedeemResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [showVipModal, setShowVipModal] = useState(false);
+
+  useEffect(() => {
+    // 切换到 vip tab 时强制刷新一次
+    if (activeTab === 'vip') {
+      refreshVipStatus().catch(() => {});
+    }
+  }, [activeTab, refreshVipStatus]);
+
+  // 若从 Profile 进入 ?tab=vip, 触发弹窗
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'vip') {
+      setActiveTab('vip');
+      if (params.get('action') === 'redeem') {
+        setShowVipModal(true);
+      }
+    }
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -487,6 +511,9 @@ export function AccountSettingsPage() {
           <button className={`ac-tab-btn ${activeTab === 'app' ? 'active' : ''}`} onClick={() => setActiveTab('app')}>
             <AppIcon /> 应用设置
           </button>
+          <button className={`ac-tab-btn ${activeTab === 'vip' ? 'active' : ''}`} onClick={() => setActiveTab('vip')}>
+            <ProfileIcon /> VIP 升级
+          </button>
         </div>
 
         <div className="ac-main">
@@ -764,11 +791,160 @@ export function AccountSettingsPage() {
                 </div>
               </div>
             )}
+
+            {activeTab === 'vip' && (
+              <div className="pf-section">
+                <div className="pf-section-title">VIP 升级</div>
+                <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: '0 0 14px' }}>
+                  VIP 用户拥有更大的云盘主盘与回收站容量, 回收站保留时间更长。
+                </p>
+
+                {/* VIP 状态卡 */}
+                <div
+                  className={`vip-status-card vip-status-${vipStatus?.level ?? 'free'}`}
+                  style={{
+                    padding: 16,
+                    borderRadius: 12,
+                    border: '1px solid var(--border)',
+                    background: vipStatus?.effective
+                      ? 'linear-gradient(135deg, #fde68a 0%, #fbbf24 100%)'
+                      : 'var(--bg-paper)',
+                    marginBottom: 16,
+                    color: vipStatus?.effective ? '#78350f' : 'var(--text)',
+                  }}
+                >
+                  <div style={{ fontSize: 13, opacity: 0.8 }}>当前状态</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
+                    {vipStatus?.effective
+                      ? vipStatus.permanent
+                        ? '永久VIP · 解锁更大云盘'
+                        : `限时VIP · 到期 ${vipStatus.vip_expires_at ? new Date(vipStatus.vip_expires_at).toLocaleDateString() : ''}`
+                      : (user?.is_vip && !vipStatus?.effective)
+                      ? 'VIP 已过期'
+                      : '普通用户'}
+                  </div>
+                  <div style={{ fontSize: 12, marginTop: 8, opacity: 0.85 }}>
+                    {vipStatus?.effective
+                      ? `主盘容量 ${formatBytes(vipStatus.main_quota_bytes)}, 回收站 ${formatBytes(vipStatus.recycle_quota_bytes)} (自动保留 ${vipStatus.recycle_days} 天)`
+                      : `主盘容量 ${formatBytes(vipStatus?.main_quota_bytes ?? 0)}, 回收站 ${formatBytes(vipStatus?.recycle_quota_bytes ?? 0)} (自动保留 ${vipStatus?.recycle_days ?? 15} 天)`}
+                  </div>
+                </div>
+
+                <button
+                  className="btn btn-primary btn-round"
+                  onClick={() => setShowVipModal(true)}
+                  style={{ width: '100%', marginBottom: 8 }}
+                >
+                  {vipStatus?.effective ? '邀请码叠加延长 VIP' : '使用邀请码激活 VIP'}
+                </button>
+
+                <details style={{ marginTop: 12, fontSize: 12, color: 'var(--text-dim)' }}>
+                  <summary style={{ cursor: 'pointer', userSelect: 'none' }}>了解 VIP 叠加规则</summary>
+                  <ul style={{ paddingLeft: 18, lineHeight: 1.7 }}>
+                    <li>限时邀请码会在当前到期时间基础上叠加</li>
+                    <li>VIP 仍在有效期内时, 第二次/第三次激活, 都在原到期时间上叠加</li>
+                    <li>已过期时重新激活, 从今天起算</li>
+                    <li>永久 VIP 不可再叠加 (无需再激活)</li>
+                    <li>已过期的 VIP 文件可继续保留, 但不允许新上传新文件</li>
+                  </ul>
+                </details>
+
+                {vipRedeemResult && (
+                  <div
+                    className={`vip-redeem-result ${vipRedeemResult.ok ? 'ok' : 'err'}`}
+                    style={{
+                      marginTop: 12,
+                      padding: 10,
+                      borderRadius: 8,
+                      background: vipRedeemResult.ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                      color: vipRedeemResult.ok ? '#047857' : '#b91c1c',
+                      fontSize: 13,
+                    }}
+                  >
+                    {vipRedeemResult.message}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
+      {showVipModal && (
+        <div className="vip-redeem-modal-mask" onClick={() => setShowVipModal(false)}>
+          <div className="vip-redeem-modal" onClick={(e) => e.stopPropagation()}>
+            <h3>激活 VIP 邀请码</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+              {vipStatus?.effective
+                ? '输入邀请码将在当前 VIP 有效期基础上叠加（永久卡无法叠加）'
+                : '输入邀请码即可激活 VIP'}
+            </p>
+            <input
+              type="text"
+              value={vipCode}
+              onChange={(e) => setVipCode(e.target.value.toUpperCase())}
+              placeholder="例如 ABCD-1234 或 VIP-XXXX-XXXX"
+              maxLength={50}
+              autoFocus
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                fontFamily: 'monospace',
+                fontSize: 16,
+                letterSpacing: '1px',
+                background: 'var(--bg)',
+                color: 'var(--text)',
+                marginTop: 8,
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+              <button
+                className="btn btn-secondary btn-round"
+                onClick={() => setShowVipModal(false)}
+                disabled={vipRedeeming}
+                style={{ flex: 1 }}
+              >
+                取消
+              </button>
+              <button
+                className="btn btn-primary btn-round"
+                onClick={async () => {
+                  if (!vipCode.trim()) return;
+                  setVipRedeeming(true);
+                  setVipRedeemResult(null);
+                  const res = await redeemInviteCode(vipCode.trim());
+                  setVipRedeemResult({ ok: res.ok, message: res.message });
+                  setVipRedeeming(false);
+                  if (res.ok) {
+                    setShowVipModal(false);
+                    setVipCode('');
+                  }
+                }}
+                disabled={vipRedeeming || !vipCode.trim()}
+                style={{ flex: 1 }}
+              >
+                {vipRedeeming ? '兑换中...' : '兑换'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AvatarCropper isOpen={!!selectedImage} imageSrc={selectedImage || ''} onCrop={handleCropComplete} onClose={() => { setSelectedImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
     </div>
   );
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let n = bytes;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n.toFixed(n < 10 ? 2 : 1)} ${units[i]}`;
 }

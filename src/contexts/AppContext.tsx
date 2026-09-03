@@ -35,6 +35,34 @@ export interface User {
   city?: string;
   website?: string;
   job?: string;
+  email?: string;
+  /** 持久化的 VIP 字段(来自用户资料, 可能与服务端当前状态略有延迟) */
+  is_vip?: boolean;
+  vip_expires_at?: string | null;
+  /** 当前角色: free / vip, 由 vip status 决定 */
+  role?: 'free' | 'vip' | 'admin';
+}
+
+export interface VipStatus {
+  is_vip: boolean;
+  effective: boolean;
+  level: 'free' | 'vip';
+  vip_expires_at: string | null;
+  permanent: boolean;
+  main_quota_bytes: number;
+  recycle_quota_bytes: number;
+  recycle_days: number;
+}
+
+export interface SystemDiskSettings {
+  effective: {
+    free_main_quota_bytes: number;
+    vip_main_quota_bytes: number;
+    free_recycle_quota_bytes: number;
+    vip_recycle_quota_bytes: number;
+    free_recycle_days: number;
+    vip_recycle_days: number;
+  };
 }
 
 export interface Message {
@@ -144,6 +172,13 @@ interface AppCtx {
   batchDeleteDiskItems: (itemIds: string[]) => Promise<boolean>;
   moveDiskItems: (itemIds: string[], targetParentId: string) => Promise<boolean>;
   copyDiskItems: (itemIds: string[], targetParentId: string) => Promise<boolean>;
+
+  // === VIP & Settings ===
+  vipStatus: VipStatus | null;
+  systemDiskSettings: SystemDiskSettings | null;
+  refreshVipStatus: () => Promise<VipStatus | null>;
+  refreshSystemSettings: () => Promise<SystemDiskSettings | null>;
+  redeemInviteCode: (code: string) => Promise<{ ok: boolean; message: string; is_vip?: boolean; vip_expires_at?: string | null; permanent?: boolean; added_months?: number }>;
 }
 
 const AppContext = createContext<AppCtx | null>(null);
@@ -181,6 +216,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hiddenChats, setHiddenChats] = useState<string[]>([]);
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [pinnedChats, setPinnedChats] = useState<string[]>([]);
+
+  // VIP & 系统配置缓存
+  const [vipStatus, setVipStatus] = useState<VipStatus | null>(null);
+  const [systemDiskSettings, setSystemDiskSettings] = useState<SystemDiskSettings | null>(null);
 
   // Sync state with localStorage based on logged-in user
   useEffect(() => {
@@ -1080,6 +1119,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [token, getHeaders, showToast]);
 
+  // ============ VIP & 系统设置 ============
+  const refreshVipStatus = useCallback(async (): Promise<VipStatus | null> => {
+    if (!token) return null;
+    try {
+      const res = await authFetch(`${API_BASE}/api/vip/status`, { headers: getHeaders });
+      if (res.ok) {
+        const data: VipStatus = await res.json();
+        setVipStatus(data);
+        // 同步到 user (便于其它组件单点读取)
+        setUser(prev => prev ? { ...prev, is_vip: data.is_vip, vip_expires_at: data.vip_expires_at, role: data.level as any } : prev);
+        return data;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }, [token, getHeaders]);
+
+  const refreshSystemSettings = useCallback(async (): Promise<SystemDiskSettings | null> => {
+    if (!token) return null;
+    try {
+      const res = await authFetch(`${API_BASE}/api/system/settings`, { headers: getHeaders });
+      if (res.ok) {
+        const data: SystemDiskSettings = await res.json();
+        setSystemDiskSettings(data);
+        return data;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }, [token, getHeaders]);
+
+  const redeemInviteCode = useCallback(async (code: string) => {
+    if (!token) return { ok: false, message: '未登录' };
+    try {
+      const res = await authFetch(`${API_BASE}/api/vip/redeem`, {
+        method: 'POST',
+        headers: getHeaders,
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.permanent ? '已升级为永久VIP' : 'VIP 时间已叠加', 'success');
+        await refreshVipStatus();
+        return { ok: true, message: data.permanent ? '已升级为永久VIP' : 'VIP 时间已叠加', ...data };
+      }
+      return { ok: false, message: data.error || '兑换失败' };
+    } catch (err) {
+      return { ok: false, message: '网络错误' };
+    }
+  }, [token, getHeaders, showToast, refreshVipStatus]);
+
   const login = useCallback((newToken: string, loggedUser: User) => {
     tokenRef.current = newToken;
     setToken(newToken);
@@ -1345,9 +1433,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchChats();
       fetchFriends();
       fetchFriendRequests();
+      refreshVipStatus();
+      refreshSystemSettings();
     }
     if (!token) initialLoadDone.current = false;
-  }, [token, fetchChats, fetchFriends, fetchFriendRequests]);
+  }, [token, fetchChats, fetchFriends, fetchFriendRequests, refreshVipStatus, refreshSystemSettings]);
+
+  // 定时刷新 VIP 状态(每 60 秒)  // 不阻塞启动, 仅在 token 存在时启用
+  useEffect(() => {
+    if (!token) return;
+    const i = setInterval(() => {
+      refreshVipStatus();
+    }, 60_000);
+    return () => clearInterval(i);
+  }, [token, refreshVipStatus]);
 
   // Periodic poll friend requests
   useEffect(() => {
@@ -1390,6 +1489,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       batchDeleteDiskItems,
       moveDiskItems,
       copyDiskItems,
+      vipStatus,
+      systemDiskSettings,
+      refreshVipStatus,
+      refreshSystemSettings,
+      redeemInviteCode,
     }}>
       {children}
     </AppContext.Provider>

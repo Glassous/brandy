@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { Crown } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { Avatar } from '../components/shared/Avatar';
 import { ChevronRightIcon, UserIcon } from '../components/shared/Icons';
+import { VipBadge } from '../components/shared/VipBadge';
 
 // Sun icon inline for theme settings
 const SunMoonIcon = () => (
@@ -12,7 +14,7 @@ const SunMoonIcon = () => (
 );
 
 export function ProfilePage() {
-  const { user } = useApp();
+  const { user, vipStatus } = useApp();
 
   const settingsItems = [
     {
@@ -30,6 +32,13 @@ export function ProfilePage() {
       desc: '浅色 / 深色 / 跟随系统',
     },
   ];
+
+  // VIP 状态(实时)
+  const effectiveVip = vipStatus?.effective || false;
+  const permanentVip = effectiveVip && (vipStatus?.permanent ?? vipStatus?.vip_expires_at == null);
+  const expiredVip = (vipStatus?.is_vip ?? false) && !effectiveVip;
+  // 草稿 VIP badge(尚未加载完整 status 时, 也根据 user.is_vip fallback)
+  const showVip = effectiveVip || (vipStatus == null && !!user?.is_vip);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', overflow: 'hidden' }}>
@@ -162,6 +171,86 @@ export function ProfilePage() {
           opacity: 0.6;
           flex-shrink: 0;
         }
+
+        /* VIP 徽章 + 升级入口 */
+        .pf-hero-name-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        .pf-vip-cta {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 18px 18px;
+          border-radius: 14px;
+          background: linear-gradient(135deg, #fef3c7 0%, #fde68a 60%, #fbbf24 100%);
+          color: #78350f;
+          text-decoration: none;
+          border: 1px solid rgba(245, 158, 11, 0.4);
+          box-shadow: 0 4px 12px rgba(245, 158, 11, 0.18);
+          transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .pf-vip-cta:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+        }
+        .pf-vip-cta-icon {
+          flex-shrink: 0;
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
+          background: rgba(255, 255, 255, 0.4);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .pf-vip-cta-content {
+          flex: 1;
+          min-width: 0;
+        }
+        .pf-vip-cta-title {
+          font-weight: 700;
+          font-size: 15px;
+          letter-spacing: -0.2px;
+        }
+        .pf-vip-cta-desc {
+          font-size: 12px;
+          opacity: 0.85;
+          margin-top: 2px;
+        }
+
+        /* VipBadge 通用样式 */
+        .vip-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 999px;
+          padding: 2px 8px;
+          font-weight: 700;
+          font-size: 11px;
+          line-height: 1.6;
+          white-space: nowrap;
+        }
+        .vip-badge-sm {
+          padding: 2px 7px;
+          font-size: 10px;
+        }
+        .vip-badge-md {
+          padding: 4px 10px;
+          font-size: 12px;
+        }
+        .vip-badge-active, .vip-badge-permanent {
+          background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+          color: #78350f;
+          border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+        .vip-badge-expired {
+          background: var(--surface-2, #eee);
+          color: var(--text-dim, #777);
+          border: 1px solid var(--border, #ddd);
+        }
       `}</style>
 
       {/* Header */}
@@ -176,10 +265,36 @@ export function ProfilePage() {
         <div className="pf-hero-card">
           <Avatar name={user?.nickname || '?'} url={user?.avatar} size={56} fontSize={22} />
           <div className="pf-hero-info">
-            <div className="pf-hero-name">{user?.nickname || '用户'}</div>
+            <div className="pf-hero-name-row">
+              <span className="pf-hero-name">{user?.nickname || '用户'}</span>
+              {showVip && (
+                <VipBadge
+                  state={permanentVip ? 'permanent' : expiredVip ? 'expired' : 'active'}
+                  size="sm"
+                  expiresAt={vipStatus?.vip_expires_at ?? user?.vip_expires_at ?? null}
+                />
+              )}
+            </div>
             <div className="pf-hero-username">@{user?.username}</div>
           </div>
         </div>
+
+        {/* VIP 升级入口（普通用户 / 已过期 显示） */}
+        {!showVip && (
+          <Link
+            to="/profile/account?tab=vip"
+            className="pf-vip-cta"
+          >
+            <div className="pf-vip-cta-icon">
+              <Crown size={22} />
+            </div>
+            <div className="pf-vip-cta-content">
+              <div className="pf-vip-cta-title">升级 VIP · 享受更大云盘</div>
+              <div className="pf-vip-cta-desc">使用邀请码激活 VIP, 解锁更大云盘容量</div>
+            </div>
+            <ChevronRightIcon size={16} />
+          </Link>
+        )}
 
         {/* Settings Group */}
         <div className="pf-section-label">账户与外观</div>
