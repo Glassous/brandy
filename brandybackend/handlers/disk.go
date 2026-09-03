@@ -453,6 +453,7 @@ type UploadCredentialReq struct {
 	Size     int64  `json:"size" binding:"required"`
 	ParentID string `json:"parent_id"`
 	GroupID  string `json:"group_id"`
+	CosKey   string `json:"cos_key"` // 可选: 上传中途刷新 STS 时复用同一对象 key
 }
 
 func GetUploadCredential(c *gin.Context) {
@@ -504,14 +505,28 @@ func GetUploadCredential(c *gin.Context) {
 		return
 	}
 
-	// 2. Generate unique cosKey
-	ext := strings.ToLower(filepath.Ext(req.Filename))
-	uuidStr := uuid.New().String()
+	// 2. 生成或复用 cosKey
+	//    上传超时(超过 STS 有效期)时前端会携带同一 cos_key 回来刷新临时密钥, 避免大文件换 key 中断
 	var cosKey string
-	if groupIDFilter != nil {
-		cosKey = fmt.Sprintf("disk/group/%s/%s%s", groupIDFilter.Hex(), uuidStr, ext)
+	if req.CosKey != "" {
+		cosKey = req.CosKey
+		if groupIDFilter != nil {
+			if !strings.HasPrefix(cosKey, fmt.Sprintf("disk/group/%s/", groupIDFilter.Hex())) {
+				c.JSON(http.StatusForbidden, gin.H{"error": "Invalid COS Key path"})
+				return
+			}
+		} else if !strings.HasPrefix(cosKey, fmt.Sprintf("disk/%s/", userID.Hex())) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid COS Key path"})
+			return
+		}
 	} else {
-		cosKey = fmt.Sprintf("disk/%s/%s%s", userID.Hex(), uuidStr, ext)
+		ext := strings.ToLower(filepath.Ext(req.Filename))
+		uuidStr := uuid.New().String()
+		if groupIDFilter != nil {
+			cosKey = fmt.Sprintf("disk/group/%s/%s%s", groupIDFilter.Hex(), uuidStr, ext)
+		} else {
+			cosKey = fmt.Sprintf("disk/%s/%s%s", userID.Hex(), uuidStr, ext)
+		}
 	}
 
 	// 3. Get COS config
@@ -538,8 +553,10 @@ func GetUploadCredential(c *gin.Context) {
 	// 5. Define Credential Policy
 	resourceArn := fmt.Sprintf("qcs::cos:%s:uid/%s:%s/%s", region, appid, bucket, cosKey)
 
+	// STS 临时密钥有效期设到腾讯云允许的最大值 2h(7200s); 超大文件上传若仍超过,
+	// 前端会带同一 cos_key 再次请求本接口刷新密钥
 	opt := &sts.CredentialOptions{
-		DurationSeconds: int64(30 * time.Minute.Seconds()),
+		DurationSeconds: int64(120 * time.Minute.Seconds()),
 		Region:          region,
 		Policy: &sts.CredentialPolicy{
 			Statement: []sts.CredentialPolicyStatement{

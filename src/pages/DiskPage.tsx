@@ -644,16 +644,68 @@ export function DiskPage() {
         currentCosKey = cosKey;
         currentUrl = url;
 
-        // B. 初始化 COS 客户端
+        // B. 初始化 COS 客户端 (临时密钥临近过期时, 带同一 cosKey 向后端续期,
+        //    避免超大文件上传超过 STS 有效期后报 "Request has expired")
+        let stsCred = {
+          TmpSecretId: credentials.tmpSecretId,
+          TmpSecretKey: credentials.tmpSecretKey,
+          SecurityToken: credentials.sessionToken,
+          StartTime: credentialData.startTime,
+          ExpiredTime: credentialData.expiredTime,
+        };
+
+        const refreshStsCredential = async () => {
+          const res = await fetch(`${API_BASE}/api/disk/upload-credential`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({
+              filename: file.name,
+              size: file.size,
+              parent_id: currentFolderId || 'root',
+              cos_key: currentCosKey,
+            }),
+          });
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || '刷新上传凭证失败');
+          }
+          const data = await res.json();
+          stsCred = {
+            TmpSecretId: data.credentials.tmpSecretId,
+            TmpSecretKey: data.credentials.tmpSecretKey,
+            SecurityToken: data.credentials.sessionToken,
+            StartTime: data.startTime,
+            ExpiredTime: data.expiredTime,
+          };
+          return stsCred;
+        };
+
+        // 续期请求合并, 避免多个并发分片重复申请
+        let refreshPromise: Promise<typeof stsCred> | null = null;
+
         const cos = new COS({
           getAuthorization: (_options, callback) => {
-            callback({
-              TmpSecretId: credentials.tmpSecretId,
-              TmpSecretKey: credentials.tmpSecretKey,
-              SecurityToken: credentials.sessionToken,
-              StartTime: credentialData.startTime,
-              ExpiredTime: credentialData.expiredTime,
+            const emitSts = (c: typeof stsCred) => callback({
+              TmpSecretId: c.TmpSecretId,
+              TmpSecretKey: c.TmpSecretKey,
+              SecurityToken: c.SecurityToken,
+              StartTime: c.StartTime,
+              ExpiredTime: c.ExpiredTime,
             });
+            // SDK 在临时密钥剩余 <60s 时才回调此处; 这里预留 5 分钟提前向后端续期
+            const nowSec = Math.floor(Date.now() / 1000);
+            if (stsCred.ExpiredTime - nowSec <= 300) {
+              if (!refreshPromise) {
+                refreshPromise = refreshStsCredential()
+                  .then(c => { stsCred = c; return c; })
+                  .finally(() => { refreshPromise = null; });
+              }
+              refreshPromise
+                .then(emitSts)
+                .catch((err: unknown) => callback(err as never));
+              return;
+            }
+            emitSts(stsCred);
           },
         });
 

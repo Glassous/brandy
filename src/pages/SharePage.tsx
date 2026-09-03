@@ -102,6 +102,47 @@ function FileTypeIcon({ fileName, size = 40 }: { fileName: string; size?: number
   return <File size={size} />;
 }
 
+// ── 图片缩略图 ─────────────────────────────────────────────────────────────
+const IMAGE_THUMB_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif']);
+
+function isImageName(name: string) {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  return IMAGE_THUMB_EXTS.has(ext);
+}
+
+// COS 图片走图片处理参数生成小图, 其它域名直接展示原图(由 CSS cover 控制尺寸)
+function buildThumbUrl(url: string) {
+  if (!url) return '';
+  const isCos = url.includes('myqcloud.com') || url.includes('/api/chat/download');
+  if (!isCos) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}imageMogr2/thumbnail/360x`;
+}
+
+function ShareThumb({ url, name, size = 40 }: { url?: string; name: string; size?: number }) {
+  const [stage, setStage] = useState<0 | 1 | 2>(0); // 0: 尝试缩略图 1: 原图 2: 失败回退图标
+  if (!url || stage === 2) {
+    return (
+      <span style={{ color: 'var(--brand-blue)', display: 'flex' }}>
+        <FileImage size={Math.min(size, 26)} />
+      </span>
+    );
+  }
+  const src = stage === 0 ? buildThumbUrl(url) : url;
+  const showFallback = name.split('.').pop()?.toLowerCase() === 'gif' && stage === 0;
+  return (
+    <img
+      src={showFallback ? url : src}
+      alt=""
+      loading="lazy"
+      width={size}
+      height={size}
+      style={{ objectFit: 'cover', borderRadius: 8, flexShrink: 0, border: '1px solid var(--border-light)', background: 'var(--bg-paper)' }}
+      onError={() => setStage(s => (s === 0 ? 1 : 2))}
+    />
+  );
+}
+
 export function SharePage() {
   const { code } = useParams<{ code: string }>();
   const { token } = useApp();
@@ -196,10 +237,19 @@ export function SharePage() {
     void fetchItems(next[next.length - 1].id ?? null);
   };
 
-  // 单文件下载(浏览器打开 COS 直链)
-  const handleDownload = (url?: string) => {
-    if (!url) return;
-    window.open(url, '_blank', 'noopener');
+  // 后端代理下载地址: 单文件按原名下载, 文件夹自动打包 zip
+  const buildDownloadUrl = (itemId: string) =>
+    `${API_BASE}/api/share/${encodeURIComponent(code || '')}/download?item_id=${encodeURIComponent(itemId)}`;
+
+  // 触发浏览器下载(响应带 attachment 头, 无需打开新标签)
+  const triggerDownload = (itemId: string) => {
+    const url = buildDownloadUrl(itemId);
+    const a = document.createElement('a');
+    a.href = url;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   // 转存单个条目 / 批量转存
@@ -326,18 +376,20 @@ export function SharePage() {
 
           <div className="sp-body sp-file-body">
             <div className="sp-file-icon">
-              <FileTypeIcon fileName={info.name} size={64} />
+              {isImageName(info.name) ? (
+                <ShareThumb url={info.url} name={info.name} size={112} />
+              ) : (
+                <FileTypeIcon fileName={info.name} size={64} />
+              )}
             </div>
             <h1 className="sp-file-name" title={info.name}>{info.name}</h1>
             <p className="sp-file-size">{formatBytes(info.size)}</p>
 
             <div className="sp-actions-row">
-              {info.url && (
-                <button className="sp-btn sp-btn-primary" onClick={() => handleDownload(info.url)}>
-                  <Download size={17} />
-                  下载
-                </button>
-              )}
+              <button className="sp-btn sp-btn-primary" onClick={() => triggerDownload(info.item_id)}>
+                <Download size={17} />
+                下载
+              </button>
               {isLoggedIn && (
                 <button
                   className="sp-btn sp-btn-primary sp-btn-blue"
@@ -389,15 +441,27 @@ export function SharePage() {
                 {info.size > 0 ? formatBytes(info.size) : '空文件夹'} · 公开分享
               </p>
             </div>
-            {isAtRoot && isLoggedIn && (
-              <button
-                className="sp-btn sp-btn-primary sp-btn-blue"
-                onClick={transferWholeRoot}
-                disabled={transferringIds.has(info.item_id)}
-              >
-                <CloudUpload size={17} />
-                {transferringIds.has(info.item_id) ? '转存中…' : '转存整个文件夹'}
-              </button>
+            {isAtRoot && (
+              <div className="sp-actions-row" style={{ marginTop: 0, flexShrink: 0 }}>
+                <button
+                  className="sp-btn sp-btn-primary sp-btn-sm"
+                  onClick={() => triggerDownload(info.item_id)}
+                  title="打包下载整个文件夹(保留目录结构与原文件名)"
+                >
+                  <Download size={15} />
+                  下载文件夹
+                </button>
+                {isLoggedIn && (
+                  <button
+                    className="sp-btn sp-btn-primary sp-btn-blue sp-btn-sm"
+                    onClick={transferWholeRoot}
+                    disabled={transferringIds.has(info.item_id)}
+                  >
+                    <CloudUpload size={15} />
+                    {transferringIds.has(info.item_id) ? '转存中…' : '转存整个文件夹'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -465,7 +529,13 @@ export function SharePage() {
                 </span>
               )}
               <div className="sp-row-icon">
-                {item.type === 'folder' ? <Folder size={26} /> : <FileTypeIcon fileName={item.name} size={26} />}
+                {item.type === 'folder' ? (
+                  <Folder size={26} />
+                ) : isImageName(item.name) && item.size < 8 * 1024 * 1024 ? (
+                  <ShareThumb url={item.url} name={item.name} size={40} />
+                ) : (
+                  <FileTypeIcon fileName={item.name} size={26} />
+                )}
               </div>
               <div className="sp-row-main">
                 <div className="sp-row-name" title={item.name}>{item.name}</div>
@@ -474,11 +544,11 @@ export function SharePage() {
                 </div>
               </div>
               <div className="sp-row-actions" onClick={(e) => e.stopPropagation()}>
-                {item.type === 'file' && item.url && (
+                {item.type === 'file' && (
                   <button
                     className="sp-icon-btn"
-                    title="下载"
-                    onClick={() => handleDownload(item.url)}
+                    title="下载(原文件名)"
+                    onClick={() => triggerDownload(item.id)}
                   >
                     <Download size={16} />
                   </button>

@@ -78,6 +78,7 @@ func main() {
 	{
 		publicShare.GET("/:code", handlers.GetShareInfo)
 		publicShare.GET("/:code/items", handlers.GetShareItems)
+		publicShare.GET("/:code/download", handlers.DownloadShareItem)
 	}
 
 	// Admin Public Routes

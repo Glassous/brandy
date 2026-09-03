@@ -1,12 +1,17 @@
 package handlers
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"math/big"
+	"mime"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -587,4 +592,187 @@ func copyShareFolderAsNew(ctx context.Context, collection *mongo.Collection, cli
 		}
 	}
 	return nil
+}
+
+// ============================================================
+// 分享下载: 单文件(原名) / 整个文件夹(zip, 内部保留目录层级原名)
+// GET /api/share/:code/download?item_id=xxx   (item_id 缺省 = 分享根节点)
+// ============================================================
+
+// sanitizeZipName 清洗 zip 条目名中的路径分隔符, 防止路径穿越/歧义
+func sanitizeZipName(name string) string {
+	name = strings.ReplaceAll(name, "\\", "_")
+	name = strings.ReplaceAll(name, "/", "_")
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "未命名"
+	}
+	return name
+}
+
+// setAttachmentHeader 强制浏览器按指定文件名下载(中文/空格经 RFC5987 编码)
+func setAttachmentHeader(c *gin.Context, filename string) {
+	c.Header("Content-Disposition", `attachment; filename="download"; filename*=UTF-8''`+url.PathEscape(filename))
+}
+
+// streamZipFolder 递归把 folder 下的内容写入 zip
+// prefix 表示 zip 内当前目录路径(已包含分享根文件夹名, 例如 "照片")
+func streamZipFolder(ctx context.Context, zw *zip.Writer, client *cos.Client, folder models.DiskItem, prefix string) error {
+	// 目录条目(保留空目录结构)
+	if prefix != "" {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: prefix + "/", Method: zip.Store}); err != nil {
+			return err
+		}
+	}
+
+	cursor, err := db.MongoDB.Collection(db.CollDiskItems).Find(ctx, bson.M{
+		"user_id":    folder.UserID,
+		"parent_id":  folder.ID,
+		"is_deleted": bson.M{"$ne": true},
+	})
+	if err != nil {
+		return err
+	}
+	defer cursor.Close(ctx)
+
+	for cursor.Next(ctx) {
+		var child models.DiskItem
+		if err := cursor.Decode(&child); err != nil {
+			continue
+		}
+
+		name := sanitizeZipName(child.Name)
+		var entry string
+		if prefix == "" {
+			entry = name
+		} else {
+			entry = prefix + "/" + name
+		}
+
+		if child.Type == "folder" {
+			if err := streamZipFolder(ctx, zw, client, child, entry); err != nil {
+				return err
+			}
+			continue
+		}
+		if child.Type != "file" {
+			continue
+		}
+
+		// 单个文件条目(原文件名, 保留相对路径)
+		fh := &zip.FileHeader{Name: entry, Method: zip.Store}
+		if !child.UpdatedAt.IsZero() {
+			fh.SetModTime(child.UpdatedAt)
+		}
+		w, err := zw.CreateHeader(fh)
+		if err != nil {
+			return err
+		}
+		if child.Size > 0 {
+			resp, err := client.Object.Get(ctx, child.CosKey, nil)
+			if err != nil {
+				// 单个对象读取失败则跳过, 不中断整个压缩包
+				continue
+			}
+			_, _ = io.Copy(w, resp.Body)
+			_ = resp.Body.Close()
+		}
+	}
+	return nil
+}
+
+// serveShareFile 流式转发 COS 对象, 并以原文件名提示下载
+func serveShareFile(ctx context.Context, c *gin.Context, client *cos.Client, item models.DiskItem) {
+	resp, err := client.Object.Get(ctx, item.CosKey, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "文件读取失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	ext := strings.ToLower(filepath.Ext(item.Name))
+	ct := mime.TypeByExtension(ext)
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	c.Header("Content-Type", ct)
+	if item.Size > 0 {
+		c.Header("Content-Length", strconv.FormatInt(item.Size, 10))
+	}
+	setAttachmentHeader(c, item.Name)
+	c.Status(http.StatusOK)
+	_, _ = io.Copy(c.Writer, resp.Body)
+}
+
+// DownloadShareItem 公开下载: 文件分享直接下载原名; 文件夹分享打包 zip(目录层级保留原名)
+func DownloadShareItem(c *gin.Context) {
+	code := strings.TrimSpace(c.Param("code"))
+	if code == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "缺少分享码"})
+		return
+	}
+	itemIDStr := c.Query("item_id")
+
+	// 流式响应: 使用请求上下文, 客户端断开时自动中止
+	ctx := c.Request.Context()
+
+	share, err := getShareByCode(ctx, code)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询分享失败"})
+		return
+	}
+	if share == nil || share.Status != "active" {
+		c.JSON(http.StatusNotFound, gin.H{"error": "分享不存在或已取消"})
+		return
+	}
+
+	collection := db.MongoDB.Collection(db.CollDiskItems)
+	var root models.DiskItem
+	if err := collection.FindOne(ctx, bson.M{"_id": share.ItemID, "user_id": share.OwnerID, "is_deleted": bson.M{"$ne": true}}).Decode(&root); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "分享内容已失效(原文件可能已被删除)"})
+		return
+	}
+
+	var item models.DiskItem
+	if itemIDStr != "" && itemIDStr != "root" {
+		oid, err := primitive.ObjectIDFromHex(itemIDStr)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的 item_id"})
+			return
+		}
+		it, ok := isItemWithinShare(ctx, share, oid)
+		if !ok {
+			c.JSON(http.StatusForbidden, gin.H{"error": "无权下载该内容"})
+			return
+		}
+		item = it
+	} else {
+		item = root
+	}
+
+	client, _, _, _, err := getCOSClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "COS configuration error: " + err.Error()})
+		return
+	}
+
+	// 单个文件: 以原名下载
+	if item.Type == "file" {
+		serveShareFile(ctx, c, client, item)
+		return
+	}
+
+	// 文件夹: 打包 zip, 顶层为文件夹名, 内部按相对路径保留原名
+	if item.Type != "folder" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的内容类型"})
+		return
+	}
+
+	c.Header("Content-Type", "application/zip")
+	setAttachmentHeader(c, sanitizeZipName(item.Name)+".zip")
+	c.Status(http.StatusOK)
+
+	zw := zip.NewWriter(c.Writer)
+	_ = streamZipFolder(ctx, zw, client, item, sanitizeZipName(item.Name))
+	_ = zw.Close()
 }

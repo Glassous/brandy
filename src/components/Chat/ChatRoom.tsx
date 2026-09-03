@@ -976,15 +976,62 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       const credentialData = await credentialRes.json();
       const { credentials, bucket, region, cosKey, url } = credentialData;
 
+      // 临时密钥临近过期时带同一 cosKey 续期, 避免大文件上传中途 STS 过期
+      let stsCred = {
+        TmpSecretId: credentials.tmpSecretId,
+        TmpSecretKey: credentials.tmpSecretKey,
+        SecurityToken: credentials.sessionToken,
+        StartTime: credentialData.startTime,
+        ExpiredTime: credentialData.expiredTime,
+      };
+      const refreshStsCredential = async () => {
+        const res = await fetch(`${API_BASE}/api/disk/upload-credential`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            filename: file.name,
+            size: file.size,
+            parent_id: driveFolderId || 'root',
+            group_id: chatId,
+            cos_key: cosKey,
+          }),
+        });
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.error || '刷新上传凭证失败');
+        }
+        const data = await res.json();
+        stsCred = {
+          TmpSecretId: data.credentials.tmpSecretId,
+          TmpSecretKey: data.credentials.tmpSecretKey,
+          SecurityToken: data.credentials.sessionToken,
+          StartTime: data.startTime,
+          ExpiredTime: data.expiredTime,
+        };
+        return stsCred;
+      };
+      let refreshPromise: Promise<typeof stsCred> | null = null;
+
       const cos = new COS({
         getAuthorization: (_options, callback) => {
-          callback({
-            TmpSecretId: credentials.tmpSecretId,
-            TmpSecretKey: credentials.tmpSecretKey,
-            SecurityToken: credentials.sessionToken,
-            StartTime: credentialData.startTime,
-            ExpiredTime: credentialData.expiredTime,
+          const emitSts = (c: typeof stsCred) => callback({
+            TmpSecretId: c.TmpSecretId,
+            TmpSecretKey: c.TmpSecretKey,
+            SecurityToken: c.SecurityToken,
+            StartTime: c.StartTime,
+            ExpiredTime: c.ExpiredTime,
           });
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (stsCred.ExpiredTime - nowSec <= 300) {
+            if (!refreshPromise) {
+              refreshPromise = refreshStsCredential()
+                .then(c => { stsCred = c; return c; })
+                .finally(() => { refreshPromise = null; });
+            }
+            refreshPromise.then(emitSts).catch((err: unknown) => callback(err as never));
+            return;
+          }
+          emitSts(stsCred);
         },
       });
 
