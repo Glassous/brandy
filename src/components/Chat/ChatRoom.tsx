@@ -36,7 +36,8 @@ interface FileShareData {
   file_id: string;
   file_name: string;
   file_size: number;
-  url: string;
+  url?: string;
+  is_folder?: boolean;
 }
 
 function FileShareCard({ fileShareData, isOwn }: { fileShareData: FileShareData; isOwn: boolean }) {
@@ -80,7 +81,11 @@ function FileShareCard({ fileShareData, isOwn }: { fileShareData: FileShareData;
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ file_id: fileShareData.file_id }),
+        body: JSON.stringify(
+          fileShareData.is_folder
+            ? { folder_id: fileShareData.file_id }
+            : { file_id: fileShareData.file_id }
+        ),
       });
       const data = await res.json();
       if (res.ok) {
@@ -137,25 +142,29 @@ function FileShareCard({ fileShareData, isOwn }: { fileShareData: FileShareData;
   return (
     <div className="share-card-container">
       <div className="share-card-info">
-        <div style={{ color: 'var(--brand-blue)', display: 'flex', alignItems: 'center' }}>
-          {getFileIcon(fileShareData.file_name)}
+        <div style={{ color: 'var(--brand-blue)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+          {fileShareData.is_folder ? <Folder size={24} /> : getFileIcon(fileShareData.file_name)}
         </div>
         <div className="share-card-details">
           <span className="share-card-name" title={fileShareData.file_name}>{fileShareData.file_name}</span>
-          <span className="share-card-size">{formatBytes(fileShareData.file_size)}</span>
+          <span className="share-card-size">
+            {fileShareData.is_folder ? `文件夹 · ${formatBytes(fileShareData.file_size)}` : formatBytes(fileShareData.file_size)}
+          </span>
         </div>
       </div>
       <div className="share-card-actions">
-        <a href={fileShareData.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
-          <button className="share-card-btn" style={{ width: '100%' }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: '4px' }}>
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            下载
-          </button>
-        </a>
+        {!fileShareData.is_folder && fileShareData.url && (
+          <a href={fileShareData.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
+            <button className="share-card-btn" style={{ width: '100%' }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: '4px' }}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              下载
+            </button>
+          </a>
+        )}
 
         {isOwn ? (
           <button className="share-card-btn" disabled style={{ flex: 1 }}>
@@ -2664,7 +2673,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                             try {
                               const parsed = JSON.parse(m.content);
                               if (parsed) {
-                                if (parsed.type === 'file_share') {
+                                if (parsed.type === 'file_share' || parsed.type === 'folder_share') {
                                   fileShareData = parsed;
                                 } else if (parsed.type === 'chat_file') {
                                   chatFileData = parsed;

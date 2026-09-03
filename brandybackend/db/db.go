@@ -30,6 +30,7 @@ const (
 	CollSystemSettings  = "system_settings"
 	CollInviteCodes     = "invite_codes"
 	CollAppVersions     = "app_versions"
+	CollShares          = "shares"
 )
 
 func InitDB() {
@@ -115,6 +116,7 @@ func ensureCollections(ctx context.Context) {
 
 	createIfMissing(CollSystemSettings)
 	createIfMissing(CollInviteCodes)
+	createIfMissing(CollShares)
 
 	// invite_codes.code unique index
 	_, _ = MongoDB.Collection(CollInviteCodes).Indexes().CreateOne(ctx, mongo.IndexModel{
@@ -126,5 +128,16 @@ func ensureCollections(ctx context.Context) {
 	_, _ = MongoDB.Collection(CollDiskItems).Indexes().CreateOne(ctx, mongo.IndexModel{
 		Keys:    bson.D{{Key: "deleted_at", Value: 1}},
 		Options: options.Index().SetName("idx_deleted_at").SetSparse(true),
+	})
+
+	// shares.code unique index
+	_, _ = MongoDB.Collection(CollShares).Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "code", Value: 1}},
+		Options: options.Index().SetUnique(true).SetName("idx_share_code_unique"),
+	})
+	// shares.owner_id (list my shares)
+	_, _ = MongoDB.Collection(CollShares).Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "owner_id", Value: 1}},
+		Options: options.Index().SetName("idx_share_owner"),
 	})
 }

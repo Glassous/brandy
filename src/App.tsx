@@ -12,6 +12,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { AccountSettingsPage } from './pages/AccountSettingsPage';
 import { ThemeSettingsPage } from './pages/ThemeSettingsPage';
 import { DiskPage } from './pages/DiskPage';
+import { SharePage } from './pages/SharePage';
 
 
 function ProtectedRoute() {
@@ -66,6 +67,8 @@ export default function App() {
         <ToastProvider>
           <AppProvider>
             <Routes>
+              {/* 对外公开分享页: 免登录 */}
+              <Route path="/s/:code" element={<SharePage />} />
               <Route element={<PublicRoute />}>
                 <Route path="/login" element={<LoginPage />} />
               </Route>

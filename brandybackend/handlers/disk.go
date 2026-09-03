@@ -979,9 +979,10 @@ func GetFolderPath(c *gin.Context) {
 	c.JSON(http.StatusOK, path)
 }
 
-// 8. 分享给好友 (以卡片消息发送)
+// 8. 分享给好友 (以卡片消息发送, 支持文件与文件夹)
 type ShareReq struct {
-	FileID   string `json:"file_id" binding:"required"`
+	ItemID   string `json:"item_id"`
+	FileID   string `json:"file_id"` // 兼容旧调用(仅文件)
 	FriendID string `json:"friend_id" binding:"required"`
 }
 
@@ -992,6 +993,21 @@ func ShareToFriend(c *gin.Context) {
 	var req ShareReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	itemIDStr := req.ItemID
+	if itemIDStr == "" {
+		itemIDStr = req.FileID
+	}
+	if itemIDStr == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing item ID to share"})
+		return
+	}
+
+	itemID, err := primitive.ObjectIDFromHex(itemIDStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid item ID"})
 		return
 	}
 
@@ -1012,24 +1028,42 @@ func ShareToFriend(c *gin.Context) {
 		return
 	}
 
-	// Verify file existence
-	var fileItem models.DiskItem
-	err = db.MongoDB.Collection("disk_items").FindOne(ctx, bson.M{"_id": func() primitive.ObjectID {
-		oid, _ := primitive.ObjectIDFromHex(req.FileID)
-		return oid
-	}(), "user_id": userID, "type": "file"}).Decode(&fileItem)
+	// Verify item existence (file or folder owned by current user)
+	var item models.DiskItem
+	err = db.MongoDB.Collection("disk_items").FindOne(ctx, bson.M{
+		"_id":        itemID,
+		"user_id":    userID,
+		"is_deleted": bson.M{"$ne": true},
+	}).Decode(&item)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "File not found or has been deleted"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "File or folder not found or has been deleted"})
+		return
+	}
+	if item.Type != "file" && item.Type != "folder" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported item type"})
 		return
 	}
 
-	// Construct struct content for file sharing card
+	isFolder := item.Type == "folder"
+	size := item.Size
+	if isFolder {
+		size = getFolderSize(ctx, userID, item.ID)
+	}
+
+	msgType := "file_share"
+	if isFolder {
+		msgType = "folder_share"
+	}
+
+	// Construct struct content for sharing card
 	sharePayload := gin.H{
-		"type":      "file_share",
-		"file_id":   fileItem.ID.Hex(),
-		"file_name": fileItem.Name,
-		"file_size": fileItem.Size,
-		"url":       fileItem.URL,
+		"type":      msgType,
+		"item_id":   item.ID.Hex(),
+		"file_id":   item.ID.Hex(), // 兼容旧卡片字段
+		"file_name": item.Name,
+		"file_size": size,
+		"is_folder": isFolder,
+		"url":       item.URL, // folder 分享无直链
 	}
 
 	payloadBytes, err := json.Marshal(sharePayload)
@@ -1108,9 +1142,10 @@ func CheckTransferStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"transferred": true})
 }
 
-// 10. 转存文件 (物理复制及额度校验)
+// 10. 转存文件/文件夹 (物理复制及额度校验, 支持分享卡片里的 file_id / folder_id)
 type TransferReq struct {
-	FileID   string `json:"file_id" binding:"required"`
+	FileID   string `json:"file_id"`
+	FolderID string `json:"folder_id"`
 	ParentID string `json:"parent_id"` // Optional target folder
 }
 
@@ -1124,9 +1159,18 @@ func TransferDiskFile(c *gin.Context) {
 		return
 	}
 
-	originID, err := primitive.ObjectIDFromHex(req.FileID)
+	itemIDStr := req.FolderID
+	if itemIDStr == "" {
+		itemIDStr = req.FileID
+	}
+	if itemIDStr == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing file_id or folder_id"})
+		return
+	}
+
+	originID, err := primitive.ObjectIDFromHex(itemIDStr)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid file ID"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid item ID"})
 		return
 	}
 
@@ -1140,21 +1184,32 @@ func TransferDiskFile(c *gin.Context) {
 		parentFilter = &pid
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
-	// 1. Fetch original file (can be owned by anyone since it is shared)
+	// 1. Fetch original item (can be owned by anyone since it is shared)
 	var originItem models.DiskItem
-	err = db.MongoDB.Collection("disk_items").FindOne(ctx, bson.M{"_id": originID, "type": "file"}).Decode(&originItem)
+	err = db.MongoDB.Collection("disk_items").FindOne(ctx, bson.M{"_id": originID, "is_deleted": bson.M{"$ne": true}}).Decode(&originItem)
 	if err == mongo.ErrNoDocuments {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "原文件不存在或已被原作者删除"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "原文件或文件夹不存在或已被原作者删除"})
 		return
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch original file details"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch original item details"})
+		return
+	}
+	if originItem.Type != "file" && originItem.Type != "folder" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported item type"})
 		return
 	}
 
-	// 2. Validate current user's space usage
+	isFolder := originItem.Type == "folder"
+
+	// 2. Validate current user's space usage (folder 按整棵子树大小计算)
+	needSize := originItem.Size
+	if isFolder {
+		needSize = getFolderSize(ctx, originItem.UserID, originItem.ID)
+	}
+
 	usedSpace, err := calculateUsedSpace(ctx, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to verify usage space"})
@@ -1162,7 +1217,7 @@ func TransferDiskFile(c *gin.Context) {
 	}
 
 	mainLimit, _, _, _, _ := resolveMainLimits(ctx, userID)
-	if usedSpace+originItem.Size > mainLimit {
+	if usedSpace+needSize > mainLimit {
 		if usedSpace > mainLimit {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "您当前已超出当前等级配额，请删除部分文件或重新激活VIP"})
 			return
@@ -1179,17 +1234,33 @@ func TransferDiskFile(c *gin.Context) {
 		"origin_item_id": originItem.ID,
 	}).Decode(&duplicate)
 	if err == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "您在此文件夹下已经转存过此文件"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "您在此位置已经转存过此文件或文件夹"})
+		return
+	} else if err != mongo.ErrNoDocuments {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check duplicate"})
 		return
 	}
 
-	// 4. Perform COS Object Copy
+	// 4. Perform COS copy
 	client, bucket, region, customDomain, err := getCOSClient()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "COS configuration error: " + err.Error()})
 		return
 	}
 
+	collection := db.MongoDB.Collection("disk_items")
+
+	// 文件夹: 递归复制整棵子树
+	if isFolder {
+		if err := copyShareFolderAsNew(ctx, collection, client, bucket, region, originItem, userID, parentFilter); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "文件夹转存失败: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "文件夹转存成功", "name": originItem.Name, "type": "folder"})
+		return
+	}
+
+	// 文件: 单个 COS Object Copy
 	ext := strings.ToLower(filepath.Ext(originItem.Name))
 	uuidStr := uuid.New().String()
 	destKey := fmt.Sprintf("disk/%s/%s%s", userID.Hex(), uuidStr, ext)
@@ -1224,7 +1295,7 @@ func TransferDiskFile(c *gin.Context) {
 		UpdatedAt:    time.Now(),
 	}
 
-	_, err = db.MongoDB.Collection("disk_items").InsertOne(ctx, newItem)
+	_, err = collection.InsertOne(ctx, newItem)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save transferred file metadata"})
 		return

@@ -5,6 +5,7 @@ import COS from 'cos-js-sdk-v5';
 import { API_BASE } from '../config';
 import DiskPreview from './DiskPreview';
 import { AnimatedPortal } from '../components/shared/AnimatedPortal';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Folder, Trash2, ArrowLeft, Upload, FolderPlus, List,
   FileImage, FileArchive, FileVideo, FileAudio, FileText, File,
@@ -51,6 +52,17 @@ interface UploadTask {
   lastTime: number;
   lastLoaded: number;
   cancelFn?: () => void;
+}
+
+interface ShareRecord {
+  id: string;
+  item_id: string;
+  type: 'file' | 'folder';
+  code: string;
+  name: string;
+  size: number;
+  status: 'active' | 'disabled';
+  created_at: string;
 }
 
 export function DiskPage() {
@@ -115,6 +127,15 @@ export function DiskPage() {
 
   const [shareTarget, setShareTarget] = useState<DiskItem | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState('');
+
+  // 对外分享链接 (s/:code) 相关状态
+  const [shareLink, setShareLink] = useState<ShareRecord | null>(null);
+  const [shareLinkLoading, setShareLinkLoading] = useState(false);
+  const [creatingShare, setCreatingShare] = useState(false);
+  const [showShareQr, setShowShareQr] = useState(false);
+  const [sharesOpen, setSharesOpen] = useState(false);
+  const [myShares, setMyShares] = useState<ShareRecord[]>([]);
+  const [mySharesLoading, setMySharesLoading] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
@@ -857,7 +878,7 @@ export function DiskPage() {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({
-          file_id: shareTarget.id,
+          item_id: shareTarget.id,
           friend_id: selectedFriendId,
         }),
       });
@@ -873,6 +894,99 @@ export function DiskPage() {
     } catch {
       showToast('网络错误，分享失败', 'error');
     }
+  };
+
+  // Build public share page URL for a share code
+  const buildShareUrl = (shareCode: string) => `${window.location.origin}/s/${shareCode}`;
+
+  // 查询某条目当前 active 的分享记录
+  const fetchMyShareForTarget = async (itemId: string) => {
+    if (!token) return;
+    setShareLinkLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/disk/share/mine`, { headers: getHeaders() });
+      if (res.ok) {
+        const list = await res.json();
+        const found = (Array.isArray(list) ? list : []).find(
+          (s: ShareRecord) => s.status === 'active' && s.item_id === itemId
+        );
+        setShareLink(found || null);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setShareLinkLoading(false);
+    }
+  };
+
+  // 打开分享弹窗时检查该条目是否已有链接
+  useEffect(() => {
+    if (!shareTarget) {
+      setShareLink(null);
+      setShowShareQr(false);
+      return;
+    }
+    setShareLink(null);
+    void fetchMyShareForTarget(shareTarget.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shareTarget]);
+
+  // 创建对外分享链接 (文件或文件夹)
+  const createShareLink = async () => {
+    if (!shareTarget || creatingShare) return;
+    setCreatingShare(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/disk/share/create`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ item_id: shareTarget.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setShareLink(data.share || null);
+        setShowShareQr(false);
+        showToast(data.reused ? '已复用该条分享链接' : '分享链接已生成', 'success');
+      } else {
+        showToast(data.error || '创建分享链接失败', 'error');
+      }
+    } catch {
+      showToast('网络错误，创建分享链接失败', 'error');
+    } finally {
+      setCreatingShare(false);
+    }
+  };
+
+  // 取消分享
+  const cancelShareLink = async (share: ShareRecord) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/disk/share/${share.id}`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast('分享已取消，链接已失效', 'success');
+        setShareLink(prev => (prev?.id === share.id ? null : prev));
+        setMyShares(prev => prev.filter(s => s.id !== share.id));
+        setShowShareQr(false);
+      } else {
+        showToast(data.error || '取消分享失败', 'error');
+      }
+    } catch {
+      showToast('网络错误，取消分享失败', 'error');
+    }
+  };
+
+  // 打开"我的分享"弹窗
+  const openMyShares = () => {
+    setSharesOpen(true);
+    if (!token) return;
+    setMySharesLoading(true);
+    fetch(`${API_BASE}/api/disk/share/mine`, { headers: getHeaders() })
+      .then(res => (res.ok ? res.json() : []))
+      .then(list => setMyShares(Array.isArray(list) ? list : []))
+      .catch(() => setMyShares([]))
+      .finally(() => setMySharesLoading(false));
   };
 
   // Copy URL to clipboard
@@ -1969,6 +2083,11 @@ export function DiskPage() {
                   <Link size={16} />
                   <span className="btn-text">URL转存</span>
                 </button>
+
+                <button className="btn btn-secondary" onClick={openMyShares}>
+                  <Share2 size={16} />
+                  <span className="btn-text">我的分享</span>
+                </button>
               </>
             ) : (
               <button className="btn btn-danger" onClick={handleClearTrash} disabled={trashItems.length === 0}>
@@ -2139,13 +2258,17 @@ export function DiskPage() {
                                   <Link size={16} />
                                 </button>
                               )}
-
-                              {/* Share */}
-                              <button className="action-icon-btn" title="分享给好友" onClick={() => { setShareTarget(item); setSelectedFriendId(friends[0]?.id || ''); }}>
-                                <Share2 size={16} />
-                              </button>
                             </>
                           )}
+
+                          {/* Share (file & folder) */}
+                          <button
+                            className="action-icon-btn"
+                            title="分享"
+                            onClick={() => { setShareTarget(item); setSelectedFriendId(friends[0]?.id || ''); }}
+                          >
+                            <Share2 size={16} />
+                          </button>
 
                           {/* Move */}
                           <button className="action-icon-btn" title="移动到" onClick={() => handleOpenFolderSelector('move', item)}>
@@ -2420,21 +2543,79 @@ export function DiskPage() {
       <AnimatedPortal isOpen={!!shareTarget}>
         <div className="modal-overlay" onClick={() => setShareTarget(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title">分享文件</h3>
+            <h3 className="modal-title">{shareTarget?.type === 'folder' ? '分享文件夹' : '分享文件'}</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Copy URL Section */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>公开下载链接：</span>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input type="text" readOnly value={shareTarget?.url || ''} style={{ flex: 1, fontSize: '12px', background: 'var(--hover)' }} />
-                  <button className="btn btn-sm" onClick={() => handleCopyLink(shareTarget?.url || '')}>复制</button>
+              {/* 目标条目信息 */}
+              {shareTarget && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--hover)', borderRadius: 12 }}>
+                  {shareTarget.type === 'folder' ? (
+                    <Folder size={24} className="item-icon folder" />
+                  ) : (
+                    <span className="item-icon">{getFileIcon(shareTarget.name)}</span>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {shareTarget.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {shareTarget.type === 'folder' ? '文件夹' : formatBytes(shareTarget.size)}
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              {/* 对外分享链接 Section */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>对外分享链接：</span>
+
+                {shareLinkLoading ? (
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', padding: '4px 0' }}>正在检查已有分享链接…</div>
+                ) : shareLink ? (
+                  <>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        readOnly
+                        value={buildShareUrl(shareLink.code)}
+                        style={{ flex: 1, minWidth: 180, fontSize: '12px', background: 'var(--hover)' }}
+                      />
+                      <button className="btn btn-sm" onClick={() => handleCopyLink(buildShareUrl(shareLink.code))}>复制</button>
+                      <button className="btn btn-sm btn-secondary" onClick={() => setShowShareQr(v => !v)}>二维码</button>
+                    </div>
+                    {showShareQr && (
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0', background: '#fff', borderRadius: 12 }}>
+                        <QRCodeSVG value={buildShareUrl(shareLink.code)} size={150} fgColor="#111827" />
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-sm"
+                        style={{ color: '#dc2626', background: 'transparent', border: '1px solid rgba(220,38,38,0.4)' }}
+                        onClick={() => { void cancelShareLink(shareLink); }}
+                      >
+                        取消分享
+                      </button>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>拥有此链接的任何人可浏览或转存，链接可随时失效</span>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <button className="btn btn-sm" disabled={creatingShare} onClick={() => void createShareLink()}>
+                      {creatingShare ? '生成中…' : '创建分享链接'}
+                    </button>
+                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {shareTarget?.type === 'folder' ? '分享整个文件夹' : '分享此文件'}给任何人，随时可取消
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Share to friend section */}
               {friends.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>发给好友：</span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    发给好友（{shareTarget?.type === 'folder' ? '对方可完整转存整个文件夹' : '对方可直接转存'}）：
+                  </span>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <select
                       className="form-select"
@@ -2463,6 +2644,59 @@ export function DiskPage() {
           </div>
         </div>
         </AnimatedPortal>
+
+      {/* Modal: 我的分享管理 */}
+      <AnimatedPortal isOpen={sharesOpen}>
+        <div className="modal-overlay" onClick={() => setSharesOpen(false)}>
+          <div className="modal-content" style={{ maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
+            <h3 className="modal-title">我的分享</h3>
+            <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
+              {mySharesLoading ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13, padding: '28px 0' }}>加载中…</div>
+              ) : myShares.length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13, padding: '28px 0', lineHeight: 1.8 }}>
+                  <FolderOpen size={36} style={{ opacity: 0.5 }} />
+                  <div style={{ marginTop: 8 }}>还没有创建任何分享</div>
+                  <div style={{ fontSize: 12 }}>在云盘中对文件或文件夹点「分享」按钮即可创建链接</div>
+                </div>
+              ) : (
+                myShares.map(share => (
+                  <div key={share.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12 }}>
+                    {share.type === 'folder' ? (
+                      <Folder size={20} className="item-icon folder" />
+                    ) : (
+                      <span className="item-icon" style={{ display: 'inline-flex' }}>{getFileIcon(share.name)}</span>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {share.name}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        {share.type === 'folder' ? '文件夹' : formatBytes(share.size)} · {new Date(share.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => handleCopyLink(buildShareUrl(share.code))}>
+                        复制链接
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        style={{ color: '#dc2626', background: 'transparent', border: '1px solid rgba(220,38,38,0.4)' }}
+                        onClick={() => { void cancelShareLink(share); }}
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="modal-actions" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 4 }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => setSharesOpen(false)}>关闭</button>
+            </div>
+          </div>
+        </div>
+      </AnimatedPortal>
 
       {/* Floating Selection Action Toolbar */}
       {selectedIds.size > 0 && activeTab === 'drive' && (
@@ -2527,12 +2761,12 @@ export function DiskPage() {
                             复制链接
                           </button>
                         )}
-                        <button className="action-sheet-btn" onClick={() => { setShareTarget(target); setSelectedFriendId(friends[0]?.id || ''); setActionMenuTarget(null); }}>
-                          <Share2 size={16} />
-                          分享给好友
-                        </button>
                       </>
                     )}
+                    <button className="action-sheet-btn" onClick={() => { setShareTarget(target); setSelectedFriendId(friends[0]?.id || ''); setActionMenuTarget(null); }}>
+                      <Share2 size={16} />
+                      分享
+                    </button>
                     <button className="action-sheet-btn" onClick={() => { handleOpenFolderSelector('move', target); setActionMenuTarget(null); }}>
                       <Move size={16} />
                       移动到

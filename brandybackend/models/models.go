@@ -256,6 +256,20 @@ type InviteCode struct {
 	Revoked        bool                `bson:"revoked" json:"revoked"`
 }
 
+// 对外分享记录(分享链接 /s/:code, 支持文件与文件夹)
+type Share struct {
+	ID        primitive.ObjectID  `bson:"_id,omitempty" json:"id"`
+	OwnerID   primitive.ObjectID  `bson:"owner_id" json:"owner_id"`
+	ItemID    primitive.ObjectID  `bson:"item_id" json:"item_id"`
+	Type      string              `bson:"type" json:"type"` // "file" | "folder"
+	Code      string              `bson:"code" json:"code"`
+	Name      string              `bson:"name" json:"name"`
+	Size      int64               `bson:"size" json:"size"` // 文件大小或文件夹总大小
+	Status    string              `bson:"status" json:"status"` // "active" | "disabled"
+	CreatedAt time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time           `bson:"updated_at" json:"updated_at"`
+}
+
 // 系统设置(管理员可覆盖的额度配置)
 type SystemSetting struct {
 	ID                     primitive.ObjectID `bson:"_id,omitempty" json:"id"`

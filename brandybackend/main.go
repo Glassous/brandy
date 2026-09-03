@@ -72,6 +72,14 @@ func main() {
 		qrAuth.GET("/status", handlers.GetQRStatus)
 	}
 
+	// Public Share Routes (无需登录, 供对外分享页访问)
+	publicShare := r.Group("/api/share")
+	publicShare.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
+	{
+		publicShare.GET("/:code", handlers.GetShareInfo)
+		publicShare.GET("/:code/items", handlers.GetShareItems)
+	}
+
 	// Admin Public Routes
 	adminAuth := r.Group("/api/admin/auth")
 	adminAuth.Use(middleware.RateLimitMiddleware(middleware.AuthRateLimit))
@@ -177,6 +185,10 @@ func main() {
 		api.DELETE("/disk/items/:id", handlers.DeleteDiskItem)
 		api.GET("/disk/folders/:id/path", handlers.GetFolderPath)
 		api.POST("/disk/share/friend", handlers.ShareToFriend)
+		api.POST("/disk/share/create", handlers.CreateDiskShare)
+		api.GET("/disk/share/mine", handlers.GetMyShares)
+		api.DELETE("/disk/share/:id", handlers.DeleteDiskShare)
+		api.POST("/disk/share/:code/transfer", handlers.TransferShareItems)
 		api.GET("/disk/check-transfer/:origin_id", handlers.CheckTransferStatus)
 		api.POST("/disk/transfer", handlers.TransferDiskFile)
 		api.POST("/disk/url-transfer", handlers.URLTransferDiskFile)
