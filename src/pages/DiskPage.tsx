@@ -15,6 +15,27 @@ import {
   MoreHorizontal, FolderOpen
 } from 'lucide-react';
 
+// ── 下载文件名(Content-Disposition) 编码工具 ────────────────────────────────
+// 按 RFC5987 attr-char 编码文件名, 作为 filename*=UTF-8'' 的值
+function rfc5987Encode(name: string): string {
+  return name.replace(/[^A-Za-z0-9!#$&+\-.^_`|~]/g, (ch) =>
+    Array.from(new TextEncoder().encode(ch))
+      .map((b) => `%${b.toString(16).toUpperCase()}`)
+      .join(''),
+  );
+}
+
+// 取可打印 ASCII 片段作为旧浏览器兜底名
+function asciiFallbackName(name: string): string {
+  const s = name.replace(/[^\x21-\x7e]/g, '').replace(/["\\]/g, '');
+  return s.trim() ? s.slice(0, 120) : 'download';
+}
+
+// 上传直传 COS 时携带该值, 让对象自带原名下载元数据(浏览器按此保存文件)
+function buildContentDisposition(name: string): string {
+  return `attachment; filename="${asciiFallbackName(name)}"; filename*=UTF-8''${rfc5987Encode(name)}`;
+}
+
 export interface DiskItem {
   id: string;
   user_id: string;
@@ -715,6 +736,8 @@ export function DiskPage() {
           Region: region,
           Key: cosKey,
           Body: file,
+          // 直传时写入下载文件名元数据, 使浏览器按原名下载(uploadFile 会透传至 PUT 请求)
+          Headers: { 'Content-Disposition': buildContentDisposition(file.name) },
           onTaskReady: (tid) => {
             setUploadTasks(prev => prev.map(t => t.id === taskId ? {
               ...t,

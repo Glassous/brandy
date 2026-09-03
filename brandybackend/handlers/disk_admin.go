@@ -16,17 +16,23 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
+// DiskNameRefreshFailedItem 单个失败对象及其原因
+type DiskNameRefreshFailedItem struct {
+	Key string `json:"key"`
+	Err string `json:"error"`
+}
+
 // DiskNameRefreshTask 管理端一键修复云盘文件下载名的后台任务
 type DiskNameRefreshTask struct {
-	ID          string    `json:"id"`
-	Status      string    `json:"status"` // running / completed / error
-	Total       int64     `json:"total"`
-	Processed   int64     `json:"processed"`
-	Succeeded   int64     `json:"succeeded"`
-	Failed      int64     `json:"failed"`
-	FailedItems []string  `json:"failed_items,omitempty"`
-	Message     string    `json:"message"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string                      `json:"id"`
+	Status      string                      `json:"status"` // running / completed / error
+	Total       int64                       `json:"total"`
+	Processed   int64                       `json:"processed"`
+	Succeeded   int64                       `json:"succeeded"`
+	Failed      int64                       `json:"failed"`
+	FailedItems []DiskNameRefreshFailedItem `json:"failed_items,omitempty"`
+	Message     string                      `json:"message"`
+	UpdatedAt   time.Time                   `json:"updated_at"`
 }
 
 var (
@@ -43,7 +49,7 @@ func snapshotDiskNameRefreshTask(t *DiskNameRefreshTask) DiskNameRefreshTask {
 		Processed:   t.Processed,
 		Succeeded:   t.Succeeded,
 		Failed:      t.Failed,
-		FailedItems: append([]string{}, t.FailedItems...),
+		FailedItems: append([]DiskNameRefreshFailedItem{}, t.FailedItems...),
 		Message:     t.Message,
 		UpdatedAt:   t.UpdatedAt,
 	}
@@ -139,7 +145,10 @@ func AdminRefreshDiskFileNames(c *gin.Context) {
 				task.Failed++
 				log.Printf("[disk-admin] 刷新失败 key=%s name=%q err=%v", item.CosKey, item.Name, rerr)
 				if len(task.FailedItems) < 50 {
-					task.FailedItems = append(task.FailedItems, item.CosKey)
+					task.FailedItems = append(task.FailedItems, DiskNameRefreshFailedItem{
+						Key: item.CosKey,
+						Err: rerr.Error(),
+					})
 				}
 			} else {
 				task.Succeeded++

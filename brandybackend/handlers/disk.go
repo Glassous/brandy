@@ -199,7 +199,7 @@ func getCOSClient() (*cos.Client, string, string, string, error) {
 	return client, bucket, region, customDomain, nil
 }
 
-// rfc5987EncodeFilename 对文件名做 RFC5987 attr-char 编码, 作为 Content-Disposition 中 filename*=UTF-8'' 的值
+// rfc5987EncodeFilename 对文件名做 RFC5987 attr-char 编码, 作为 Content-Disposition 中 filename*=UTF-8” 的值
 func rfc5987EncodeFilename(name string) string {
 	var b strings.Builder
 	for _, r := range name {
@@ -236,7 +236,7 @@ func asciiFilenameFallback(name string) string {
 	return fallback
 }
 
-// buildContentDisposition 构造兼容写法: 老浏览器用 filename=, 现代浏览器用 filename*=UTF-8'' 还原原名
+// buildContentDisposition 构造兼容写法: 老浏览器用 filename=, 现代浏览器用 filename*=UTF-8” 还原原名
 func buildContentDisposition(filename string) string {
 	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`,
 		asciiFilenameFallback(filename), rfc5987EncodeFilename(filename))
@@ -268,6 +268,15 @@ func refreshObjectDownloadName(ctx context.Context, client *cos.Client, bucket, 
 	_, _, err = client.Object.Copy(ctx, cosKey, sourceURL, copyOpt)
 	if err != nil {
 		return fmt.Errorf("刷新 %s 元数据失败: %w", cosKey, err)
+	}
+
+	// 回读校验: 确认 COS 对象元数据中的下载名确已生效(部分场景复制成功但元数据未替换)
+	verifyResp, err := client.Object.Head(ctx, cosKey, nil)
+	if err != nil {
+		return fmt.Errorf("刷新 %s 后回读校验失败: %w", cosKey, err)
+	}
+	if got := verifyResp.Header.Get("Content-Disposition"); got != copyOpt.ContentDisposition {
+		return fmt.Errorf("刷新 %s 后 Content-Disposition 未生效: 期望 %q, 实际 %q", cosKey, copyOpt.ContentDisposition, got)
 	}
 	return nil
 }
@@ -2502,8 +2511,12 @@ func URLTransferDiskFile(c *gin.Context) {
 			},
 		}
 
-		// 4. Upload to Tencent Cloud COS
-		_, err = cosClient.Object.Put(bgCtx, cosKey, pr, nil)
+		// 4. Upload to Tencent Cloud COS (携带下载文件名, 保存原名元数据)
+		_, err = cosClient.Object.Put(bgCtx, cosKey, pr, &cos.ObjectPutOptions{
+			ObjectPutHeaderOptions: &cos.ObjectPutHeaderOptions{
+				ContentDisposition: buildContentDisposition(actualFilename),
+			},
+		})
 		if err != nil {
 			updateTaskError("文件上传至云存储失败: " + err.Error())
 			return
