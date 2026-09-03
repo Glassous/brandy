@@ -237,19 +237,10 @@ export function SharePage() {
     void fetchItems(next[next.length - 1].id ?? null);
   };
 
-  // 后端代理下载地址: 单文件按原名下载, 文件夹自动打包 zip
-  const buildDownloadUrl = (itemId: string) =>
-    `${API_BASE}/api/share/${encodeURIComponent(code || '')}/download?item_id=${encodeURIComponent(itemId)}`;
-
-  // 触发浏览器下载(响应带 attachment 头, 无需打开新标签)
-  const triggerDownload = (itemId: string) => {
-    const url = buildDownloadUrl(itemId);
-    const a = document.createElement('a');
-    a.href = url;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  // 原始 COS 直链下载(新标签页打开, 由浏览器按内容处理)
+  const openUrl = (url?: string) => {
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
   };
 
   // 转存单个条目 / 批量转存
@@ -386,10 +377,12 @@ export function SharePage() {
             <p className="sp-file-size">{formatBytes(info.size)}</p>
 
             <div className="sp-actions-row">
-              <button className="sp-btn sp-btn-primary" onClick={() => triggerDownload(info.item_id)}>
-                <Download size={17} />
-                下载
-              </button>
+              {info.url && (
+                <button className="sp-btn sp-btn-primary" onClick={() => openUrl(info.url)}>
+                  <Download size={17} />
+                  下载
+                </button>
+              )}
               {isLoggedIn && (
                 <button
                   className="sp-btn sp-btn-primary sp-btn-blue"
@@ -441,27 +434,15 @@ export function SharePage() {
                 {info.size > 0 ? formatBytes(info.size) : '空文件夹'} · 公开分享
               </p>
             </div>
-            {isAtRoot && (
-              <div className="sp-actions-row" style={{ marginTop: 0, flexShrink: 0 }}>
-                <button
-                  className="sp-btn sp-btn-primary sp-btn-sm"
-                  onClick={() => triggerDownload(info.item_id)}
-                  title="打包下载整个文件夹(保留目录结构与原文件名)"
-                >
-                  <Download size={15} />
-                  下载文件夹
-                </button>
-                {isLoggedIn && (
-                  <button
-                    className="sp-btn sp-btn-primary sp-btn-blue sp-btn-sm"
-                    onClick={transferWholeRoot}
-                    disabled={transferringIds.has(info.item_id)}
-                  >
-                    <CloudUpload size={15} />
-                    {transferringIds.has(info.item_id) ? '转存中…' : '转存整个文件夹'}
-                  </button>
-                )}
-              </div>
+            {isAtRoot && isLoggedIn && (
+              <button
+                className="sp-btn sp-btn-primary sp-btn-blue sp-btn-sm"
+                onClick={transferWholeRoot}
+                disabled={transferringIds.has(info.item_id)}
+              >
+                <CloudUpload size={15} />
+                {transferringIds.has(info.item_id) ? '转存中…' : '转存整个文件夹'}
+              </button>
             )}
           </div>
         </div>
@@ -544,11 +525,11 @@ export function SharePage() {
                 </div>
               </div>
               <div className="sp-row-actions" onClick={(e) => e.stopPropagation()}>
-                {item.type === 'file' && (
+                {item.type === 'file' && item.url && (
                   <button
                     className="sp-icon-btn"
-                    title="下载(原文件名)"
-                    onClick={() => triggerDownload(item.id)}
+                    title="下载"
+                    onClick={() => openUrl(item.url)}
                   >
                     <Download size={16} />
                   </button>
