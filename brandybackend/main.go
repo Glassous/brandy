@@ -115,11 +115,14 @@ func main() {
 		adminAPI.GET("/invite-codes", handlers.ListInviteCodes)
 		adminAPI.POST("/invite-codes", handlers.CreateInviteCodes)
 		adminAPI.POST("/invite-codes/:id/revoke", handlers.RevokeInviteCode)
+
+		// Cloud disk maintenance (admin)
+		adminAPI.POST("/disk/refresh-names", handlers.AdminRefreshDiskFileNames)
+		adminAPI.GET("/disk/refresh-names/status/:id", handlers.AdminGetDiskNameRefreshStatus)
 	}
 
 	// Public Version Check Route
 	r.GET("/api/app/version", handlers.GetAppVersion)
-
 
 	// Protected Routes
 	api := r.Group("/api")

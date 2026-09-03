@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"mime"
 	"net/http"
@@ -196,6 +197,91 @@ func getCOSClient() (*cos.Client, string, string, string, error) {
 		},
 	})
 	return client, bucket, region, customDomain, nil
+}
+
+// rfc5987EncodeFilename 对文件名做 RFC5987 attr-char 编码, 作为 Content-Disposition 中 filename*=UTF-8'' 的值
+func rfc5987EncodeFilename(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case strings.ContainsRune("!#$&+-.^_`|~", r):
+			b.WriteRune(r)
+		default:
+			for _, bt := range []byte(string(r)) {
+				fmt.Fprintf(&b, "%%%02X", bt)
+			}
+		}
+	}
+	return b.String()
+}
+
+// asciiFilenameFallback 取文件名中的可打印 ASCII 片段作为旧浏览器的兜底文件名
+func asciiFilenameFallback(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if r >= 0x21 && r <= 0x7e && r != '"' && r != '\\' {
+			b.WriteRune(r)
+		}
+	}
+	fallback := strings.TrimSpace(b.String())
+	if fallback == "" {
+		fallback = "download"
+	}
+	runes := []rune(fallback)
+	if len(runes) > 120 {
+		fallback = string(runes[:120])
+	}
+	return fallback
+}
+
+// buildContentDisposition 构造兼容写法: 老浏览器用 filename=, 现代浏览器用 filename*=UTF-8'' 还原原名
+func buildContentDisposition(filename string) string {
+	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`,
+		asciiFilenameFallback(filename), rfc5987EncodeFilename(filename))
+}
+
+// refreshObjectDownloadName 为 COS 对象写入 Content-Disposition 元数据(文件名), 使浏览器直接访问直链下载时按原名保存。
+// 通过"同 key 服务端复制 + x-cos-metadata-directive: Replaced"实现, 只改元数据不搬动数据。
+func refreshObjectDownloadName(ctx context.Context, client *cos.Client, bucket, region, cosKey, filename string) error {
+	if client == nil || cosKey == "" {
+		return nil
+	}
+	headResp, err := client.Object.Head(ctx, cosKey, nil)
+	if err != nil {
+		return fmt.Errorf("HEAD %s 失败: %w", cosKey, err)
+	}
+
+	sourceURL := fmt.Sprintf("%s.cos.%s.myqcloud.com/%s", bucket, region, cosKey)
+	copyOpt := &cos.ObjectCopyOptions{
+		ObjectCopyHeaderOptions: &cos.ObjectCopyHeaderOptions{
+			ContentDisposition:    buildContentDisposition(filename),
+			XCosMetadataDirective: "Replaced",
+			CacheControl:          headResp.Header.Get("Cache-Control"),
+			ContentEncoding:       headResp.Header.Get("Content-Encoding"),
+			ContentLanguage:       headResp.Header.Get("Content-Language"),
+			ContentType:           headResp.Header.Get("Content-Type"),
+			Expires:               headResp.Header.Get("Expires"),
+		},
+	}
+	_, _, err = client.Object.Copy(ctx, cosKey, sourceURL, copyOpt)
+	if err != nil {
+		return fmt.Errorf("刷新 %s 元数据失败: %w", cosKey, err)
+	}
+	return nil
+}
+
+// ensureObjectDownloadName 尽力而为地为 COS 对象写入下载文件名, 失败仅记录日志, 不阻断业务主流程
+func ensureObjectDownloadName(client *cos.Client, bucket, region, cosKey, filename string) {
+	if client == nil || cosKey == "" || filename == "" {
+		return
+	}
+	opCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := refreshObjectDownloadName(opCtx, client, bucket, region, cosKey, filename); err != nil {
+		log.Printf("[disk] 写入下载文件名元数据失败 key=%s name=%q err=%v", cosKey, filename, err)
+	}
 }
 
 func getAppIDFromBucket(bucket string) string {
@@ -661,7 +747,7 @@ func CompleteUploadDiskFile(c *gin.Context) {
 	defer cancel()
 
 	// 2. Fetch the object metadata from COS
-	client, _, _, _, err := getCOSClient()
+	client, bucket, region, _, err := getCOSClient()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "COS configuration error: " + err.Error()})
 		return
@@ -727,6 +813,9 @@ func CompleteUploadDiskFile(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save file metadata"})
 		return
 	}
+
+	// 为 COS 对象写入下载文件名元数据, 保证直链下载保存名等于原名
+	ensureObjectDownloadName(client, bucket, region, req.CosKey, req.Filename)
 
 	c.JSON(http.StatusOK, newItem)
 }
@@ -822,6 +911,15 @@ func RenameDiskItem(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Rename failed"})
 		return
+	}
+
+	// 文件改名后同步刷新 COS 对象下载文件名元数据(文件夹无 cos_key, 跳过)
+	if item.Type == "file" && item.CosKey != "" {
+		if cosClient, bucket, region, _, cerr := getCOSClient(); cerr != nil {
+			log.Printf("[disk] 重命名后获取 COS 配置失败: %v", cerr)
+		} else {
+			ensureObjectDownloadName(cosClient, bucket, region, item.CosKey, req.Name)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Rename successful"})
@@ -1318,6 +1416,9 @@ func TransferDiskFile(c *gin.Context) {
 		return
 	}
 
+	// 为复制出的 COS 对象写入下载文件名元数据
+	ensureObjectDownloadName(client, bucket, region, destKey, newItem.Name)
+
 	c.JSON(http.StatusOK, newItem)
 }
 
@@ -1339,9 +1440,9 @@ func getOrCreateFolderByPath(ctx context.Context, userID primitive.ObjectID, pat
 		}
 
 		filter := bson.M{
-			"user_id":   userID,
-			"name":      part,
-			"type":      "folder",
+			"user_id": userID,
+			"name":    part,
+			"type":    "folder",
 		}
 		if currentParent == nil {
 			filter["parent_id"] = nil
@@ -1501,6 +1602,9 @@ func SaveChatFileToDisk(c *gin.Context) {
 		return
 	}
 
+	// 为复制出的 COS 对象写入下载文件名元数据
+	ensureObjectDownloadName(client, bucket, region, destKey, newItem.Name)
+
 	c.JSON(http.StatusOK, newItem)
 }
 
@@ -1572,9 +1676,9 @@ func GetTrashItems(c *gin.Context) {
 
 	type TrashItemView struct {
 		models.DiskItem
-		ExpiresAt     time.Time `json:"expires_at"`
-		DaysRemaining int       `json:"days_remaining"`
-		HoursRemaining int      `json:"hours_remaining"`
+		ExpiresAt      time.Time `json:"expires_at"`
+		DaysRemaining  int       `json:"days_remaining"`
+		HoursRemaining int       `json:"hours_remaining"`
 	}
 
 	views := make([]TrashItemView, 0, len(items))
@@ -2083,7 +2187,13 @@ func copyFileRecord(ctx context.Context, client *cos.Client, bucket, region stri
 	}
 
 	_, err = collection.InsertOne(ctx, newItem)
-	return err
+	if err != nil {
+		return err
+	}
+
+	// 为复制出的 COS 对象写入下载文件名元数据
+	ensureObjectDownloadName(client, bucket, region, destKey, fileItem.Name)
+	return nil
 }
 
 func copyFolderRecordRecursively(ctx context.Context, client *cos.Client, bucket, region string, userID primitive.ObjectID, folderItem models.DiskItem, targetParent *primitive.ObjectID) error {
@@ -2128,7 +2238,7 @@ func copyFolderRecordRecursively(ctx context.Context, client *cos.Client, bucket
 }
 
 type progressWriter struct {
-	writer io.Writer
+	writer     io.Writer
 	onProgress func(n int)
 }
 
@@ -2360,7 +2470,7 @@ func URLTransferDiskFile(c *gin.Context) {
 		}
 
 		// 3. Initialize COS Client
-		cosClient, _, _, customDomain, err := getCOSClient()
+		cosClient, bucket, region, customDomain, err := getCOSClient()
 		if err != nil {
 			updateTaskError("存储服务初始化失败: " + err.Error())
 			return
@@ -2380,7 +2490,7 @@ func URLTransferDiskFile(c *gin.Context) {
 					tk.Uploaded += int64(n)
 					tk.UpdatedAt = time.Now()
 					if tk.Size > 0 {
-						tk.Progress = 50 + int((float64(tk.Uploaded) / float64(tk.Size)) * 50)
+						tk.Progress = 50 + int((float64(tk.Uploaded)/float64(tk.Size))*50)
 						if tk.Progress > 99 {
 							tk.Progress = 99 // reserve 100% for DB completion
 						}
@@ -2435,6 +2545,9 @@ func URLTransferDiskFile(c *gin.Context) {
 			updateTaskError("保存元数据到数据库失败: " + err.Error())
 			return
 		}
+
+		// 为 COS 对象写入下载文件名元数据, 保证直链下载保存名等于原名
+		ensureObjectDownloadName(cosClient, bucket, region, cosKey, actualFilename)
 
 		// Mark as completed!
 		transferTasksMu.Lock()

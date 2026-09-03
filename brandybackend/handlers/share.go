@@ -543,7 +543,13 @@ func copyShareFileAsNew(ctx context.Context, collection *mongo.Collection, clien
 		UpdatedAt:    now,
 	}
 	_, err := collection.InsertOne(ctx, newItem)
-	return err
+	if err != nil {
+		return err
+	}
+
+	// 为复制出的 COS 对象写入下载文件名元数据
+	ensureObjectDownloadName(client, bucket, region, destKey, source.Name)
+	return nil
 }
 
 // copyShareFolderAsNew 递归复制分享文件夹到目标用户(所有层级均带 origin_item_id, 供防重与转存状态查询)
