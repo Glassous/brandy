@@ -119,6 +119,8 @@ func main() {
 		// Cloud disk maintenance (admin)
 		adminAPI.POST("/disk/refresh-names", handlers.AdminRefreshDiskFileNames)
 		adminAPI.GET("/disk/refresh-names/status/:id", handlers.AdminGetDiskNameRefreshStatus)
+		adminAPI.POST("/disk/cleanup-orphans", handlers.AdminCleanupCOSOrphans)
+		adminAPI.GET("/disk/cleanup-orphans/status/:id", handlers.AdminGetCOSOrphanCleanupStatus)
 	}
 
 	// Public Version Check Route
