@@ -16,6 +16,16 @@ export function Avatar({ name, url, size = 40, fontSize }: AvatarProps) {
 
   const hasAvatar = url && !imgError;
 
+  // Deterministic tonal pairing so initial-letter avatars stay inside the M3
+  // color system instead of falling back to arbitrary accent colors.
+  const tones = [
+    ['--md-sys-color-primary-container', '--md-sys-color-on-primary-container'],
+    ['--md-sys-color-secondary-container', '--md-sys-color-on-secondary-container'],
+    ['--md-sys-color-tertiary-container', '--md-sys-color-on-tertiary-container'],
+  ];
+  const hash = (name ?? '?').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const [bgRole, fgRole] = tones[hash % tones.length];
+
   return (
     <div
       className="avatar"
@@ -29,6 +39,8 @@ export function Avatar({ name, url, size = 40, fontSize }: AvatarProps) {
         justifyContent: 'center',
         position: 'relative',
         flexShrink: 0,
+        background: hasAvatar ? 'var(--md-sys-color-surface-container-high)' : `var(${bgRole})`,
+        color: `var(${fgRole})`,
       }}
     >
       {hasAvatar ? (

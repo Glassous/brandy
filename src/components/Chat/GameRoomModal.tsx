@@ -225,68 +225,74 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
         .game-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.7);
-          backdrop-filter: blur(12px);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 62%, transparent);
+          backdrop-filter: blur(16px);
           display: flex;
           align-items: center;
           justify-content: center;
           z-index: 3000;
-          animation: fadeIn 0.25s ease-out;
+          animation: fadeIn var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-standard);
         }
         .game-card {
-          background: linear-gradient(135deg, var(--bg-card) 0%, rgba(20, 24, 33, 0.95) 100%);
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 24px;
-          width: 500px;
+          background:
+            radial-gradient(120% 90% at 100% 0%,
+              color-mix(in srgb, var(--md-sys-color-primary-container) 55%, transparent) 0%,
+              transparent 60%),
+            var(--md-sys-color-surface-container-high);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-extra-large-increased);
+          width: 520px;
           max-width: 92%;
           max-height: 85vh;
           overflow-y: auto;
-          padding: 24px;
+          padding: 28px;
           display: flex;
           flex-direction: column;
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-          animation: scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-          color: var(--text);
+          box-shadow: var(--md-sys-elevation-3);
+          animation: scaleUp var(--md-sys-motion-duration-medium3)
+            var(--md-sys-motion-easing-expressive-spatial);
+          color: var(--md-sys-color-on-surface);
           position: relative;
         }
         .game-close-btn {
           position: absolute;
-          top: 18px;
-          right: 18px;
-          background: rgba(255,255,255,0.05);
+          top: 20px;
+          right: 20px;
+          background: var(--md-sys-color-surface-container-highest);
           border: none;
-          color: var(--text-dim);
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
+          color: var(--md-sys-color-on-surface-variant);
+          width: 40px;
+          height: 40px;
+          border-radius: var(--md-sys-shape-corner-full);
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: background 0.2s, color 0.2s;
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .game-close-btn:hover {
-          background: rgba(255,255,255,0.1);
-          color: var(--text);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+          color: var(--md-sys-color-on-surface);
         }
+        .game-close-btn:active { transform: scale(0.9); }
         .game-title {
-          font-size: 20px;
-          font-weight: 800;
+          font: var(--md-sys-typescale-headline-small);
           text-align: center;
           margin-bottom: 24px;
-          letter-spacing: 0.5px;
-          color: var(--brand-blue);
-          text-shadow: 0 2px 10px rgba(0, 122, 255, 0.25);
+          color: var(--md-sys-color-primary);
         }
         .versus-section {
           display: flex;
           align-items: center;
           justify-content: space-around;
           margin-bottom: 24px;
-          padding: 16px;
-          background: rgba(255,255,255,0.03);
-          border-radius: 16px;
-          border: 1px solid rgba(255,255,255,0.04);
+          padding: 20px 16px;
+          background: var(--md-sys-color-surface-container);
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          border: none;
         }
         .player-box {
           display: flex;
@@ -296,24 +302,22 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
           gap: 8px;
         }
         .player-score {
-          font-size: 28px;
-          font-weight: 800;
-          color: var(--brand-yellow);
-          font-family: 'Outfit', sans-serif;
+          font: var(--md-sys-typescale-headline-medium);
+          color: var(--md-sys-color-tertiary);
+          font-variant-numeric: tabular-nums;
         }
         .vs-divider {
-          font-size: 16px;
-          font-weight: 800;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface-variant);
           font-style: italic;
         }
         .game-status-banner {
           text-align: center;
-          padding: 12px;
-          border-radius: 12px;
-          background: rgba(255, 255, 255, 0.05);
-          font-size: 14px;
-          font-weight: 600;
+          padding: 12px 20px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-secondary-container);
+          color: var(--md-sys-color-on-secondary-container);
+          font: var(--md-sys-typescale-title-small);
           margin-bottom: 20px;
         }
         .action-pane {
@@ -328,55 +332,58 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
           gap: 16px;
         }
         .game-action-btn {
-          font-size: 32px;
-          width: 72px;
-          height: 72px;
-          border-radius: 20px;
-          border: 1px solid rgba(255,255,255,0.1);
-          background: rgba(255,255,255,0.05);
+          font-size: 34px;
+          width: 80px;
+          height: 80px;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          border: none;
+          background: var(--md-sys-color-surface-container-highest);
           cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          transition: transform var(--md-sys-motion-duration-medium2)
+              var(--md-sys-motion-easing-expressive-spatial),
+            background-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects);
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .game-action-btn:hover:not(:disabled) {
-          transform: scale(1.12);
-          background: var(--brand-blue);
-          border-color: transparent;
-          box-shadow: 0 8px 20px rgba(0, 122, 255, 0.4);
+          transform: scale(1.08);
+          background: var(--md-sys-color-primary);
+          box-shadow: var(--md-sys-elevation-2);
         }
         .game-action-btn:active:not(:disabled) {
-          transform: scale(0.95);
+          transform: scale(0.94);
         }
         .dice-display {
           font-size: 84px;
           line-height: 1;
-          color: var(--brand-blue);
-          text-shadow: 0 4px 20px rgba(0, 122, 255, 0.3);
+          color: var(--md-sys-color-primary);
           height: 100px;
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .dice-roll-btn {
+          min-height: 52px;
           padding: 12px 36px;
-          font-size: 15px;
-          font-weight: 700;
-          border-radius: 14px;
+          font: var(--md-sys-typescale-label-large);
+          border-radius: var(--md-sys-shape-corner-full);
           border: none;
-          background: var(--brand-blue);
-          color: #fff;
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
           cursor: pointer;
-          transition: all 0.2s;
-          box-shadow: 0 4px 16px rgba(0, 122, 255, 0.3);
+          transition: background-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
+          box-shadow: var(--md-sys-elevation-1);
         }
         .dice-roll-btn:hover:not(:disabled) {
-          background: #2b98ff;
-          box-shadow: 0 6px 20px rgba(0, 122, 255, 0.4);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary));
+          box-shadow: var(--md-sys-elevation-2);
         }
         .dice-roll-btn:active:not(:disabled) {
-          transform: scale(0.98);
+          transform: scale(0.97);
         }
         .rolling {
           animation: diceShake 0.4s infinite alternate;
@@ -390,9 +397,9 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
           flex-direction: column;
           align-items: center;
           gap: 16px;
-          padding: 16px;
-          border-radius: 16px;
-          background: rgba(255, 255, 255, 0.04);
+          padding: 20px;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          background: var(--md-sys-color-surface-container);
           width: 100%;
         }
         .reveal-row {
@@ -411,26 +418,25 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
           font-size: 40px;
         }
         .round-result-announce {
-          font-size: 16px;
-          font-weight: 700;
-          color: var(--brand-yellow);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-tertiary);
         }
         .history-table {
           width: 100%;
           border-collapse: collapse;
           margin-top: 16px;
-          font-size: 12.5px;
+          font: var(--md-sys-typescale-body-small);
         }
         .history-table th {
           text-align: left;
-          padding: 8px;
-          border-bottom: 2px solid rgba(255,255,255,0.06);
-          color: var(--text-dim);
-          font-weight: 600;
+          padding: 10px 8px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-label-medium);
         }
         .history-table td {
-          padding: 8px;
-          border-bottom: 1px solid rgba(255,255,255,0.04);
+          padding: 10px 8px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
         }
         .winner-crown {
           text-align: center;
@@ -445,8 +451,8 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
         .spinner {
           width: 40px;
           height: 40px;
-          border: 3px solid rgba(255,255,255,0.1);
-          border-top-color: var(--brand-blue);
+          border: 3px solid var(--md-sys-color-surface-container-highest);
+          border-top-color: var(--md-sys-color-primary);
           border-radius: 50%;
           animation: spin 1s linear infinite;
         }

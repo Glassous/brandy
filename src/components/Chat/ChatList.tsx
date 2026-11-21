@@ -123,29 +123,35 @@ export function ChatList({
         .chat-item {
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 12px 16px;
+          gap: 12px;
+          min-height: 72px;
+          padding: 10px 12px;
+          margin: 2px 8px;
           cursor: pointer;
-          border-bottom: 1px solid var(--border);
-          border-left: 3px solid transparent;
-          transition: background-color 0.2s, border-left-color 0.2s;
+          border-radius: var(--md-sys-shape-corner-large);
+          transition: background-color var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-standard),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
           position: relative;
         }
-        .chat-item:hover { background: var(--hover); }
+        .chat-item:hover {
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+        }
+        .chat-item:active { transform: scale(0.99); }
         .chat-item.active {
-          background: var(--hover);
-          border-left-color: var(--brand-blue);
+          background: var(--md-sys-color-secondary-container);
         }
-        .chat-item.pinned {
-          background: rgba(212, 184, 122, 0.04);
-          border-left-color: var(--brand-yellow);
+        .chat-item.active .chat-name,
+        .chat-item.active .chat-preview,
+        .chat-item.active .chat-time {
+          color: var(--md-sys-color-on-secondary-container);
         }
-        .chat-item.pinned.active {
-          background: var(--hover);
-          border-left-color: var(--brand-blue);
-        }
+        .chat-item.active .chat-preview,
+        .chat-item.active .chat-time { opacity: 0.8; }
         .chat-info {
           flex: 1;
+          min-width: 0;
           overflow: hidden;
           display: flex;
           flex-direction: column;
@@ -155,39 +161,42 @@ export function ChatList({
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 8px;
         }
         .chat-name {
-          font-weight: 600;
-          font-size: 14px;
+          font: var(--md-sys-typescale-title-small);
+          letter-spacing: 0.1px;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          color: var(--text);
+          color: var(--md-sys-color-on-surface);
         }
         .chat-time {
-          font-size: 11px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-label-small);
+          color: var(--md-sys-color-on-surface-variant);
           flex-shrink: 0;
         }
         .chat-preview {
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .chat-badge {
-          background: var(--badge-unread);
-          color: #FFFFFF;
-          font-size: 10px;
-          font-weight: 700;
+          background: var(--md-sys-color-error);
+          color: var(--md-sys-color-on-error);
+          font: var(--md-sys-typescale-label-small);
           min-width: 18px;
           height: 18px;
-          line-height: 18px;
+          line-height: 1;
           text-align: center;
-          border-radius: 2px;
+          border-radius: var(--md-sys-shape-corner-full);
           flex-shrink: 0;
-          padding: 0 4px;
+          padding: 0 5px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
 
         .empty {
@@ -195,31 +204,46 @@ export function ChatList({
           display: flex;
           align-items: center;
           justify-content: center;
-          color: var(--text-dim);
-          font-size: 13px;
+          padding: 48px 24px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-medium);
         }
+        /* M3E menu */
         .context-menu {
           position: fixed;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 6px;
-          padding: 4px 0;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+          min-width: 200px;
+          background: var(--md-sys-color-surface-container);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-medium);
+          padding: 6px;
+          box-shadow: var(--md-sys-elevation-2);
           z-index: 1000;
+          animation: md-menu-in var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .context-menu-item {
-          display: block;
+          display: flex;
+          align-items: center;
+          gap: 12px;
           width: 100%;
-          padding: 8px 16px;
+          min-height: 44px;
+          padding: 10px 12px;
           border: none;
           background: none;
           cursor: pointer;
           text-align: left;
-          font-size: 13px;
-          color: var(--text);
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface);
+          border-radius: var(--md-sys-shape-corner-small);
+          transition: background-color var(--md-sys-motion-duration-short2)
+            var(--md-sys-motion-easing-standard);
         }
         .context-menu-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+        }
+        @keyframes md-menu-in {
+          from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
         }
       `}</style>
       <div style={{ flex: 1, overflow: 'auto' }}>

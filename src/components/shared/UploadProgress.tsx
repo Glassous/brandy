@@ -66,12 +66,13 @@ export function UploadProgress({
     <div className="upload-progress-container">
       <style>{`
         .upload-progress-container {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: 8px;
-          padding: 12px;
+          background: var(--md-sys-color-surface-container-low);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-large);
+          padding: 14px;
           margin-top: 12px;
-          animation: slideIn 0.3s ease;
+          animation: slideIn var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-emphasized-decelerate);
         }
 
         @keyframes slideIn {
@@ -117,19 +118,20 @@ export function UploadProgress({
         }
 
         .upload-progress-bar-container {
-          height: 6px;
+          height: 8px;
           width: 100%;
-          background: var(--hover);
-          border-radius: 3px;
+          background: var(--md-sys-color-surface-container-high);
+          border-radius: var(--md-sys-shape-corner-full);
           overflow: hidden;
-          margin-bottom: 6px;
+          margin-bottom: 8px;
         }
 
         .upload-progress-bar-fill {
           height: 100%;
-          transition: width 0.3s ease;
-          border-radius: 3px;
-          background: var(--brand-blue);
+          transition: width var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-standard);
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-primary);
         }
 
         .upload-progress-bar-fill.completed {

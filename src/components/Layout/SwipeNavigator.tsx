@@ -49,6 +49,7 @@ export function SwipeNavigator() {
     if (!touchState.current.isDragging && trackRef.current) {
       gsap.to(trackRef.current, {
         x: -safeIndex * window.innerWidth,
+        xPercent: 0,
         duration: 0.35,
         ease: "power3.out"
       });
@@ -178,8 +179,9 @@ export function SwipeNavigator() {
     return <Outlet />;
   }
 
-  // Pre-calculate initial transform
-  const initialTransform = `translateX(-${safeIndex * 100}vw)`;
+  // Pre-calculate initial transform in pixels (GSAP parses vw poorly and can
+  // mis-position the track for tabs past the first one).
+  const initialTransform = `translate3d(${-safeIndex * window.innerWidth}px, 0, 0)`;
 
   return (
     <div 

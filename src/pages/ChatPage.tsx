@@ -200,47 +200,51 @@ export function ChatPage() {
           display: flex;
           height: 100%;
           width: 100%;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
           overflow: hidden;
         }
         .chat-sidebar {
-          width: 320px;
+          width: 348px;
           height: 100%;
-          border-right: 1px solid var(--border);
+          border-right: 1px solid var(--md-sys-color-outline-variant);
           display: flex;
           flex-direction: column;
           flex-shrink: 0;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
         }
         .chat-header {
           display: flex;
           align-items: center;
-          height: 48px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--border);
+          height: 56px;
+          padding: 0 12px 0 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
         }
         .chat-header-title {
-          font-weight: 700;
-          font-size: 15px;
+          font: var(--md-sys-typescale-title-large);
+          color: var(--md-sys-color-on-surface);
         }
         .create-group-btn {
           background: none;
           border: none;
-          color: var(--text-dim);
-          padding: 6px;
-          border-radius: 50%;
+          color: var(--md-sys-color-on-surface-variant);
+          padding: 8px;
+          border-radius: var(--md-sys-shape-corner-full);
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: background-color 0.2s, color 0.2s;
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .create-group-btn:hover {
-          background: var(--hover);
-          color: var(--brand-blue);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+          color: var(--md-sys-color-primary);
         }
+        .create-group-btn:active { transform: scale(0.9); }
         .chat-sidebar-list {
           flex: 1;
           overflow-y: auto;
@@ -251,7 +255,7 @@ export function ChatPage() {
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface-container-low);
         }
         
         @media (max-width: 768px) {
@@ -272,147 +276,166 @@ export function ChatPage() {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          color: var(--text-dim);
+          color: var(--md-sys-color-on-surface-variant);
           text-align: center;
           padding: 32px;
-          gap: 16px;
-          background: var(--bg-paper);
+          gap: 12px;
+          background: var(--md-sys-color-surface-container-low);
           user-select: none;
         }
         .chat-placeholder-icon {
-          width: 64px;
-          height: 64px;
-          color: var(--text-dim);
-          opacity: 0.3;
-          animation: floatAnimation 3s ease-in-out infinite;
+          width: 72px;
+          height: 72px;
+          padding: 18px;
+          box-sizing: content-box;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-primary-container);
+          color: var(--md-sys-color-on-primary-container);
+          animation: floatAnimation 3.6s var(--md-sys-motion-easing-emphasized) infinite;
         }
         @keyframes floatAnimation {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
+          0%, 100% { transform: translateY(0) rotate(-2deg); }
+          50% { transform: translateY(-10px) rotate(2deg); }
         }
         .chat-placeholder-title {
-          font-size: 18px;
-          font-weight: 600;
-          color: var(--text);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
         }
         .chat-placeholder-desc {
-          font-size: 13px;
+          font: var(--md-sys-typescale-body-medium);
           max-width: 320px;
           line-height: 1.5;
         }
 
-        /* Modal styling */
+        /* M3E dialog */
         .modal-overlay {
           position: fixed;
           top: 0;
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
-          backdrop-filter: blur(4px);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
+          backdrop-filter: blur(6px);
           display: flex;
           align-items: center;
           justify-content: center;
           z-index: 2000;
-          animation: fadeIn 0.2s ease-out;
+          animation: fadeIn var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-standard);
         }
         .modal-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          width: 400px;
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          width: 420px;
           max-width: 90%;
           max-height: 85vh;
           display: flex;
           flex-direction: column;
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-          animation: slideUp 0.2s ease-out;
+          box-shadow: var(--md-sys-elevation-3);
+          animation: slideUp var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
           overflow: hidden;
         }
         .modal-header {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          padding: 16px;
-          border-bottom: 1px solid var(--border);
+          padding: 24px 16px 8px 24px;
+          border-bottom: none;
+          gap: 12px;
         }
         .modal-title {
-          font-weight: 700;
-          font-size: 16px;
-          color: var(--text);
+          font: var(--md-sys-typescale-headline-small);
+          color: var(--md-sys-color-on-surface);
         }
         .modal-close-btn {
           background: none;
           border: none;
-          color: var(--text-dim);
+          color: var(--md-sys-color-on-surface-variant);
+          width: 40px;
+          height: 40px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: var(--md-sys-shape-corner-full);
           font-size: 24px;
           cursor: pointer;
           line-height: 1;
+          transition: background-color var(--md-sys-motion-effects);
+        }
+        .modal-close-btn:hover {
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
         }
         .modal-body {
-          padding: 16px;
+          padding: 8px 24px 24px;
           display: flex;
           flex-direction: column;
           gap: 16px;
           overflow-y: auto;
           max-height: 55vh;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-medium);
         }
         .form-group {
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 8px;
         }
         .form-group label {
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .form-group input[type="text"] {
-          border-radius: var(--radius);
-          border: 1px solid var(--border);
-          background: var(--bg);
-          padding: 10px 14px;
-          font-size: 14px;
-          color: var(--text);
+          border-radius: var(--md-sys-shape-corner-small);
+          border: 1px solid var(--md-sys-color-outline);
+          background: var(--md-sys-color-surface-container-lowest);
+          padding: 12px 14px;
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface);
         }
         .friends-select-list {
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-medium);
           max-height: 240px;
           overflow-y: auto;
-          background: var(--bg);
+          background: var(--md-sys-color-surface-container-lowest);
         }
         .friend-select-item {
           display: flex;
           align-items: center;
           gap: 12px;
+          min-height: 56px;
           padding: 10px 14px;
           cursor: pointer;
-          border-bottom: 1px solid var(--border-light);
-          transition: background-color 0.2s;
-          color: var(--text);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          transition: background-color var(--md-sys-motion-duration-short3)
+            var(--md-sys-motion-easing-standard);
+          color: var(--md-sys-color-on-surface);
         }
+        .friend-select-item:last-child { border-bottom: none; }
         .friend-select-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
         }
         .friend-select-item.selected {
-          background: var(--hover);
+          background: var(--md-sys-color-secondary-container);
+          color: var(--md-sys-color-on-secondary-container);
         }
         .modal-footer {
           display: flex;
           justify-content: flex-end;
-          gap: 12px;
-          padding: 16px;
-          border-top: 1px solid var(--border);
-          background: var(--bg);
+          gap: 8px;
+          padding: 0 24px 24px;
+          border-top: none;
+          background: transparent;
         }
         @keyframes fadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
         }
         @keyframes slideUp {
-          from { transform: translateY(20px); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
+          from { transform: translateY(16px) scale(0.96); opacity: 0; }
+          to { transform: translateY(0) scale(1); opacity: 1; }
         }
       `}</style>
 
@@ -442,11 +465,11 @@ export function ChatPage() {
               setShowSearchDropdown(true);
             }}
             onFocus={() => setShowSearchDropdown(true)}
-            style={{ width: '100%', padding: '8px 12px', borderRadius: '16px', border: '1px solid var(--border)', background: 'var(--bg-paper)', color: 'var(--text)', fontSize: '13px', outline: 'none' }}
+            style={{ width: '100%', padding: '10px 16px', borderRadius: '999px', border: '1px solid transparent', background: 'var(--md-sys-color-surface-container-high)', color: 'var(--md-sys-color-on-surface)', fontSize: '13px', outline: 'none' }}
           />
           
           {showSearchDropdown && searchQuery.trim() && (
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '10px', boxShadow: '0 4px 16px rgba(0,0,0,0.15)', zIndex: 1000, maxHeight: '300px', overflowY: 'auto', margin: '4px 12px 0 12px' }}>
+            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--md-sys-color-surface-container)', border: 'none', borderRadius: '16px', boxShadow: 'var(--md-sys-elevation-2)', zIndex: 1000, maxHeight: '320px', overflowY: 'auto', margin: '6px 12px 0 12px', padding: '4px' }}>
               {isSearching ? (
                 <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px' }}>搜索中...</div>
               ) : searchResults.length === 0 ? (

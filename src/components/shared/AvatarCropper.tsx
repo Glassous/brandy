@@ -137,34 +137,35 @@ export function AvatarCropper({ isOpen, imageSrc, onCrop, onClose }: AvatarCropp
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.75);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 62%, transparent);
           z-index: 1000;
           display: flex;
           align-items: center;
           justify-content: center;
-          backdrop-filter: blur(4px);
+          backdrop-filter: blur(6px);
         }
         .crop-modal-card {
-          background: var(--bg-paper);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          width: 320px;
-          padding: 20px;
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          width: 340px;
+          max-width: calc(100vw - 40px);
+          padding: 24px;
           display: flex;
           flex-direction: column;
-          gap: 16px;
+          gap: 20px;
           align-items: center;
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-          animation: cropScaleUp 0.2s ease-out;
+          box-shadow: var(--md-sys-elevation-3);
+          animation: cropScaleUp var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
         @keyframes cropScaleUp {
-          from { transform: scale(0.95); opacity: 0; }
+          from { transform: scale(0.94); opacity: 0; }
           to { transform: scale(1); opacity: 1; }
         }
         .crop-title {
-          font-size: 16px;
-          font-weight: 700;
-          color: var(--text);
+          font: var(--md-sys-typescale-title-large);
+          color: var(--md-sys-color-on-surface);
           margin: 0;
         }
         .crop-box-container {
@@ -172,9 +173,9 @@ export function AvatarCropper({ isOpen, imageSrc, onCrop, onClose }: AvatarCropp
           height: 260px;
           position: relative;
           overflow: hidden;
-          background: #111;
-          border-radius: 8px;
-          border: 1px solid var(--border);
+          background: #0a0e13;
+          border-radius: var(--md-sys-shape-corner-medium);
+          border: 1px solid var(--md-sys-color-outline-variant);
           cursor: move;
         }
         .crop-image {
@@ -191,8 +192,8 @@ export function AvatarCropper({ isOpen, imageSrc, onCrop, onClose }: AvatarCropp
           width: 100%;
           height: 100%;
           border-radius: 50%;
-          box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
-          border: 2px dashed var(--accent, #007bff);
+          box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+          border: 2px solid var(--md-sys-color-primary);
           pointer-events: none;
           box-sizing: border-box;
         }
@@ -201,49 +202,52 @@ export function AvatarCropper({ isOpen, imageSrc, onCrop, onClose }: AvatarCropp
           display: flex;
           align-items: center;
           gap: 12px;
-          color: var(--text-dim);
-          font-size: 13px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-label-large);
         }
         .crop-slider {
           flex: 1;
-          accent-color: var(--accent);
+          accent-color: var(--md-sys-color-primary);
           height: 4px;
-          border-radius: 2px;
-          background: var(--border);
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-surface-container-highest);
           outline: none;
         }
         .crop-actions {
           display: flex;
           width: 100%;
-          gap: 12px;
+          gap: 8px;
         }
         .crop-btn {
           flex: 1;
+          min-height: 44px;
           padding: 10px;
-          font-size: 14px;
-          font-weight: 600;
-          border-radius: 20px;
+          font: var(--md-sys-typescale-label-large);
+          border-radius: var(--md-sys-shape-corner-full);
           cursor: pointer;
-          transition: background-color 0.2s, transform 0.1s;
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .crop-btn:active {
-          transform: scale(0.98);
+          transform: scale(0.97);
         }
         .crop-btn-cancel {
-          background: var(--hover);
-          color: var(--text);
-          border: 1px solid var(--border);
+          background: transparent;
+          color: var(--md-sys-color-primary);
+          border: 1px solid var(--md-sys-color-outline);
         }
         .crop-btn-cancel:hover {
-          background: var(--border);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
         }
         .crop-btn-save {
-          background: var(--accent, #007bff);
-          color: white;
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
           border: none;
         }
         .crop-btn-save:hover {
-          filter: brightness(1.1);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 90%,
+            var(--md-sys-color-on-primary));
         }
       `}</style>
       

@@ -188,80 +188,88 @@ export function ContactsPage() {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          height: 48px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--border);
+          height: 56px;
+          padding: 0 12px 0 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
+          gap: 8px;
         }
         .ct-header-title {
-          font-weight: 700;
-          font-size: 15px;
+          font: var(--md-sys-typescale-title-large);
+          color: var(--md-sys-color-on-surface);
         }
         .ct-header-actions {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 8px;
         }
         .ct-requests-badge-btn {
           position: relative;
-          background: var(--hover);
-          border: 1px solid var(--border);
-          color: var(--text);
-          padding: 6px 12px;
-          font-size: 12px;
-          font-weight: 600;
-          border-radius: 20px;
+          background: var(--md-sys-color-secondary-container);
+          border: none;
+          color: var(--md-sys-color-on-secondary-container);
+          padding: 8px 14px;
+          font: var(--md-sys-typescale-label-medium);
+          border-radius: var(--md-sys-shape-corner-full);
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 8px;
           cursor: pointer;
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .ct-requests-badge-btn:hover {
-          background: var(--border);
+          background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%,
+            var(--md-sys-color-on-secondary-container));
         }
+        .ct-requests-badge-btn:active { transform: scale(0.96); }
         .ct-badge-dot {
-          background: var(--badge-unread);
-          color: #FFFFFF;
-          font-size: 9px;
-          font-weight: 700;
-          min-width: 16px;
-          height: 16px;
-          line-height: 16px;
-          border-radius: 8px;
-          padding: 0 4px;
+          background: var(--md-sys-color-error);
+          color: var(--md-sys-color-on-error);
+          font: var(--md-sys-typescale-label-small);
+          min-width: 18px;
+          height: 18px;
+          line-height: 1;
+          border-radius: var(--md-sys-shape-corner-full);
+          padding: 0 5px;
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .ct-add-btn {
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
-          background: var(--btn-bg);
-          color: var(--btn-text);
+          width: 40px;
+          height: 40px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
           display: flex;
           align-items: center;
           justify-content: center;
           text-decoration: none;
-          transition: transform 0.1s;
+          box-shadow: var(--md-sys-elevation-1);
+          transition: transform var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            box-shadow var(--md-sys-motion-effects);
         }
+        .ct-add-btn:hover { box-shadow: var(--md-sys-elevation-2); }
         .ct-add-btn:active {
-          transform: scale(0.92);
+          transform: scale(0.9);
         }
 
         .ct-back-btn {
           background: none;
-          color: var(--text);
-          padding: 6px;
+          color: var(--md-sys-color-on-surface);
+          padding: 8px;
           display: flex;
           align-items: center;
-          border-radius: 50%;
+          border-radius: var(--md-sys-shape-corner-full);
           cursor: pointer;
-          transition: background-color 0.2s;
+          transition: background-color var(--md-sys-motion-effects);
         }
         .ct-back-btn:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
         }
 
         .ct-content {
@@ -273,51 +281,54 @@ export function ContactsPage() {
         .ct-item {
           display: flex;
           align-items: center;
+          min-height: 72px;
           padding: 12px 16px;
-          border-bottom: 1px solid var(--border);
-          gap: 12px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          gap: 16px;
           cursor: pointer;
-          transition: background-color 0.2s;
+          transition: background-color var(--md-sys-motion-duration-short3)
+            var(--md-sys-motion-easing-standard);
         }
         .ct-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+        }
+        .ct-item:active {
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
         }
         .ct-item-info {
           flex: 1;
+          min-width: 0;
           overflow: hidden;
         }
         .ct-item-name {
-          font-weight: 600;
-          font-size: 14px;
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
         }
         .ct-item-sub {
-          font-size: 12px;
-          color: var(--text-dim);
-          margin-top: 1px;
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
+          margin-top: 2px;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .ct-section-title {
-          padding: 14px 16px 6px;
-          font-size: 11px;
-          font-weight: 700;
-          color: var(--text-dim);
-          text-transform: uppercase;
+          padding: 16px 16px 8px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
           letter-spacing: 0.5px;
         }
         .ct-empty {
-          padding: 48px 16px;
+          padding: 56px 16px;
           text-align: center;
-          color: var(--text-dim);
-          font-size: 13px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-medium);
         }
         .ct-letter-header {
-          padding: 8px 16px 4px;
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--brand-blue);
-          background: var(--bg);
+          padding: 8px 16px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-primary);
+          background: var(--md-sys-color-surface);
           position: sticky;
           top: 0;
           z-index: 1;
@@ -325,14 +336,18 @@ export function ContactsPage() {
         .ct-count-footer {
           text-align: center;
           padding: 20px 16px;
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .ct-az-index {
           position: absolute;
           right: 4px;
           top: 50%;
           transform: translateY(-50%);
+          padding: 4px 2px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: color-mix(in srgb, var(--md-sys-color-surface-container) 82%, transparent);
+          backdrop-filter: blur(8px);
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -341,20 +356,26 @@ export function ContactsPage() {
           -webkit-user-select: none;
         }
         .ct-az-letter {
-          font-size: 10px;
-          font-weight: 600;
-          color: var(--brand-blue);
-          padding: 1px 4px;
+          font: var(--md-sys-typescale-label-small);
+          color: var(--md-sys-color-primary);
+          width: 18px;
+          text-align: center;
+          padding: 1px 0;
           cursor: pointer;
           line-height: 1.4;
-          border-radius: 4px;
-          transition: background 0.15s;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: background-color var(--md-sys-motion-duration-short2)
+            var(--md-sys-motion-easing-standard);
+        }
+        .ct-az-letter:hover {
+          background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
         }
         .ct-az-letter:active {
-          background: var(--hover);
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
         }
         .ct-az-letter.disabled {
-          color: var(--border);
+          color: var(--md-sys-color-outline-variant);
           cursor: default;
           pointer-events: none;
         }
@@ -363,31 +384,33 @@ export function ContactsPage() {
         .ct-req-card {
           display: flex;
           align-items: center;
-          padding: 14px 16px;
-          border-bottom: 1px solid var(--border);
-          gap: 12px;
+          min-height: 76px;
+          padding: 12px 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          gap: 16px;
         }
         .ct-req-info {
           flex: 1;
+          min-width: 0;
           overflow: hidden;
         }
         .ct-req-name {
-          font-weight: 600;
-          font-size: 14px;
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
         }
         .ct-req-sub {
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .ct-req-actions {
           display: flex;
           gap: 8px;
         }
         .ct-req-btn {
-          font-size: 12px;
-          font-weight: 600;
-          padding: 8px 14px;
-          border-radius: 20px;
+          font: var(--md-sys-typescale-label-large);
+          padding: 8px 18px;
+          min-height: 36px;
+          border-radius: var(--md-sys-shape-corner-full);
         }
 
         /* Detail card styles */
@@ -408,40 +431,39 @@ export function ContactsPage() {
         .ct-detail-info {
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 4px;
         }
         .ct-detail-name {
-          font-size: 20px;
-          font-weight: 700;
-          color: var(--text);
+          font: var(--md-sys-typescale-headline-small);
+          color: var(--md-sys-color-on-surface);
         }
         .ct-detail-username {
-          font-size: 13px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .ct-detail-divider {
           width: 80px;
           height: 1px;
-          background: var(--border);
-          margin: 12px auto;
+          background: var(--md-sys-color-outline-variant);
+          margin: 8px auto;
         }
         .ct-detail-status {
-          font-size: 14px;
-          color: var(--text);
-          background: var(--hover);
-          padding: 12px 20px;
-          border-radius: 16px;
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface);
+          background: var(--md-sys-color-surface-container-high);
+          padding: 14px 20px;
+          border-radius: var(--md-sys-shape-corner-large);
           max-width: 280px;
-          line-height: 1.4;
+          line-height: 1.45;
           word-break: break-word;
         }
         .ct-detail-action-btn {
           width: 100%;
           max-width: 240px;
-          font-size: 14px;
-          font-weight: 700;
+          min-height: 48px;
+          font: var(--md-sys-typescale-label-large);
           padding: 12px 24px;
-          border-radius: 24px;
+          border-radius: var(--md-sys-shape-corner-full);
           margin-top: 12px;
         }
       `}</style>

@@ -262,10 +262,10 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   if (data.uploading) {
     if (data.file_type === 'image') {
       return (
-        <div className="chat-file-bubble media-preview uploading" style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px' }}>
+        <div className="chat-file-bubble media-preview uploading" style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px' }}>
           <div style={{ position: 'relative', width: '220px', height: '180px' }}>
-            <img src={data.url} alt={data.file_name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: '8px', opacity: 0.7 }} />
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: '8px', gap: '8px' }}>
+            <img src={data.url} alt={data.file_name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: '16px', opacity: 0.7 }} />
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: '16px', gap: '8px' }}>
               <div style={{ width: 32, height: 32, border: '3px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
               <span style={{ fontSize: 12, color: '#fff', fontWeight: 500 }}>{data.progress || 0}%</span>
             </div>
@@ -275,9 +275,9 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
     }
     if (data.file_type === 'video') {
       return (
-        <div className="chat-file-bubble media-preview uploading" style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px', width: '260px', height: '200px' }}>
+        <div className="chat-file-bubble media-preview uploading" style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', width: '260px', height: '200px' }}>
           <video src={data.url} preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: 0.7 }} />
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: '8px', gap: '8px' }}>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: '16px', gap: '8px' }}>
             <div style={{ width: 32, height: 32, border: '3px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
             <span style={{ fontSize: 12, color: '#fff', fontWeight: 500 }}>{data.progress || 0}%</span>
           </div>
@@ -306,14 +306,14 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
     return (
       <div
         className="chat-file-bubble media-preview"
-        style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px', cursor: 'pointer' }}
+        style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', cursor: 'pointer' }}
         onClick={() => openViewer(data.url)}
       >
         <div style={{ width: '220px', height: '180px' }}>
           <img
             src={getThumbnailUrl(data.url, 'image')}
             alt={data.file_name}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: '8px' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: '16px' }}
           />
         </div>
       </div>
@@ -324,7 +324,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
     return (
       <div
         className="chat-file-bubble media-preview"
-        style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px', width: '260px', height: '200px', cursor: 'pointer' }}
+        style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', width: '260px', height: '200px', cursor: 'pointer' }}
         onClick={() => openViewer(data.url)}
       >
         <video src={data.url} preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -340,7 +340,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   if (data.file_type === 'audio') {
     // Inline player stays; click on the label row opens viewer for download/save options
     return (
-      <div className="chat-file-bubble media-preview" style={{ minWidth: '240px', background: 'var(--hover)', borderRadius: '8px', padding: '8px 10px' }}>
+      <div className="chat-file-bubble media-preview" style={{ minWidth: '240px', background: 'var(--hover)', borderRadius: '16px', padding: '8px 10px' }}>
         <audio src={data.url} controls style={{ width: '100%', height: '32px', display: 'block' }} />
       </div>
     );
@@ -350,7 +350,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   return (
     <div
       className="chat-file-bubble file-card"
-      style={{ cursor: 'pointer', minWidth: '200px', border: '1px solid var(--border)', borderRadius: '8px', padding: '10px' }}
+      style={{ cursor: 'pointer', minWidth: '200px', border: '1px solid var(--border)', borderRadius: '16px', padding: '10px' }}
       onClick={() => openViewer(data.url)}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -399,31 +399,29 @@ function GameCard({ data, isOwn, onOpenGame }: { data: GameCardData; isOwn: bool
       flexDirection: 'column',
       gap: '12px',
       minWidth: '240px',
-      padding: '12px',
-      background: 'rgba(255, 255, 255, 0.04)',
-      border: '1px solid rgba(255, 255, 255, 0.08)',
-      borderRadius: '12px',
-      boxShadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
-      color: 'var(--text-primary)',
+      padding: '16px',
+      background: 'var(--md-sys-color-surface-container-high)',
+      border: 'none',
+      borderRadius: '24px',
+      color: 'var(--md-sys-color-on-surface)',
       cursor: 'default'
     }} onClick={e => e.stopPropagation()}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--brand-blue)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span style={{ font: 'var(--md-sys-typescale-title-small)', color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
           {data.game_type === 'rps' ? '✊✌️✋' : '🎲'} {getGameTitle()}
         </span>
         <span style={{
-          fontSize: '11px',
-          fontWeight: 600,
-          padding: '2px 8px',
-          borderRadius: '20px',
-          background: data.status === 'pending' ? 'rgba(0, 122, 255, 0.15)' : data.status === 'active' ? 'rgba(212, 184, 122, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-          color: data.status === 'pending' ? 'var(--brand-blue)' : data.status === 'active' ? 'var(--brand-yellow)' : 'var(--text-dim)'
+          font: 'var(--md-sys-typescale-label-small)',
+          padding: '2px 10px',
+          borderRadius: '999px',
+          background: data.status === 'pending' ? 'var(--md-sys-color-primary-container)' : data.status === 'active' ? 'var(--md-sys-color-tertiary-container)' : 'var(--md-sys-color-surface-container-highest)',
+          color: data.status === 'pending' ? 'var(--md-sys-color-on-primary-container)' : data.status === 'active' ? 'var(--md-sys-color-on-tertiary-container)' : 'var(--md-sys-color-on-surface-variant)'
         }}>
           {getStatusText()}
         </span>
       </div>
 
-      <div style={{ fontSize: '13px', color: 'var(--text-dim)', lineHeight: '1.4', textAlign: 'left' }}>
+      <div style={{ font: 'var(--md-sys-typescale-body-small)', color: 'var(--md-sys-color-on-surface-variant)', lineHeight: '1.45', textAlign: 'left' }}>
         {data.status === 'pending' && (
           isOwn ? '您发起了对战邀请，等待对手加入...' : `${data.creator_name} 发起了对战邀请，快来加入吧！`
         )}
@@ -437,21 +435,21 @@ function GameCard({ data, isOwn, onOpenGame }: { data: GameCardData; isOwn: bool
         onClick={(e) => { e.stopPropagation(); onOpenGame(data.game_id); }}
         style={{
           width: '100%',
-          padding: '8px 12px',
+          minHeight: '40px',
+          padding: '10px 16px',
           border: 'none',
-          borderRadius: '8px',
-          background: data.status === 'pending' && !isOwn ? 'var(--brand-blue)' : 'rgba(255,255,255,0.08)',
-          color: '#fff',
-          fontWeight: 700,
-          fontSize: '12px',
+          borderRadius: '999px',
+          background: data.status === 'pending' && !isOwn ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-secondary-container)',
+          color: data.status === 'pending' && !isOwn ? 'var(--md-sys-color-on-primary)' : 'var(--md-sys-color-on-secondary-container)',
+          font: 'var(--md-sys-typescale-label-large)',
           cursor: 'pointer',
-          transition: 'opacity 0.2s, background-color 0.2s',
+          transition: 'opacity 150ms, background-color 150ms',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           gap: '4px'
         }}
-        onMouseEnter={e => { e.currentTarget.style.opacity = '0.8'; }}
+        onMouseEnter={e => { e.currentTarget.style.opacity = '0.85'; }}
         onMouseLeave={e => { e.currentTarget.style.opacity = '1'; }}
       >
         {data.status === 'pending' && !isOwn ? '加入对战' : '查看详情'}
@@ -1761,8 +1759,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       onDrop={handleChatDrop}
     >
       {chatDragging && (
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(51, 144, 236, 0.12)', border: '2.5px dashed var(--brand-blue)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, pointerEvents: 'none' }}>
-          <div style={{ background: 'var(--bg-card)', padding: '16px 24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--brand-blue)', fontWeight: 600 }}>
+        <div style={{ position: 'absolute', inset: 12, background: 'color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent)', border: '2.5px dashed var(--md-sys-color-primary)', borderRadius: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, pointerEvents: 'none' }}>
+          <div style={{ background: 'var(--md-sys-color-surface-container-lowest)', padding: '18px 26px', borderRadius: '999px', boxShadow: 'var(--md-sys-elevation-2)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--md-sys-color-primary)', fontWeight: 600 }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             释放文件以发送到聊天
           </div>
@@ -1775,38 +1773,45 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           flex: 1;
           height: 100%;
           overflow: hidden;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
         }
         .cr-header {
           display: flex;
           align-items: center;
-          height: 48px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--border);
+          height: 56px;
+          padding: 0 12px 0 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           gap: 10px;
           flex-shrink: 0;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
         }
         .cr-back-btn {
           display: none;
         }
         .cr-name {
-          font-weight: 700;
-          font-size: 15px;
+          font: var(--md-sys-typescale-title-medium);
           flex: 1;
-          color: var(--text);
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          color: var(--md-sys-color-on-surface);
         }
         .cr-info {
           background: none;
-          color: var(--text-dim);
-          padding: 6px;
+          color: var(--md-sys-color-on-surface-variant);
+          padding: 8px;
           display: flex;
-          border-radius: var(--radius);
-          transition: color 0.2s, background-color 0.2s;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: color var(--md-sys-motion-effects),
+            background-color var(--md-sys-motion-effects);
           border: none;
           cursor: pointer;
         }
-        .cr-info:hover { color: var(--brand-blue); background: var(--hover); }
+        .cr-info:hover {
+          color: var(--md-sys-color-primary);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+        }
         
         @media (max-width: 768px) {
           .cr-back-btn {
@@ -1838,16 +1843,23 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         .cr-msgs {
           flex: 1;
           overflow-y: auto;
-          padding: 16px;
+          padding: 20px 16px 8px;
           display: flex;
           flex-direction: column-reverse;
-          gap: 4px;
+          gap: 2px;
+          background: var(--md-sys-color-surface);
         }
         .msg-container {
           display: flex;
           flex-direction: column;
           width: 100%;
           margin-bottom: 2px;
+          animation: md-message-in var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-emphasized-decelerate);
+        }
+        @keyframes md-message-in {
+          from { opacity: 0; transform: translateY(8px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .msg-row {
           display: flex;
@@ -1861,43 +1873,49 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           justify-content: flex-start;
           gap: 8px;
         }
+        /* M3E message surfaces: tonal containers, asymmetric tail corner */
         .msg-bubble {
-          max-width: 70%;
+          max-width: 72%;
           padding: 10px 14px;
           display: flex;
           flex-direction: column;
-          word-break: break-all;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+          word-break: break-word;
+          border-radius: var(--md-sys-shape-corner-large);
         }
         .bubble-own {
-          background: var(--bubble-self);
-          color: var(--bubble-self-text);
+          background: var(--md-sys-color-primary-container);
+          color: var(--md-sys-color-on-primary-container);
         }
         .bubble-other {
-          background: var(--bubble-other);
-          color: var(--text-primary);
+          background: var(--md-sys-color-surface-container-high);
+          color: var(--md-sys-color-on-surface);
         }
- 
+
         .bubble-other.first-of-group {
-          border-radius: 4px 16px 16px 16px;
+          border-radius: var(--md-sys-shape-corner-extra-small)
+            var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large)
+            var(--md-sys-shape-corner-large);
         }
         .bubble-other.consecutive {
-          border-radius: 16px 16px 16px 16px;
+          border-radius: var(--md-sys-shape-corner-large);
         }
         .bubble-own.first-of-group {
-          border-radius: 16px 4px 16px 16px;
+          border-radius: var(--md-sys-shape-corner-large)
+            var(--md-sys-shape-corner-extra-small) var(--md-sys-shape-corner-large)
+            var(--md-sys-shape-corner-large);
         }
         .bubble-own.consecutive {
-          border-radius: 16px 16px 16px 16px;
+          border-radius: var(--md-sys-shape-corner-large);
         }
- 
+
         .msg-text {
-          font-size: 14px;
+          font: var(--md-sys-typescale-body-medium);
+          letter-spacing: 0.2px;
           line-height: 1.45;
         }
         .msg-time-container {
-          font-size: 10px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-label-small);
+          color: var(--md-sys-color-on-surface-variant);
           margin-top: 4px;
           margin-bottom: 8px;
           user-select: none;
@@ -1913,109 +1931,143 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
  
         .cr-input-bar {
           display: flex;
-          gap: 12px;
-          padding: 12px 16px 16px 16px;
-          background: transparent;
+          gap: 8px;
+          padding: 8px 16px 16px;
+          background: var(--md-sys-color-surface);
           align-items: center;
           flex-shrink: 0;
         }
         .cr-input-bar input {
           flex: 1;
-          border-radius: 24px;
-          border: 1.5px solid var(--text-dim);
-          background: var(--bg);
-          padding: 11px 18px;
-          font-size: 14px;
-          color: var(--text);
-          transition: border-color 0.2s, box-shadow 0.2s;
+          min-height: 48px;
+          border-radius: var(--md-sys-shape-corner-full);
+          border: 1px solid transparent;
+          background: var(--md-sys-color-surface-container-high);
+          padding: 12px 20px;
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface);
+          transition: background-color var(--md-sys-motion-effects),
+            border-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects);
+        }
+        .cr-input-bar input::placeholder {
+          color: var(--md-sys-color-on-surface-variant);
+        }
+        .cr-input-bar input:hover {
+          border-color: var(--md-sys-color-outline-variant);
         }
         .cr-input-bar input:focus {
-          border-color: var(--text);
+          border-color: var(--md-sys-color-primary);
+          background: var(--md-sys-color-surface-container-lowest);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
           outline: none;
         }
         .cr-send {
-          width: 42px;
-          height: 42px;
+          width: 48px;
+          height: 48px;
           border-radius: 50% !important;
           padding: 0 !important;
-          background: var(--btn-bg);
-          color: var(--btn-text);
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
-          transition: opacity 0.2s, transform 0.1s;
+          box-shadow: var(--md-sys-elevation-1);
+          transition: background-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
+        }
+        .cr-send:hover:not(:disabled) {
+          box-shadow: var(--md-sys-elevation-2);
         }
         .cr-send:disabled {
-          opacity: 0.4;
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+          color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+          box-shadow: none;
           cursor: not-allowed;
         }
         .cr-send:not(:disabled):active {
-          transform: scale(0.92);
+          transform: scale(0.9);
         }
         .cr-empty {
           flex: 1;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: var(--text-dim);
-          font-size: 13px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-medium);
         }
 
         /* Context Menu Styles */
         .cr-context-menu {
           position: fixed;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          background: var(--md-sys-color-surface-container);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-medium);
+          box-shadow: var(--md-sys-elevation-2);
           z-index: 1000;
           display: flex;
           flex-direction: column;
-          padding: 4px 0;
-          min-width: 100px;
+          padding: 6px;
+          min-width: 160px;
+          animation: md-menu-in var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-expressive-spatial-fast);
+        }
+        @keyframes md-menu-in {
+          from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
         }
         .cr-context-menu-item {
-          padding: 8px 16px;
-          font-size: 13px;
+          padding: 10px 12px;
+          min-height: 44px;
+          font: var(--md-sys-typescale-body-medium);
           cursor: pointer;
-          color: var(--text-primary);
-          transition: background 0.2s;
+          color: var(--md-sys-color-on-surface);
+          transition: background-color var(--md-sys-motion-duration-short2)
+            var(--md-sys-motion-easing-standard);
           text-align: left;
           background: none;
           border: none;
           width: 100%;
+          border-radius: var(--md-sys-shape-corner-small);
         }
         .cr-context-menu-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
         }
         .cr-context-menu-item.danger {
-          color: var(--badge-unread);
+          color: var(--md-sys-color-error);
         }
         .cr-multi-select-bar {
           display: flex;
           align-items: center;
           justify-content: space-between;
           padding: 12px 16px;
-          background: var(--bg-card);
-          border-top: 1px solid var(--border);
+          background: var(--md-sys-color-surface-container-high);
+          border-top: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
+          animation: md-multi-bar-in var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
+        }
+        @keyframes md-multi-bar-in {
+          from { opacity: 0; transform: translateY(100%); }
+          to { opacity: 1; transform: translateY(0); }
         }
         .cr-multi-select-info {
-          font-size: 14px;
-          font-weight: 500;
-          color: var(--text);
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface);
         }
         .cr-multi-select-actions {
           display: flex;
-          gap: 10px;
+          gap: 8px;
         }
         .msg-checkbox {
           margin-right: 8px;
-          width: 16px;
-          height: 16px;
+          width: 18px;
+          height: 18px;
           cursor: pointer;
-          accent-color: var(--brand-blue);
+          accent-color: var(--md-sys-color-primary);
         }
 
         /* File Share Card Styles */
@@ -2038,65 +2090,62 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           flex: 1;
         }
         .share-card-name {
-          font-weight: 600;
-          font-size: 13.5px;
+          font: var(--md-sys-typescale-title-small);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          color: var(--text-primary);
+          color: var(--md-sys-color-on-surface);
         }
         .bubble-own .share-card-name {
-          color: var(--bubble-self-text);
+          color: var(--md-sys-color-on-primary-container);
         }
         .share-card-size {
-          font-size: 11px;
-          opacity: 0.75;
-          color: var(--text-secondary);
+          font: var(--md-sys-typescale-body-small);
+          opacity: 0.8;
+          color: var(--md-sys-color-on-surface-variant);
         }
         .bubble-own .share-card-size {
-          color: var(--bubble-self-text);
+          color: var(--md-sys-color-on-primary-container);
           opacity: 0.8;
         }
         .share-card-actions {
           display: flex;
           gap: 8px;
-          border-top: 1px solid rgba(0,0,0,0.06);
-          padding-top: 8px;
+          border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+          padding-top: 10px;
           margin-top: 4px;
-        }
-        [data-theme="dark"] .share-card-actions {
-          border-top: 1px solid rgba(255,255,255,0.08);
         }
         .share-card-btn {
           flex: 1;
-          font-size: 11.5px;
-          padding: 6px 8px;
-          border-radius: 6px;
-          font-weight: 600;
+          min-height: 32px;
+          font: var(--md-sys-typescale-label-medium);
+          padding: 6px 10px;
+          border-radius: var(--md-sys-shape-corner-full);
           display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 4px;
-          background: var(--bg-card);
-          color: var(--text-primary);
-          border: 1px solid var(--border-light);
+          background: transparent;
+          color: currentColor;
+          border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
           cursor: pointer;
-          transition: all 0.2s;
+          transition: background-color var(--md-sys-motion-effects);
         }
         .share-card-btn:hover:not(:disabled) {
-          background: var(--hover);
+          background: color-mix(in srgb, currentColor 10%, transparent);
         }
         .share-card-btn:disabled {
-          opacity: 0.75;
+          opacity: 0.6;
           cursor: not-allowed;
         }
         .share-card-btn.primary {
-          background: var(--brand-blue);
-          color: #fff;
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
           border: none;
         }
         .share-card-btn.primary:hover:not(:disabled) {
-          opacity: 0.9;
+          background: color-mix(in srgb, var(--md-sys-color-primary) 88%,
+            var(--md-sys-color-on-primary));
         }
 
         /* Group Settings Overlay */
@@ -2107,7 +2156,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           display: flex;
           align-items: flex-start;
           justify-content: flex-end;
-          animation: fadeIn 0.2s ease-out;
+          animation: fadeIn var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-standard);
         }
         @keyframes fadeIn {
           from { opacity: 0; }
@@ -2116,43 +2166,45 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         .cr-settings-backdrop {
           position: absolute;
           inset: 0;
-          background: rgba(0, 0, 0, 0.45);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
+          backdrop-filter: blur(4px);
         }
         .cr-settings-panel {
           position: relative;
           width: 100%;
           max-width: 560px;
           height: 100%;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
+          border-radius: var(--md-sys-shape-corner-extra-large) 0 0
+            var(--md-sys-shape-corner-extra-large);
           display: flex;
           flex-direction: column;
           overflow-y: auto;
-          box-shadow: -4px 0 24px rgba(0,0,0,0.2);
-          animation: slideInRight 0.2s ease-out;
+          box-shadow: var(--md-sys-elevation-3);
+          animation: slideInRight var(--md-sys-motion-duration-medium3)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
         @keyframes slideInRight {
           from { transform: translateX(100%); }
           to { transform: translateX(0); }
         }
         .cr-settings-section {
-          padding: 16px;
-          border-bottom: 1px solid var(--border);
+          padding: 20px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
         }
         .cr-settings-title {
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--text-dim);
-          text-transform: uppercase;
-          margin-bottom: 12px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
+          letter-spacing: 0.5px;
+          margin-bottom: 14px;
           display: flex;
           justify-content: space-between;
           align-items: center;
         }
         .cr-settings-group-name {
-          font-weight: 700;
-          font-size: 15px;
+          font: var(--md-sys-typescale-title-large);
           text-align: center;
-          color: var(--text);
+          color: var(--md-sys-color-on-surface);
         }
         .cr-settings-member-list {
           display: flex;
@@ -2166,7 +2218,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          font-size: 13px;
+          min-height: 48px;
+          font: var(--md-sys-typescale-body-medium);
         }
         .member-info {
           display: flex;
@@ -2179,108 +2232,103 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          font-weight: 500;
-          color: var(--text);
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface);
         }
         .member-badge {
-          font-size: 9px;
-          padding: 1px 4px;
-          border-radius: 4px;
-          font-weight: 700;
+          font: var(--md-sys-typescale-label-small);
+          padding: 2px 8px;
+          border-radius: var(--md-sys-shape-corner-full);
+          white-space: nowrap;
         }
         .badge-owner {
-          background: rgba(212, 184, 122, 0.15);
-          color: var(--brand-yellow);
+          background: var(--md-sys-color-tertiary-container);
+          color: var(--md-sys-color-on-tertiary-container);
         }
         .badge-admin {
-          background: rgba(0, 122, 255, 0.15);
-          color: var(--brand-blue);
+          background: var(--md-sys-color-primary-container);
+          color: var(--md-sys-color-on-primary-container);
         }
         .cr-settings-member-actions {
           display: flex;
           gap: 4px;
         }
-        .member-action-btn {
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 4px;
-          border-radius: 4px;
-          color: var(--text-dim);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .member-action-btn:hover {
-          background: var(--hover);
-          color: var(--text);
-        }
-        .member-action-btn.danger:hover {
-          color: var(--badge-unread);
-        }
+        .member-action-btn,
         .member-menu-btn {
           background: none;
           border: none;
           cursor: pointer;
-          padding: 4px;
-          border-radius: 4px;
-          color: var(--text-dim);
+          width: 32px;
+          height: 32px;
+          border-radius: var(--md-sys-shape-corner-full);
+          color: var(--md-sys-color-on-surface-variant);
           display: flex;
           align-items: center;
           justify-content: center;
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
         }
+        .member-action-btn:hover,
         .member-menu-btn:hover {
-          background: var(--hover);
-          color: var(--text);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+          color: var(--md-sys-color-on-surface);
+        }
+        .member-action-btn.danger:hover {
+          color: var(--md-sys-color-error);
+          background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
         }
         .member-popover {
           position: fixed;
           z-index: 300;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.18);
-          padding: 6px 0;
-          min-width: 180px;
-          animation: popoverFadeIn 0.15s ease-out;
+          background: var(--md-sys-color-surface-container);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-medium);
+          box-shadow: var(--md-sys-elevation-2);
+          padding: 6px;
+          min-width: 200px;
+          animation: popoverFadeIn var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         @keyframes popoverFadeIn {
-          from { opacity: 0; transform: translateY(-6px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .member-popover-item {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 10px 14px;
-          font-size: 13px;
-          color: var(--text);
+          padding: 10px 12px;
+          min-height: 44px;
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface);
           cursor: pointer;
-          transition: background 0.15s;
+          transition: background-color var(--md-sys-motion-duration-short2)
+            var(--md-sys-motion-easing-standard);
           gap: 10px;
           background: none;
           border: none;
           width: 100%;
           text-align: left;
+          border-radius: var(--md-sys-shape-corner-small);
         }
         .member-popover-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
         }
         .member-popover-item.danger {
-          color: var(--badge-unread);
+          color: var(--md-sys-color-error);
         }
         .member-popover-item.danger:hover {
-          background: rgba(192, 57, 43, 0.08);
+          background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
         }
         .member-popover-divider {
           height: 1px;
-          background: var(--border);
-          margin: 4px 0;
+          background: var(--md-sys-color-outline-variant);
+          margin: 6px 0;
         }
         .toggle-switch {
           position: relative;
-          width: 36px;
-          height: 20px;
+          width: 52px;
+          height: 32px;
           flex-shrink: 0;
         }
         .toggle-switch input {
@@ -2293,26 +2341,39 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           position: absolute;
           cursor: pointer;
           inset: 0;
-          background: var(--border);
-          border-radius: 20px;
-          transition: background 0.2s;
+          background: var(--md-sys-color-surface-container-highest);
+          border: 2px solid var(--md-sys-color-outline);
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: background-color var(--md-sys-motion-effects),
+            border-color var(--md-sys-motion-effects);
         }
         .toggle-slider::before {
           content: '';
           position: absolute;
           width: 16px;
           height: 16px;
-          left: 2px;
-          bottom: 2px;
-          background: #fff;
+          left: 6px;
+          top: 50%;
+          transform: translateY(-50%);
+          background: var(--md-sys-color-outline);
           border-radius: 50%;
-          transition: transform 0.2s;
+          transition: transform var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            width var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            height var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            background-color var(--md-sys-motion-effects);
         }
         .toggle-switch input:checked + .toggle-slider {
-          background: var(--brand-blue);
+          background: var(--md-sys-color-primary);
+          border-color: var(--md-sys-color-primary);
         }
         .toggle-switch input:checked + .toggle-slider::before {
-          transform: translateX(16px);
+          width: 22px;
+          height: 22px;
+          transform: translateY(-50%) translateX(20px);
+          background: var(--md-sys-color-on-primary);
         }
 
         /* Sticker Panel Styles */
@@ -2320,45 +2381,46 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           position: absolute;
           bottom: 100%;
           right: 48px;
-          margin-bottom: 8px;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 12px;
-          box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+          margin-bottom: 12px;
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          box-shadow: var(--md-sys-elevation-3);
           z-index: 300;
           width: min(480px, 90vw);
           height: 480px;
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          animation: popoverFadeIn 0.15s ease-out;
+          animation: popoverFadeIn var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .cr-sticker-tabs {
           display: flex;
-          border-bottom: 1px solid var(--border);
-          background: var(--bg-paper);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          background: transparent;
           flex-shrink: 0;
         }
         .cr-sticker-tab-btn {
           flex: 1;
-          padding: 10px;
+          padding: 14px 10px;
           background: none;
           border: none;
-          border-bottom: 2px solid transparent;
-          color: var(--text-dim);
-          font-weight: 600;
+          border-bottom: 3px solid transparent;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-label-large);
           cursor: pointer;
-          font-size: 13px;
-          transition: all 0.2s;
+          transition: color var(--md-sys-motion-effects),
+            border-color var(--md-sys-motion-effects);
         }
         .cr-sticker-tab-btn.active {
-          color: var(--brand-blue);
-          border-bottom-color: var(--brand-blue);
+          color: var(--md-sys-color-primary);
+          border-bottom-color: var(--md-sys-color-primary);
         }
         .cr-sticker-content {
           flex: 1;
           overflow-y: auto;
-          padding: 12px;
+          padding: 16px;
         }
         .cr-emoji-grid {
           display: grid;
@@ -2371,14 +2433,17 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           border: none;
           cursor: pointer;
           padding: 6px;
-          border-radius: 6px;
+          border-radius: var(--md-sys-shape-corner-small);
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: background 0.15s;
+          transition: background-color var(--md-sys-motion-duration-short2),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .cr-emoji-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+          transform: scale(1.12);
         }
         .cr-sticker-grid {
           display: grid;
@@ -2387,13 +2452,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         }
         .cr-sticker-item {
           aspect-ratio: 1;
-          border-radius: 8px;
+          border-radius: var(--md-sys-shape-corner-medium);
           overflow: hidden;
-          border: 1px solid var(--border-light);
+          border: 1px solid var(--md-sys-color-outline-variant);
           cursor: pointer;
           position: relative;
-          background: var(--bg);
-          transition: transform 0.15s;
+          background: var(--md-sys-color-surface-container-lowest);
+          transition: transform var(--md-sys-motion-duration-short3)
+            var(--md-sys-motion-easing-expressive-spatial-fast);
         }
         .cr-sticker-item:hover {
           transform: scale(1.05);
@@ -2406,14 +2472,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         }
         .cr-sticker-delete-btn {
           position: absolute;
-          top: 2px;
-          right: 2px;
-          background: rgba(0,0,0,0.6);
+          top: 4px;
+          right: 4px;
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 60%, transparent);
           color: #fff;
           border: none;
-          border-radius: 50%;
-          width: 16px;
-          height: 16px;
+          border-radius: var(--md-sys-shape-corner-full);
+          width: 18px;
+          height: 18px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -2422,18 +2488,21 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         }
         .cr-sticker-add-btn {
           aspect-ratio: 1;
-          border-radius: 8px;
-          border: 2px dashed var(--border);
+          border-radius: var(--md-sys-shape-corner-medium);
+          border: 2px dashed var(--md-sys-color-outline);
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          color: var(--text-dim);
-          transition: all 0.2s;
+          color: var(--md-sys-color-on-surface-variant);
+          transition: border-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects),
+            background-color var(--md-sys-motion-effects);
         }
         .cr-sticker-add-btn:hover {
-          border-color: var(--brand-blue);
-          color: var(--brand-blue);
+          border-color: var(--md-sys-color-primary);
+          color: var(--md-sys-color-primary);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
         }
         
         /* Fix emoji-picker-react search icon overlap caused by global input styles */
@@ -2786,7 +2855,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                               {chatBundleData && <ChatBundleCard data={chatBundleData} />}
                               {gameCardData && <GameCard data={gameCardData} isOwn={m.sender_id === user?.id} onOpenGame={(gid) => setActiveGameId(gid)} />}
                               {stickerData && (
-                                <div style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px' }}>
+                                <div style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px' }}>
                                   <img src={stickerData.url} alt="表情" style={{ maxWidth: '120px', maxHeight: '120px', objectFit: 'contain', display: 'block', borderRadius: '4px' }} />
                                 </div>
                               )}
@@ -2855,7 +2924,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   overflowY: 'auto',
                   background: 'var(--bg-card)',
                   border: '1px solid var(--border)',
-                  borderRadius: '8px',
+                  borderRadius: '16px',
                   boxShadow: '0 -4px 12px rgba(0,0,0,0.1)',
                   zIndex: 100,
                   marginBottom: '4px'
@@ -2997,8 +3066,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ width: '42px', height: '42px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  className="btn btn-tonal"
+                  style={{ width: '44px', height: '44px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   onClick={(e) => { e.stopPropagation(); setShowUploadMenu(prev => !prev); }}
                   disabled={isUserMuted()}
                   title={isUserMuted() ? "禁言中" : "发送文件/媒体"}
@@ -3101,7 +3170,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               />
               <input
                 type="text"
-                placeholder={isUserMuted() ? (groupDetail?.mute_all ? "全体禁言中" : "您已被禁言") : ""}
+                placeholder={isUserMuted() ? (groupDetail?.mute_all ? "全体禁言中" : "您已被禁言") : "输入消息…"}
                 value={text}
                 disabled={isUserMuted()}
                 onChange={e => {
@@ -3139,8 +3208,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ width: '42px', height: '42px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  className="btn btn-tonal"
+                  style={{ width: '44px', height: '44px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   onClick={(e) => { e.stopPropagation(); setShowStickerPanel(prev => !prev); }}
                   disabled={isUserMuted()}
                   title="选择表情/贴纸"
@@ -3674,14 +3743,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         placeholder="文件夹名称"
                         value={newDriveFolderName}
                         onChange={e => setNewDriveFolderName(e.target.value)}
-                        style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--bg)', color: 'var(--text)', fontSize: '13px' }}
+                        style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--border)', borderRadius: '16px', background: 'var(--bg)', color: 'var(--text)', fontSize: '13px' }}
                       />
                       <button type="submit" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>创建</button>
                     </form>
                   )}
 
                   {driveUploading && (
-                    <div style={{ background: 'var(--hover)', padding: '10px 14px', borderRadius: '8px', fontSize: '12px' }}>
+                    <div style={{ background: 'var(--hover)', padding: '10px 14px', borderRadius: '16px', fontSize: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <span>文件上传中...</span>
                         <span>{driveUploadProgress}%</span>
@@ -3695,7 +3764,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   {driveLoading ? (
                     <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '13px' }}>加载中...</div>
                   ) : driveItems.length === 0 ? (
-                    <div style={{ padding: '36px 12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px', border: '1px dashed var(--border)', borderRadius: '8px' }}>
+                    <div style={{ padding: '36px 12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px', border: '1px dashed var(--border)', borderRadius: '16px' }}>
                       暂无共享文件，点击上方按钮上传或新建。
                     </div>
                   ) : (
@@ -3705,7 +3774,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         return (
                           <div 
                             key={item.id} 
-                            style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-card)', gap: '10px', cursor: isFolder ? 'pointer' : 'default' }}
+                            style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', borderRadius: '16px', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-card)', gap: '10px', cursor: isFolder ? 'pointer' : 'default' }}
                             onClick={() => { if (isFolder) setDriveFolderId(item.id); }}
                           >
                             {isFolder ? <Folder size={20} style={{ color: 'var(--brand-yellow)' }} /> : <File size={20} style={{ color: 'var(--brand-blue)' }} />}

@@ -37,24 +37,16 @@ export function MainLayout() {
   return (
     <div className="main-layout-container">
       <style>{`
+        /* M3E navigation rail tokens — color comes from the tonal surface,
+           emphasis comes from the secondary-container indicator pill. */
         :root {
-          --rail-bg: #1e6eb0; /* 侧栏保留明亮的品牌色（Telegram 蓝） */
-          --rail-active-pill: rgba(255, 255, 255, 0.2);
-          --rail-active-text: #ffffff;
-          --rail-inactive-text: #aadaff;
-          --rail-hover-pill: rgba(255, 255, 255, 0.1);
-          --rail-badge-bg: #e06c75;
-          --rail-badge-text: #FFFFFF;
-        }
-
-        [data-theme="dark"] {
-          --rail-bg: #111822; /* 暗色模式侧栏保留偏深邃的品牌暗蓝 */
-          --rail-active-pill: rgba(51, 144, 236, 0.25);
-          --rail-active-text: #ffffff;
-          --rail-inactive-text: #8c9ba5;
-          --rail-hover-pill: rgba(255, 255, 255, 0.05);
-          --rail-badge-bg: var(--badge-unread);
-          --rail-badge-text: #FFFFFF;
+          --rail-bg: var(--md-sys-color-surface-container-low);
+          --rail-active-pill: var(--md-sys-color-secondary-container);
+          --rail-active-text: var(--md-sys-color-on-secondary-container);
+          --rail-inactive-text: var(--md-sys-color-on-surface-variant);
+          --rail-hover-pill: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+          --rail-badge-bg: var(--md-sys-color-error);
+          --rail-badge-text: var(--md-sys-color-on-error);
         }
 
         .main-layout-container {
@@ -62,7 +54,7 @@ export function MainLayout() {
           flex-direction: row;
           height: 100%;
           width: 100%;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
           overflow: hidden;
         }
 
@@ -72,10 +64,10 @@ export function MainLayout() {
           align-items: center;
           justify-content: space-between;
           height: 100%;
-          width: 80px;
-          padding: 24px 0;
+          width: 88px;
+          padding: 20px 0;
           background: var(--rail-bg);
-          border-right: 1px solid var(--border);
+          border-right: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
           z-index: 10;
         }
@@ -83,7 +75,7 @@ export function MainLayout() {
         .rail-group {
           display: flex;
           flex-direction: column;
-          gap: 16px;
+          gap: 8px;
           align-items: center;
           width: 100%;
         }
@@ -93,7 +85,7 @@ export function MainLayout() {
           align-items: center;
           justify-content: center;
           width: 100%;
-          height: 48px;
+          height: 56px;
           text-decoration: none;
           outline: none;
           -webkit-tap-highlight-color: transparent;
@@ -103,28 +95,35 @@ export function MainLayout() {
           position: relative;
           width: 56px;
           height: 32px;
-          border-radius: 16px;
+          border-radius: var(--md-sys-shape-corner-full);
           display: flex;
           align-items: center;
           justify-content: center;
           background: transparent;
           color: var(--rail-inactive-text);
-          transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1), 
-                      color 0.2s cubic-bezier(0.2, 0, 0, 1),
-                      transform 0.1s ease;
+          transition: background-color var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-standard),
+            color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+            transform var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
         }
 
         .rail-pill:active {
-          transform: scale(0.92);
+          transform: scale(0.9);
         }
 
         .rail-item:hover .rail-pill {
           background: var(--rail-hover-pill);
+          color: var(--md-sys-color-on-surface);
         }
 
         .rail-item.active .rail-pill {
           background: var(--rail-active-pill);
           color: var(--rail-active-text);
+        }
+
+        .rail-item.active:hover .rail-pill {
+          background: color-mix(in srgb, var(--rail-active-pill) 88%, var(--rail-active-text));
         }
 
         .rail-item-phone {
@@ -134,76 +133,86 @@ export function MainLayout() {
 
         .phone-popover {
           position: absolute;
-          left: 72px;
-          bottom: -10px;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 12px;
-          box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
-          padding: 12px;
+          left: 76px;
+          bottom: -8px;
+          background: var(--md-sys-color-surface-container-high);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-large);
+          box-shadow: var(--md-sys-elevation-2);
+          padding: 14px;
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 10px;
+          gap: 12px;
           opacity: 0;
           pointer-events: none;
-          transform: translateX(10px);
-          transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
+          transform: translateX(-6px) scale(0.96);
+          transform-origin: left bottom;
+          transition: opacity var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-standard),
+            transform var(--md-sys-motion-duration-medium2)
+              var(--md-sys-motion-easing-expressive-spatial);
           z-index: 100;
-          width: 156px;
+          width: 168px;
         }
 
         .rail-item-phone:hover .phone-popover {
           opacity: 1;
           pointer-events: auto;
-          transform: translateX(0);
+          transform: translateX(0) scale(1);
         }
 
         .rail-icon {
           stroke: currentColor;
-          transition: transform 0.2s;
+          transition: transform var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
 
-        .rail-item.active .rail-icon {
-          transform: scale(1.05);
+        .rail-item.active .rail-icon,
+        .bottom-nav-item.active .bottom-nav-icon {
+          transform: scale(1.1);
         }
 
         .rail-badge {
           position: absolute;
-          top: -2px;
-          right: -2px;
+          top: -4px;
+          right: -4px;
           background: var(--rail-badge-bg);
           color: var(--rail-badge-text);
-          font-size: 9px;
-          font-weight: 700;
-          min-width: 16px;
-          height: 16px;
-          line-height: 16px;
-          border-radius: 8px;
-          padding: 0 4px;
+          font: var(--md-sys-typescale-label-small);
+          min-width: 18px;
+          height: 18px;
+          line-height: 1;
+          border-radius: var(--md-sys-shape-corner-full);
+          padding: 0 5px;
           display: flex;
           align-items: center;
           justify-content: center;
           z-index: 1;
+          box-shadow: 0 0 0 2px var(--rail-bg);
         }
 
+        /* M3 top app bar */
         .header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          height: 48px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--border);
+          gap: 8px;
+          height: 56px;
+          padding: 0 12px 0 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
-          font-weight: 700;
-          font-size: 15px;
-          background: var(--bg);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
+          background: var(--md-sys-color-surface);
+          z-index: 4;
         }
 
         .content {
           flex: 1;
           overflow: hidden;
           position: relative;
+          background: var(--md-sys-color-surface);
         }
 
         .bottom-navigation-bar {
@@ -219,12 +228,13 @@ export function MainLayout() {
             display: none !important;
           }
           
+          /* M3E short navigation bar */
           .bottom-navigation-bar {
             display: flex !important;
             height: calc(80px + env(safe-area-inset-bottom, 0px));
-            padding-bottom: env(safe-area-inset-bottom, 0px);
-            background: var(--rail-bg);
-            border-top: 1px solid var(--border);
+            padding: 4px 8px env(safe-area-inset-bottom, 0px);
+            background: var(--md-sys-color-surface-container);
+            border-top: 1px solid var(--md-sys-color-outline-variant);
             justify-content: space-around;
             align-items: center;
             flex-shrink: 0;
@@ -288,10 +298,10 @@ export function MainLayout() {
           }
           
           .bottom-nav-label {
-            font-size: 11px;
-            font-weight: 600;
+            font: var(--md-sys-typescale-label-medium);
             color: var(--rail-inactive-text);
-            transition: color 0.2s;
+            transition: color var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-standard);
           }
           
           .bottom-nav-item.active .bottom-nav-label {

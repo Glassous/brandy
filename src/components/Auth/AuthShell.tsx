@@ -307,25 +307,33 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: radial-gradient(circle at 10% 20%, var(--hover) 0%, var(--bg-paper) 90%);
+          background:
+            radial-gradient(110% 90% at 6% 0%,
+              color-mix(in srgb, var(--md-sys-color-primary-container) 78%, transparent) 0%,
+              transparent 58%),
+            radial-gradient(110% 90% at 100% 100%,
+              color-mix(in srgb, var(--md-sys-color-tertiary-container) 60%, transparent) 0%,
+              transparent 52%),
+            var(--md-sys-color-surface);
           padding: 24px;
+          overflow: auto;
         }
         .auth-card {
           width: 100%;
-          max-width: 380px;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 20px;
-          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.04);
-          padding: 36px 28px;
+          max-width: 400px;
+          background: var(--md-sys-color-surface-container-low);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          box-shadow: var(--md-sys-elevation-3);
+          padding: 32px 28px;
           display: flex;
           flex-direction: column;
           gap: 20px;
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        [data-theme="dark"] .auth-card {
-          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+          transition: box-shadow var(--md-sys-motion-effects),
+            border-radius var(--md-sys-motion-duration-long1)
+              var(--md-sys-motion-easing-expressive-spatial);
+          animation: slideUp var(--md-sys-motion-duration-long1)
+            var(--md-sys-motion-easing-emphasized-decelerate) forwards;
         }
         .auth-logo-area {
           display: flex;
@@ -335,9 +343,9 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           margin-bottom: 4px;
         }
         .auth-logo-icon {
-          width: 40px;
-          height: 40px;
-          filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+          width: 48px;
+          height: 48px;
+          filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
         }
         .auth-header {
           display: flex;
@@ -345,25 +353,26 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           gap: 4px;
         }
         .auth-title {
-          font-size: 18px;
-          font-weight: 700;
-          color: var(--text);
+          font: var(--md-sys-typescale-headline-small);
+          letter-spacing: 0;
+          color: var(--md-sys-color-on-surface);
           text-align: center;
         }
         .auth-subtitle {
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
           text-align: center;
+          min-height: 16px;
         }
         .auth-error {
-          padding: 10px 14px;
-          background: rgba(232, 122, 94, 0.08);
-          border: 1px solid rgba(232, 122, 94, 0.2);
-          color: var(--badge-unread);
-          font-size: 13px;
-          border-radius: 10px;
+          padding: 12px 16px;
+          background: var(--md-sys-color-error-container);
+          border: none;
+          color: var(--md-sys-color-on-error-container);
+          font: var(--md-sys-typescale-body-medium);
+          border-radius: var(--md-sys-shape-corner-small);
           text-align: center;
-          animation: errorShake 0.4s ease;
+          animation: errorShake 0.4s var(--md-sys-motion-easing-emphasized);
         }
         .auth-form {
           display: flex;
@@ -375,76 +384,78 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
         }
         .auth-input-wrapper input {
           width: 100%;
-          padding: 11px 44px 11px 16px;
-          border: 1px solid var(--border);
-          border-radius: 12px;
-          background: var(--bg-paper);
-          color: var(--text);
-          font-size: 14px;
-          transition: all 0.2s ease;
+          min-height: 52px;
+          padding: 14px 44px 14px 16px;
+          border: 1px solid var(--md-sys-color-outline);
+          border-radius: var(--md-sys-shape-corner-small);
+          background: var(--md-sys-color-surface-container-lowest);
+          color: var(--md-sys-color-on-surface);
+          font: var(--md-sys-typescale-body-large);
+          transition: border-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects);
         }
         .auth-input-wrapper input[data-plain] {
           padding-right: 16px;
         }
-        .auth-input-wrapper input:focus {
-          border-color: var(--brand-blue);
-          background: var(--bg-card);
-          box-shadow: 0 0 0 3px rgba(44, 95, 138, 0.15);
+        .auth-input-wrapper input:hover {
+          border-color: var(--md-sys-color-on-surface);
         }
-        [data-theme="dark"] .auth-input-wrapper input:focus {
-          box-shadow: 0 0 0 3px rgba(74, 129, 173, 0.2);
+        .auth-input-wrapper input:focus {
+          border-color: var(--md-sys-color-primary);
+          box-shadow: inset 0 0 0 1px var(--md-sys-color-primary),
+            0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
         }
         .auth-eye-btn {
           position: absolute;
-          right: 12px;
+          right: 8px;
           top: 50%;
           transform: translateY(-50%);
           background: none;
           border: none;
-          color: var(--text-dim);
+          color: var(--md-sys-color-on-surface-variant);
           cursor: pointer;
-          padding: 4px;
+          padding: 8px;
           display: flex;
           align-items: center;
-          border-radius: 6px;
-          transition: color 0.15s;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: color var(--md-sys-motion-effects),
+            background-color var(--md-sys-motion-effects);
           line-height: 0;
         }
-        .auth-eye-btn:hover { color: var(--text); }
+        .auth-eye-btn:hover {
+          color: var(--md-sys-color-on-surface);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+        }
+        /* M3 primary tabs */
         .auth-tab-group {
           display: flex;
-          border-bottom: 1.5px solid var(--border);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           margin-bottom: 8px;
         }
         .auth-tab-btn {
           flex: 1;
           background: none;
           border: none;
-          color: var(--text-dim);
-          padding: 10px 0;
-          font-size: 14px;
-          font-weight: 600;
+          color: var(--md-sys-color-on-surface-variant);
+          padding: 12px 0;
+          font: var(--md-sys-typescale-label-large);
           cursor: pointer;
           position: relative;
-          transition: color 0.2s;
+          transition: color var(--md-sys-motion-effects);
         }
         .auth-tab-btn.active {
-          color: var(--brand-blue);
-        }
-        [data-theme="dark"] .auth-tab-btn.active {
-          color: var(--brand-yellow);
+          color: var(--md-sys-color-primary);
         }
         .auth-tab-btn.active::after {
           content: '';
           position: absolute;
-          bottom: -1.5px;
-          left: 0;
-          width: 100%;
-          height: 2px;
-          background: var(--brand-blue);
-        }
-        [data-theme="dark"] .auth-tab-btn.active::after {
-          background: var(--brand-yellow);
+          bottom: -1px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 64%;
+          height: 3px;
+          border-radius: var(--md-sys-shape-corner-full) var(--md-sys-shape-corner-full) 0 0;
+          background: var(--md-sys-color-primary);
         }
         .auth-code-wrapper {
           display: flex;
@@ -454,39 +465,45 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           flex: 1;
         }
         .auth-getcode-btn {
-          padding: 11px 16px;
-          border-radius: 12px;
-          font-size: 13px;
-          font-weight: 600;
-          background: var(--hover);
-          color: var(--text);
-          border: 1px solid var(--border);
+          min-height: 52px;
+          padding: 12px 18px;
+          border-radius: var(--md-sys-shape-corner-full);
+          font: var(--md-sys-typescale-label-large);
+          background: var(--md-sys-color-secondary-container);
+          color: var(--md-sys-color-on-secondary-container);
+          border: none;
           cursor: pointer;
-          transition: all 0.2s ease;
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
           white-space: nowrap;
-          min-width: 100px;
+          min-width: 104px;
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .auth-getcode-btn:hover:not(:disabled) {
-          background: var(--border);
-          border-color: var(--text-dim);
+          background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%,
+            var(--md-sys-color-on-secondary-container));
         }
+        .auth-getcode-btn:active:not(:disabled) { transform: scale(0.97); }
         .auth-getcode-btn:disabled {
-          opacity: 0.6;
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+          color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
           cursor: not-allowed;
         }
         .auth-btn {
           width: 100%;
-          padding: 12px;
-          border-radius: 12px;
-          font-size: 14px;
-          font-weight: 700;
-          letter-spacing: 0.5px;
-          background: var(--brand-blue);
-          color: #FFFFFF;
-          transition: all 0.2s ease;
+          min-height: 52px;
+          padding: 12px 24px;
+          border-radius: var(--md-sys-shape-corner-full);
+          font: var(--md-sys-typescale-label-large);
+          letter-spacing: 0.1px;
+          background: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -494,19 +511,14 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           border: none;
           cursor: pointer;
         }
-        [data-theme="dark"] .auth-btn {
-          color: #1B1915;
-          background: var(--brand-yellow);
+        .auth-btn:hover:not(:disabled) {
+          background: color-mix(in srgb, var(--md-sys-color-primary) 90%,
+            var(--md-sys-color-on-primary));
         }
-        .auth-btn:hover {
-          opacity: 0.9;
-          transform: translateY(-1px);
-        }
-        .auth-btn:active {
-          transform: translateY(1px);
-        }
+        .auth-btn:active:not(:disabled) { transform: scale(0.97); }
         .auth-btn:disabled {
-          opacity: 0.5;
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+          color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
           cursor: not-allowed;
           transform: none;
         }
@@ -520,18 +532,17 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
         .auth-link-btn {
           background: none;
           border: none;
-          color: var(--text-dim);
-          font-size: 13px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-label-large);
           cursor: pointer;
-          transition: color 0.2s;
-          padding: 4px;
+          transition: color var(--md-sys-motion-effects);
+          padding: 6px 8px;
+          border-radius: var(--md-sys-shape-corner-full);
         }
         .auth-link-btn:hover {
-          color: var(--brand-blue);
-          text-decoration: underline;
-        }
-        [data-theme="dark"] .auth-link-btn:hover {
-          color: var(--brand-yellow);
+          color: var(--md-sys-color-primary);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+          text-decoration: none;
         }
         @keyframes slideUp {
           from {
@@ -549,11 +560,11 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           75% { transform: translateX(4px); }
         }
         .auth-card.login-mode {
-          max-width: 660px;
+          max-width: 700px;
         }
         .auth-login-split {
           display: flex;
-          gap: 28px;
+          gap: 32px;
           width: 100%;
         }
         .auth-form-side {
@@ -568,21 +579,21 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          padding-left: 28px;
-          border-left: 1px solid var(--border);
+          padding-left: 32px;
+          border-left: 1px solid var(--md-sys-color-outline-variant);
           gap: 12px;
         }
         .qr-container-box {
-          width: 160px;
-          height: 160px;
+          width: 168px;
+          height: 168px;
           display: flex;
           align-items: center;
           justify-content: center;
           position: relative;
           background: #ffffff;
-          padding: 8px;
-          border-radius: 12px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+          padding: 10px;
+          border-radius: var(--md-sys-shape-corner-medium);
+          border: 1px solid var(--md-sys-color-outline-variant);
         }
         .qr-overlay {
           position: absolute;
@@ -596,32 +607,31 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          border-radius: 12px;
-          color: #333333;
-          font-size: 12px;
-          font-weight: 600;
+          border-radius: var(--md-sys-shape-corner-medium);
+          color: #1a1c1e;
+          font: var(--md-sys-typescale-label-medium);
           text-align: center;
           padding: 8px;
           cursor: pointer;
         }
         .qr-overlay-success {
-          background: rgba(255, 255, 255, 0.95);
-          color: #2e7d32;
+          background: rgba(255, 255, 255, 0.96);
+          color: #006874;
         }
         .qr-hint-text {
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
           text-align: center;
           margin-top: 4px;
         }
         .qr-success-tick {
           font-size: 32px;
-          color: #4caf50;
+          color: var(--md-sys-color-tertiary);
           margin-bottom: 4px;
         }
         .qr-expired-icon {
           font-size: 24px;
-          color: #f44336;
+          color: var(--md-sys-color-error);
           margin-bottom: 4px;
         }
         @media (max-width: 600px) {
@@ -644,7 +654,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
       <div className={`auth-card ${mode === 'login' ? 'login-mode' : ''}`}>
         {/* Brandy Logo */}
         <div className="auth-logo-area">
-          <img src="/favicon.svg" alt="Brandy" className="auth-logo-icon" />
+          <img src="/cloud-brandy.svg" alt="Brandy" className="auth-logo-icon" />
         </div>
 
         {/* Header */}

@@ -19,15 +19,17 @@ export function ProfilePage() {
   const settingsItems = [
     {
       to: '/profile/account',
-      icon: <UserIcon size={18} color="var(--brand-blue)" />,
-      iconBg: 'rgba(51, 144, 236, 0.12)',
+      icon: <UserIcon size={20} color="var(--md-sys-color-on-primary-container)" />,
+      iconBg: 'var(--md-sys-color-primary-container)',
+      iconColor: 'var(--md-sys-color-on-primary-container)',
       title: '账户设置',
       desc: '昵称、密码、头像、转存路径',
     },
     {
       to: '/profile/theme',
       icon: <SunMoonIcon />,
-      iconBg: 'rgba(255, 149, 0, 0.12)',
+      iconBg: 'var(--md-sys-color-tertiary-container)',
+      iconColor: 'var(--md-sys-color-on-tertiary-container)',
       title: '主题设置',
       desc: '浅色 / 深色 / 跟随系统',
     },
@@ -46,104 +48,111 @@ export function ProfilePage() {
         .pf-page-header {
           display: flex;
           align-items: center;
-          height: 52px;
+          height: 56px;
           padding: 0 20px;
-          border-bottom: 1px solid var(--border);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           flex-shrink: 0;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
         }
         .pf-page-title {
-          font-weight: 700;
-          font-size: 17px;
-          letter-spacing: -0.3px;
+          font: var(--md-sys-typescale-title-large);
+          color: var(--md-sys-color-on-surface);
         }
         .pf-scroll {
           flex: 1;
           overflow-y: auto;
-          padding: 24px 16px 40px;
+          padding: 20px 16px 40px;
           display: flex;
           flex-direction: column;
           gap: 20px;
-          max-width: 600px;
+          max-width: 640px;
           width: 100%;
           margin: 0 auto;
         }
 
-        /* Profile hero card */
+        /* Profile hero card — tonal container, extra-large shape */
         .pf-hero-card {
-          background: var(--bg-card);
-          border-radius: 16px;
+          position: relative;
+          overflow: hidden;
+          background: var(--md-sys-color-surface-container-low);
+          border-radius: var(--md-sys-shape-corner-extra-large);
           padding: 24px 20px;
           display: flex;
           align-items: center;
           gap: 16px;
-          border: 1px solid var(--border);
-          box-shadow: var(--shadow-sm);
-          transition: box-shadow 0.2s;
+          border: 1px solid var(--md-sys-color-outline-variant);
         }
-        .pf-hero-card:hover {
-          box-shadow: var(--shadow-md);
+        .pf-hero-card::before {
+          content: "";
+          position: absolute;
+          inset: -40% -10% auto auto;
+          width: 220px;
+          height: 220px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: radial-gradient(circle,
+            color-mix(in srgb, var(--md-sys-color-primary-container) 90%, transparent) 0%,
+            transparent 70%);
+          pointer-events: none;
         }
         .pf-hero-info {
           flex: 1;
           min-width: 0;
+          position: relative;
         }
         .pf-hero-name {
-          font-size: 18px;
-          font-weight: 700;
+          font: var(--md-sys-typescale-title-large);
+          color: var(--md-sys-color-on-surface);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          color: var(--text);
         }
         .pf-hero-username {
-          font-size: 13px;
-          color: var(--text-dim);
-          margin-top: 3px;
+          font: var(--md-sys-typescale-body-medium);
+          color: var(--md-sys-color-on-surface-variant);
+          margin-top: 2px;
         }
 
         /* Settings section */
         .pf-section-label {
-          font-size: 11px;
-          font-weight: 700;
-          color: var(--text-dim);
-          text-transform: uppercase;
-          letter-spacing: 0.7px;
-          padding: 0 4px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
+          letter-spacing: 0.5px;
+          padding: 0 8px;
           margin-bottom: -8px;
         }
         .pf-settings-group {
-          background: var(--bg-card);
-          border-radius: 16px;
-          border: 1px solid var(--border);
+          background: var(--md-sys-color-surface-container-low);
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          border: 1px solid var(--md-sys-color-outline-variant);
           overflow: hidden;
-          box-shadow: var(--shadow-sm);
         }
         .pf-setting-item {
           display: flex;
           align-items: center;
-          padding: 14px 16px;
-          gap: 14px;
+          min-height: 76px;
+          padding: 12px 16px;
+          gap: 16px;
           cursor: pointer;
           text-decoration: none;
-          color: var(--text);
-          transition: background-color 0.15s;
-          border-bottom: 1px solid var(--border);
+          color: var(--md-sys-color-on-surface);
+          transition: background-color var(--md-sys-motion-duration-short3)
+            var(--md-sys-motion-easing-standard);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           position: relative;
         }
         .pf-setting-item:last-child {
           border-bottom: none;
         }
         .pf-setting-item:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
         }
         .pf-setting-item:active {
-          background: var(--border);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
         }
         .pf-setting-icon-wrap {
-          width: 36px;
-          height: 36px;
-          border-radius: 9px;
+          width: 44px;
+          height: 44px;
+          border-radius: var(--md-sys-shape-corner-full);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -154,21 +163,19 @@ export function ProfilePage() {
           min-width: 0;
         }
         .pf-setting-title {
-          font-weight: 600;
-          font-size: 15px;
-          color: var(--text);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
         }
         .pf-setting-desc {
-          font-size: 12px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
           margin-top: 2px;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .pf-setting-chevron {
-          color: var(--text-dim);
-          opacity: 0.6;
+          color: var(--md-sys-color-on-surface-variant);
           flex-shrink: 0;
         }
 
@@ -182,26 +189,33 @@ export function ProfilePage() {
         .pf-vip-cta {
           display: flex;
           align-items: center;
-          gap: 14px;
-          padding: 18px 18px;
-          border-radius: 14px;
-          background: linear-gradient(135deg, #fef3c7 0%, #fde68a 60%, #fbbf24 100%);
-          color: #78350f;
+          gap: 16px;
+          padding: 18px;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          background:
+            linear-gradient(135deg,
+              var(--md-sys-color-tertiary-container) 0%,
+              color-mix(in srgb, var(--md-sys-color-tertiary-container) 55%,
+                var(--md-sys-color-primary-container)) 100%);
+          color: var(--md-sys-color-on-tertiary-container);
           text-decoration: none;
-          border: 1px solid rgba(245, 158, 11, 0.4);
-          box-shadow: 0 4px 12px rgba(245, 158, 11, 0.18);
-          transition: transform 0.2s, box-shadow 0.2s;
+          border: none;
+          box-shadow: var(--md-sys-elevation-1);
+          transition: transform var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            box-shadow var(--md-sys-motion-effects);
         }
         .pf-vip-cta:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+          transform: translateY(-2px);
+          box-shadow: var(--md-sys-elevation-3);
         }
+        .pf-vip-cta:active { transform: translateY(0) scale(0.99); }
         .pf-vip-cta-icon {
           flex-shrink: 0;
-          width: 38px;
-          height: 38px;
-          border-radius: 10px;
-          background: rgba(255, 255, 255, 0.4);
+          width: 44px;
+          height: 44px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) 12%, transparent);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -211,13 +225,11 @@ export function ProfilePage() {
           min-width: 0;
         }
         .pf-vip-cta-title {
-          font-weight: 700;
-          font-size: 15px;
-          letter-spacing: -0.2px;
+          font: var(--md-sys-typescale-title-medium);
         }
         .pf-vip-cta-desc {
-          font-size: 12px;
-          opacity: 0.85;
+          font: var(--md-sys-typescale-body-small);
+          opacity: 0.8;
           margin-top: 2px;
         }
 
@@ -226,30 +238,28 @@ export function ProfilePage() {
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border-radius: 999px;
-          padding: 2px 8px;
-          font-weight: 700;
-          font-size: 11px;
-          line-height: 1.6;
+          border-radius: var(--md-sys-shape-corner-full);
+          padding: 2px 10px;
+          font: var(--md-sys-typescale-label-small);
           white-space: nowrap;
         }
         .vip-badge-sm {
-          padding: 2px 7px;
+          padding: 1px 8px;
           font-size: 10px;
         }
         .vip-badge-md {
-          padding: 4px 10px;
-          font-size: 12px;
+          padding: 4px 12px;
+          font: var(--md-sys-typescale-label-medium);
         }
         .vip-badge-active, .vip-badge-permanent {
-          background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-          color: #78350f;
-          border: 1px solid rgba(245, 158, 11, 0.4);
+          background: var(--md-sys-color-tertiary-container);
+          color: var(--md-sys-color-on-tertiary-container);
+          border: none;
         }
         .vip-badge-expired {
-          background: var(--surface-2, #eee);
-          color: var(--text-dim, #777);
-          border: 1px solid var(--border, #ddd);
+          background: var(--md-sys-color-surface-container-highest);
+          color: var(--md-sys-color-on-surface-variant);
+          border: none;
         }
       `}</style>
 
@@ -301,7 +311,7 @@ export function ProfilePage() {
         <div className="pf-settings-group">
           {settingsItems.map((item) => (
             <Link key={item.to} to={item.to} className="pf-setting-item">
-              <div className="pf-setting-icon-wrap" style={{ background: item.iconBg }}>
+              <div className="pf-setting-icon-wrap" style={{ background: item.iconBg, color: item.iconColor }}>
                 {item.icon}
               </div>
               <div className="pf-setting-content">

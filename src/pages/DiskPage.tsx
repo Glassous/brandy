@@ -1181,69 +1181,68 @@ export function DiskPage() {
           display: flex;
           height: 100%;
           width: 100%;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
           overflow: hidden;
         }
 
         .disk-sidebar {
-          width: 240px;
+          width: 256px;
           height: 100%;
-          border-right: 1px solid var(--border);
+          border-right: 1px solid var(--md-sys-color-outline-variant);
           padding: 24px 16px;
           display: flex;
           flex-direction: column;
           gap: 20px;
           flex-shrink: 0;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface-container-low);
         }
 
         .disk-sidebar-title {
-          font-size: 16px;
-          font-weight: 700;
-          color: var(--text-primary);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
         }
 
         .usage-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius);
-          padding: 14px;
+          background: var(--md-sys-color-surface-container-lowest);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-large);
+          padding: 16px;
           display: flex;
           flex-direction: column;
           gap: 10px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
         }
 
         .usage-info {
           display: flex;
           justify-content: space-between;
-          font-size: 12px;
-          color: var(--text-secondary);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
         }
 
         .usage-percent {
-          font-weight: 700;
-          color: var(--text-primary);
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface);
         }
 
         .progress-bar-container {
-          height: 6px;
+          height: 8px;
           width: 100%;
-          background: var(--hover);
-          border-radius: 3px;
+          background: var(--md-sys-color-surface-container-high);
+          border-radius: var(--md-sys-shape-corner-full);
           overflow: hidden;
         }
 
         .progress-bar-fill {
           height: 100%;
-          transition: width 0.3s ease;
-          border-radius: 3px;
+          transition: width var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
+          border-radius: var(--md-sys-shape-corner-full);
         }
 
         .disk-actions {
           display: flex;
           flex-direction: column;
-          gap: 10px;
+          gap: 8px;
         }
 
         .disk-main {
@@ -1252,7 +1251,7 @@ export function DiskPage() {
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
           position: relative;
         }
 
@@ -1260,10 +1259,44 @@ export function DiskPage() {
           display: flex;
           align-items: center;
           height: 64px;
-          padding: 0 24px;
-          border-bottom: 1px solid var(--border);
-          background: var(--bg-paper);
+          padding: 0 20px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          background: var(--md-sys-color-surface);
           gap: 12px;
+        }
+
+        .disk-header .btn,
+        .disk-header .btn-secondary,
+        .disk-header .btn-danger {
+          min-height: 40px;
+          padding: 8px 16px;
+          gap: 6px;
+          white-space: nowrap;
+        }
+
+        /* Sidebar destinations behave like M3 navigation items, not buttons */
+        .disk-sidebar .btn {
+          background: transparent;
+          color: var(--md-sys-color-on-surface);
+          border: none;
+          min-height: 48px;
+          font: var(--md-sys-typescale-label-large);
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
+        }
+
+        .disk-sidebar .btn.btn-secondary {
+          background: transparent;
+          color: var(--md-sys-color-on-surface-variant);
+        }
+
+        .disk-sidebar .btn.btn-secondary:hover {
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+        }
+
+        .disk-sidebar .btn:not(.btn-secondary) {
+          background: var(--md-sys-color-secondary-container);
+          color: var(--md-sys-color-on-secondary-container);
         }
 
         .disk-header-left {
@@ -1277,9 +1310,9 @@ export function DiskPage() {
         .breadcrumbs {
           display: flex;
           align-items: center;
-          gap: 6px;
-          font-size: 14px;
-          color: var(--text-secondary);
+          gap: 4px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
           flex: 1;
           overflow-x: auto;
           white-space: nowrap;
@@ -1287,33 +1320,37 @@ export function DiskPage() {
 
         .breadcrumb-item {
           cursor: pointer;
-          transition: color 0.2s;
+          padding: 6px 10px;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: color var(--md-sys-motion-effects),
+            background-color var(--md-sys-motion-effects);
         }
 
         .breadcrumb-item:hover {
-          color: var(--text-primary);
-          text-decoration: underline;
+          color: var(--md-sys-color-primary);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+          text-decoration: none;
         }
 
         .breadcrumb-separator {
-          color: var(--border);
+          color: var(--md-sys-color-outline);
           user-select: none;
         }
 
         .disk-list-pane {
           flex: 1;
           overflow-y: auto;
-          padding: 16px 24px;
+          padding: 12px 16px 32px;
         }
 
         .list-header {
           display: grid;
           grid-template-columns: 40px 2fr 1fr 1fr 120px;
           padding: 8px 12px;
-          border-bottom: 1px solid var(--border);
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--text-secondary);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          font: var(--md-sys-typescale-label-medium);
+          color: var(--md-sys-color-on-surface-variant);
+          letter-spacing: 0.4px;
           user-select: none;
         }
 
@@ -1321,57 +1358,66 @@ export function DiskPage() {
           display: grid;
           grid-template-columns: 40px 2fr 1fr 1fr 120px;
           align-items: center;
-          padding: 12px;
-          border-bottom: 1px solid var(--border);
-          border-radius: 8px;
-          transition: background-color 0.2s, transform 0.1s;
+          min-height: 64px;
+          padding: 10px 12px;
+          border-bottom: none;
+          border-radius: var(--md-sys-shape-corner-medium);
+          transition: background-color var(--md-sys-motion-duration-short3)
+            var(--md-sys-motion-easing-standard);
           cursor: pointer;
-          font-size: 14px;
+          font: var(--md-sys-typescale-body-medium);
         }
 
         .item-row:hover {
-          background-color: var(--hover);
+          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
         }
 
         .item-row.selected {
-          background-color: var(--hover);
-          border-left: 2px solid var(--brand-blue);
+          background-color: var(--md-sys-color-secondary-container);
+          color: var(--md-sys-color-on-secondary-container);
+        }
+
+        .item-row.selected .item-name-text,
+        .item-row.selected .item-size-col,
+        .item-row.selected .item-time-col {
+          color: var(--md-sys-color-on-secondary-container);
         }
 
         .item-name-col {
           display: flex;
           align-items: center;
-          gap: 12px;
-          font-weight: 500;
-          color: var(--text-primary);
+          gap: 14px;
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
         .item-icon {
-          color: var(--brand-blue);
+          color: var(--md-sys-color-primary);
           flex-shrink: 0;
         }
 
         .item-icon.folder {
-          color: var(--brand-yellow);
+          color: var(--md-sys-color-tertiary);
         }
 
         .item-size-col, .item-time-col {
-          color: var(--text-secondary);
-          font-size: 13px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-small);
         }
 
         .item-actions-col {
           display: flex;
           justify-content: flex-end;
-          gap: 8px;
+          gap: 4px;
           opacity: 0;
-          transition: opacity 0.2s;
+          transition: opacity var(--md-sys-motion-effects);
         }
 
-        .item-row:hover .item-actions-col {
+        .item-row:hover .item-actions-col,
+        .item-row.selected .item-actions-col {
           opacity: 1;
         }
 
@@ -1379,20 +1425,25 @@ export function DiskPage() {
           background: transparent;
           border: none;
           cursor: pointer;
-          color: var(--text-secondary);
-          padding: 4px;
-          border-radius: 4px;
-          transition: background-color 0.2s, color 0.2s;
+          color: var(--md-sys-color-on-surface-variant);
+          width: 36px;
+          height: 36px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
         }
 
         .action-icon-btn:hover {
-          background-color: var(--border-light);
-          color: var(--text-primary);
+          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+          color: var(--md-sys-color-on-surface);
         }
 
         .action-icon-btn.delete:hover {
-          background-color: rgba(232, 122, 94, 0.1);
-          color: var(--badge-unread);
+          background-color: color-mix(in srgb, var(--md-sys-color-error) 12%, transparent);
+          color: var(--md-sys-color-error);
         }
 
         .empty-pane {
@@ -1401,14 +1452,16 @@ export function DiskPage() {
           align-items: center;
           justify-content: center;
           height: 80%;
-          color: var(--text-secondary);
-          gap: 16px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-body-medium);
+          gap: 12px;
         }
 
         .empty-icon {
-          width: 64px;
-          height: 64px;
-          opacity: 0.2;
+          width: 72px;
+          height: 72px;
+          color: var(--md-sys-color-primary);
+          opacity: 0.35;
         }
 
         .modal-overlay {
@@ -1417,36 +1470,42 @@ export function DiskPage() {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.4);
-          backdrop-filter: blur(4px);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
+          backdrop-filter: blur(6px);
           display: flex;
           align-items: center;
           justify-content: center;
           z-index: 1000;
+          animation: fadeIn var(--md-sys-motion-duration-short4)
+            var(--md-sys-motion-easing-standard);
         }
 
         .modal-content {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: var(--radius);
-          width: 400px;
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          width: 420px;
+          max-width: calc(100vw - 40px);
+          max-height: 85vh;
+          overflow-y: auto;
           padding: 24px;
           display: flex;
           flex-direction: column;
           gap: 16px;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+          box-shadow: var(--md-sys-elevation-3);
+          animation: slideUp var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
 
         .modal-title {
-          font-size: 16px;
-          font-weight: 700;
-          color: var(--text-primary);
+          font: var(--md-sys-typescale-headline-small);
+          color: var(--md-sys-color-on-surface);
         }
 
         .modal-actions {
           display: flex;
           justify-content: flex-end;
-          gap: 10px;
+          gap: 8px;
           margin-top: 8px;
         }
 
@@ -1454,33 +1513,36 @@ export function DiskPage() {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          padding: 6px 12px;
-          font-size: 13px;
-          border: 1px solid var(--border);
-          border-radius: 6px;
-          background: var(--bg-card);
-          color: var(--text-primary);
+          min-height: 40px;
+          padding: 8px 16px;
+          font: var(--md-sys-typescale-label-large);
+          border: 1px solid var(--md-sys-color-outline);
+          border-radius: var(--md-sys-shape-corner-full);
+          background: transparent;
+          color: var(--md-sys-color-primary);
           cursor: pointer;
-          transition: background-color 0.2s;
+          transition: background-color var(--md-sys-motion-effects);
         }
 
         .back-btn:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
         }
 
         .form-select {
           width: 100%;
-          padding: 10px 14px;
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          background: var(--bg);
-          color: var(--text);
+          min-height: 48px;
+          padding: 12px 14px;
+          border: 1px solid var(--md-sys-color-outline);
+          border-radius: var(--md-sys-shape-corner-small);
+          background: var(--md-sys-color-surface-container-lowest);
+          color: var(--md-sys-color-on-surface);
+          font: var(--md-sys-typescale-body-medium);
           outline: none;
         }
 
         .form-select:focus {
-          border-color: var(--brand-blue);
-          box-shadow: 0 0 0 2px rgba(51, 144, 236, 0.15);
+          border-color: var(--md-sys-color-primary);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
           outline: none;
         }
 
@@ -1502,8 +1564,8 @@ export function DiskPage() {
         }
         .item-meta-mobile {
           display: none;
-          font-size: 11px;
-          color: var(--text-dim);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
           margin-top: 2px;
         }
         .btn-text {
@@ -1522,24 +1584,25 @@ export function DiskPage() {
         }
 
         .top-usage-text {
-          font-size: 12px;
-          color: var(--text-secondary);
+          font: var(--md-sys-typescale-label-medium);
+          color: var(--md-sys-color-on-surface-variant);
           white-space: nowrap;
         }
 
         .top-progress-container {
-          height: 6px;
+          height: 8px;
           flex: 1;
-          background: var(--hover);
-          border-radius: 3px;
+          background: var(--md-sys-color-surface-container-high);
+          border-radius: var(--md-sys-shape-corner-full);
           overflow: hidden;
           min-width: 80px;
         }
 
         .top-progress-fill {
           height: 100%;
-          transition: width 0.3s ease;
-          border-radius: 3px;
+          transition: width var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
+          border-radius: var(--md-sys-shape-corner-full);
         }
 
         .header-actions {
@@ -1553,26 +1616,29 @@ export function DiskPage() {
           position: fixed;
           bottom: 24px;
           right: 24px;
-          width: 380px;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          border-radius: 12px;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+          width: 400px;
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          box-shadow: var(--md-sys-elevation-3);
           z-index: 1000;
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          transition: all 0.3s ease;
+          transition: height var(--md-sys-motion-duration-medium2)
+              var(--md-sys-motion-easing-expressive-spatial),
+            border-radius var(--md-sys-motion-duration-medium2)
+              var(--md-sys-motion-easing-expressive-spatial);
         }
 
         .upload-queue-panel.minimized {
-          height: 48px;
+          height: 56px;
         }
 
         .upload-queue-header {
-          height: 48px;
-          background: var(--bg-paper);
-          border-bottom: 1px solid var(--border);
+          height: 56px;
+          background: transparent;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           padding: 0 16px;
           display: flex;
           align-items: center;
@@ -1581,50 +1647,51 @@ export function DiskPage() {
         }
 
         .upload-queue-title {
-          font-size: 14px;
-          font-weight: 700;
-          color: var(--text-primary);
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .upload-queue-controls {
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface);
           display: flex;
           align-items: center;
           gap: 8px;
         }
 
+        .upload-queue-controls {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        }
+
         .upload-queue-btn {
           background: transparent;
           border: none;
-          color: var(--text-secondary);
+          color: var(--md-sys-color-on-surface-variant);
           cursor: pointer;
-          padding: 4px;
-          border-radius: 4px;
+          width: 36px;
+          height: 36px;
+          border-radius: var(--md-sys-shape-corner-full);
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: background-color 0.2s, color 0.2s;
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
         }
 
         .upload-queue-btn:hover {
-          background-color: var(--hover);
-          color: var(--text-primary);
+          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+          color: var(--md-sys-color-on-surface);
         }
 
         .upload-queue-body {
           max-height: 320px;
           overflow-y: auto;
-          background: var(--bg-card);
+          background: transparent;
         }
 
         .upload-queue-item {
-          padding: 12px 16px;
-          border-bottom: 1px solid var(--border-light);
+          padding: 14px 16px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 8px;
         }
 
         .upload-queue-item:last-child {
@@ -1639,9 +1706,9 @@ export function DiskPage() {
         }
 
         .queue-item-name {
-          font-size: 13px;
+          font: var(--md-sys-typescale-body-medium);
           font-weight: 500;
-          color: var(--text-primary);
+          color: var(--md-sys-color-on-surface);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -1649,26 +1716,27 @@ export function DiskPage() {
         }
 
         .queue-item-meta {
-          font-size: 11px;
-          color: var(--text-secondary);
+          font: var(--md-sys-typescale-label-small);
+          color: var(--md-sys-color-on-surface-variant);
           display: flex;
           align-items: center;
           gap: 8px;
         }
 
         .queue-item-progress-container {
-          height: 4px;
+          height: 6px;
           width: 100%;
-          background: var(--hover);
-          border-radius: 2px;
+          background: var(--md-sys-color-surface-container-lowest);
+          border-radius: var(--md-sys-shape-corner-full);
           overflow: hidden;
         }
 
         .queue-item-progress-fill {
           height: 100%;
-          background: var(--brand-blue);
-          border-radius: 2px;
-          transition: width 0.3s ease;
+          background: var(--md-sys-color-primary);
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: width var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-standard);
         }
 
         @keyframes indeterminate-progress {
@@ -1677,21 +1745,22 @@ export function DiskPage() {
         }
         .queue-item-progress-fill.indeterminate {
           width: 50% !important;
-          background: linear-gradient(90deg, transparent, var(--brand-blue), transparent);
+          background: linear-gradient(90deg, transparent,
+            var(--md-sys-color-primary), transparent);
           animation: indeterminate-progress 1.5s infinite linear;
           transform-origin: left;
         }
 
         .queue-item-progress-fill.completed {
-          background: var(--brand-green, #4CAF50);
+          background: var(--md-sys-color-tertiary);
         }
 
         .queue-item-progress-fill.error {
-          background: var(--badge-unread, #E87A5E);
+          background: var(--md-sys-color-error);
         }
 
         .queue-item-progress-fill.cancelled {
-          background: var(--text-secondary);
+          background: var(--md-sys-color-outline);
         }
 
         .queue-item-status-icon {
@@ -1718,76 +1787,88 @@ export function DiskPage() {
           background: transparent;
           border: none;
           cursor: pointer;
-          color: var(--text-secondary);
-          padding: 4px 6px;
-          border-radius: 4px;
-          transition: background 0.2s, color 0.2s;
+          color: var(--md-sys-color-on-surface-variant);
+          width: 36px;
+          height: 36px;
+          padding: 0;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
           line-height: 1;
+          align-items: center;
+          justify-content: center;
         }
-        .action-more-btn:hover { background: var(--border-light); color: var(--text-primary); }
+        .action-more-btn:hover {
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+          color: var(--md-sys-color-on-surface);
+        }
         .action-overlay {
           position: fixed;
           inset: 0;
           z-index: 950;
-          background: rgba(0,0,0,0.15);
+          background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
         }
+        /* M3E bottom sheet */
         .action-sheet {
           position: fixed;
           bottom: 0;
           left: 0;
           right: 0;
-          background: var(--bg-card);
-          border-radius: 16px 16px 0 0;
-          box-shadow: 0 -4px 30px rgba(0,0,0,0.12);
+          background: var(--md-sys-color-surface-container-high);
+          border-radius: var(--md-sys-shape-corner-extra-large)
+            var(--md-sys-shape-corner-extra-large) 0 0;
+          box-shadow: var(--md-sys-elevation-3);
           max-height: 70vh;
           overflow-y: auto;
-          animation: sheet-up 0.2s ease-out;
+          animation: sheet-up var(--md-sys-motion-duration-medium3)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
         @keyframes sheet-up {
           from { transform: translateY(100%); }
           to { transform: translateY(0); }
         }
         .action-sheet-arrow {
-          width: 36px; height: 4px;
-          background: var(--border);
-          border-radius: 2px;
-          margin: 10px auto 4px;
+          width: 32px; height: 4px;
+          background: var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-full);
+          margin: 12px auto 6px;
         }
         .action-sheet-body {
-          padding: 8px 16px 24px;
+          padding: 8px 16px 28px;
           display: flex;
           flex-direction: column;
           gap: 2px;
         }
         .action-sheet-item-name {
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--text-primary);
-          padding: 8px 12px;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
+          padding: 8px 12px 12px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          border-bottom: 1px solid var(--border-light);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           margin-bottom: 6px;
         }
         .action-sheet-btn {
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 12px 12px;
-          border-radius: 8px;
+          gap: 14px;
+          min-height: 52px;
+          padding: 12px 14px;
+          border-radius: var(--md-sys-shape-corner-full);
           border: none;
           background: transparent;
-          color: var(--text-primary);
-          font-size: 14px;
+          color: var(--md-sys-color-on-surface);
+          font: var(--md-sys-typescale-body-large);
           cursor: pointer;
-          transition: background 0.15s;
+          transition: background-color var(--md-sys-motion-duration-short2)
+            var(--md-sys-motion-easing-standard);
           text-decoration: none;
           width: 100%;
           text-align: left;
         }
-        .action-sheet-btn:hover { background: var(--hover); }
-        .action-sheet-btn-danger { color: var(--badge-unread); }
+        .action-sheet-btn:hover { background: var(--md-sys-color-surface-container-highest); }
+        .action-sheet-btn-danger { color: var(--md-sys-color-error); }
         .action-sheet-btn svg { flex-shrink: 0; }
 
         /* ===== Tablet Responsive (768px - 1023px) ===== */
@@ -1876,11 +1957,13 @@ export function DiskPage() {
           .header-actions .btn-danger {
             background: transparent !important;
             border: none !important;
-            padding: 6px !important;
+            padding: 0 !important;
             gap: 0 !important;
-            min-width: 0 !important;
+            width: 40px;
+            height: 40px;
+            border-radius: var(--md-sys-shape-corner-full) !important;
             box-shadow: none !important;
-            color: var(--text-secondary);
+            color: var(--md-sys-color-on-surface-variant);
           }
           .header-actions .btn:hover,
           .header-actions .btn-secondary:hover,
@@ -1938,30 +2021,28 @@ export function DiskPage() {
         .disk-vip-badge {
           display: inline-flex;
           align-items: center;
-          background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-          color: #78350f;
-          border-radius: 3px;
-          padding: 1px 5px;
-          font-size: 9px;
-          font-weight: 700;
-          line-height: 1.5;
+          background: var(--md-sys-color-tertiary-container);
+          color: var(--md-sys-color-on-tertiary-container);
+          border-radius: var(--md-sys-shape-corner-full);
+          padding: 2px 8px;
+          font: var(--md-sys-typescale-label-small);
+          line-height: 1.4;
           flex-shrink: 0;
         }
 
         /* 超支 banner */
         .quota-over-banner {
           margin-top: 6px;
-          padding: 6px 10px;
-          border-radius: 6px;
-          background: rgba(220, 38, 38, 0.1);
-          color: #b91c1c;
-          font-size: 11px;
-          font-weight: 600;
-          border: 1px solid rgba(220, 38, 38, 0.3);
+          padding: 8px 12px;
+          border-radius: var(--md-sys-shape-corner-small);
+          background: var(--md-sys-color-error-container);
+          color: var(--md-sys-color-on-error-container);
+          font: var(--md-sys-typescale-label-medium);
+          border: none;
         }
 
         /* trash 列表 剩余天数列 */
-        .item-remaining-col { font-size: 12px; }
+        .item-remaining-col { font: var(--md-sys-typescale-body-small); }
       `}</style>
 
       {/* Sidebar for Navigation & Tabs */}
@@ -1970,7 +2051,7 @@ export function DiskPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <button
             className={`btn ${activeTab === 'drive' ? '' : 'btn-secondary'}`}
-            style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '10px 14px', borderRadius: '8px' }}
+            style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '12px 16px', borderRadius: '999px' }}
             onClick={() => {
               setActiveTab('drive');
               setSelectionMap(new Map());
@@ -1980,7 +2061,7 @@ export function DiskPage() {
           </button>
           <button
             className={`btn ${activeTab === 'trash' ? '' : 'btn-secondary'}`}
-            style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '10px 14px', borderRadius: '8px' }}
+            style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '12px 16px', borderRadius: '999px' }}
             onClick={() => {
               setActiveTab('trash');
               setSelectionMap(new Map());
@@ -2004,7 +2085,7 @@ export function DiskPage() {
               <button
                 key={cat.code}
                 className={`btn ${category === cat.code ? '' : 'btn-secondary'}`}
-                style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '8px 14px', borderRadius: '8px', fontSize: '13px' }}
+                style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '10px 16px', borderRadius: '999px', font: 'var(--md-sys-typescale-label-medium)' }}
                 onClick={() => {
                   setCategory(cat.code);
                   setSelectionMap(new Map());
@@ -2780,17 +2861,17 @@ export function DiskPage() {
           bottom: '24px',
           left: '50%',
           transform: 'translateX(-50%)',
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.15)',
-          borderRadius: '12px',
-          padding: '12px 24px',
+          background: 'var(--md-sys-color-surface-container-high)',
+          border: 'none',
+          boxShadow: 'var(--md-sys-elevation-3)',
+          borderRadius: '999px',
+          padding: '10px 20px',
           display: 'flex',
           alignItems: 'center',
-          gap: '20px',
+          gap: '16px',
           zIndex: 900
         }}>
-          <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+          <span style={{ font: 'var(--md-sys-typescale-label-large)', color: 'var(--md-sys-color-on-surface)', whiteSpace: 'nowrap' }}>
             已选择 {selectedIds.size} 个项目
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>

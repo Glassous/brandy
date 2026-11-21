@@ -15,28 +15,27 @@ export function ThemeSettingsPage() {
         .tm-header {
           display: flex;
           align-items: center;
-          height: 48px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--border);
-          gap: 12px;
+          height: 56px;
+          padding: 0 12px;
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
+          gap: 8px;
           flex-shrink: 0;
-          background: var(--bg);
+          background: var(--md-sys-color-surface);
         }
         .tm-back-btn {
           background: none;
-          color: var(--text);
-          padding: 6px;
+          color: var(--md-sys-color-on-surface);
+          padding: 8px;
           display: flex;
           align-items: center;
-          border-radius: 50%;
-          transition: background-color 0.2s;
+          border-radius: var(--md-sys-shape-corner-full);
+          transition: background-color var(--md-sys-motion-effects);
         }
         .tm-back-btn:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
         }
         .tm-header-title {
-          font-weight: 700;
-          font-size: 15px;
+          font: var(--md-sys-typescale-title-medium);
         }
         .tm-content {
           flex: 1;
@@ -44,16 +43,16 @@ export function ThemeSettingsPage() {
           display: flex;
           flex-direction: column;
           gap: 20px;
-          max-width: 600px;
+          max-width: 640px;
           width: 100%;
           margin: 0 auto;
+          overflow-y: auto;
         }
         .tm-title {
-          font-size: 14px;
-          font-weight: 700;
-          color: var(--text-dim);
-          text-transform: uppercase;
+          font: var(--md-sys-typescale-label-large);
+          color: var(--md-sys-color-on-surface-variant);
           letter-spacing: 0.5px;
+          padding: 0 4px;
         }
         .tm-cards-container {
           display: flex;
@@ -66,87 +65,96 @@ export function ThemeSettingsPage() {
             gap: 12px;
           }
         }
+        /* M3E selectable card */
         .tm-card {
           flex: 1;
-          border: 2px solid var(--border);
-          border-radius: var(--radius);
-          padding: 20px 16px;
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          padding: 16px;
           display: flex;
           flex-direction: column;
           align-items: center;
           gap: 16px;
           cursor: pointer;
-          background: var(--bg);
-          transition: border-color 0.2s, background-color 0.2s, transform 0.1s;
+          background: var(--md-sys-color-surface-container-low);
+          transition: border-color var(--md-sys-motion-effects),
+            background-color var(--md-sys-motion-effects),
+            box-shadow var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3)
+              var(--md-sys-motion-easing-expressive-spatial-fast);
           user-select: none;
         }
         .tm-card:hover {
-          background: var(--hover);
+          box-shadow: var(--md-sys-elevation-1);
+          border-color: var(--md-sys-color-outline);
         }
         .tm-card:active {
           transform: scale(0.97);
         }
         .tm-card.active {
-          border-color: var(--brand-blue);
-          background: var(--hover);
+          border-color: var(--md-sys-color-primary);
+          box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+          background: color-mix(in srgb, var(--md-sys-color-primary-container) 40%,
+            var(--md-sys-color-surface-container-low));
         }
         .tm-preview-box {
           width: 100%;
-          height: 80px;
-          border-radius: 6px;
-          border: 1px solid var(--border);
+          height: 96px;
+          border-radius: var(--md-sys-shape-corner-medium);
+          border: 1px solid var(--md-sys-color-outline-variant);
           position: relative;
           overflow: hidden;
-          box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         .tm-preview-light {
-          background: #f4f4f5;
+          background: #f8f9ff;
         }
         .tm-preview-dark {
-          background: #0e1621;
+          background: #0f141a;
         }
         .tm-preview-system {
-          background: linear-gradient(135deg, #f4f4f5 50%, #0e1621 50%);
+          background: linear-gradient(120deg, #f8f9ff 50%, #0f141a 50%);
         }
         .tm-preview-inner {
           position: absolute;
-          top: 10px;
-          left: 10px;
-          right: 10px;
-          bottom: 10px;
+          top: 12px;
+          left: 12px;
+          right: 12px;
+          bottom: 12px;
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 8px;
         }
         .tm-preview-line {
-          height: 6px;
-          border-radius: 3px;
+          height: 8px;
+          border-radius: var(--md-sys-shape-corner-full);
           width: 80%;
         }
         .tm-preview-light .tm-preview-line {
-          background: #d9d9d9;
+          background: #d8dae0;
         }
         .tm-preview-dark .tm-preview-line {
-          background: #2b5278;
+          background: #262b32;
         }
         .tm-preview-light .tm-preview-line.short {
-          background: #3390ec;
+          background: #0061a4;
           width: 40%;
         }
         .tm-preview-dark .tm-preview-line.short {
-          background: #5288c1;
+          background: #9fcaff;
           width: 40%;
         }
         .tm-card-label {
-          font-weight: 700;
-          font-size: 14px;
+          font: var(--md-sys-typescale-title-small);
+          color: var(--md-sys-color-on-surface);
           display: flex;
           align-items: center;
           gap: 8px;
         }
         .tm-check-icon {
-          color: var(--text);
+          color: var(--md-sys-color-primary);
           display: flex;
+          animation: md-scale-in var(--md-sys-motion-duration-medium2)
+            var(--md-sys-motion-easing-expressive-spatial);
         }
       `}</style>
 
@@ -217,13 +225,13 @@ export function ThemeSettingsPage() {
             onClick={() => handleSelectTheme('system')}
           >
             <div className="tm-preview-box tm-preview-system">
-              <div className="tm-preview-inner" style={{ left: 10, right: 'auto', width: '35%' }}>
-                <div className="tm-preview-line short" style={{ background: '#D4B87A' }} />
-                <div className="tm-preview-line" style={{ background: '#E5DFD0' }} />
+              <div className="tm-preview-inner" style={{ left: 12, right: 'auto', width: '35%' }}>
+                <div className="tm-preview-line short" style={{ background: '#0061a4' }} />
+                <div className="tm-preview-line" style={{ background: '#d8dae0' }} />
               </div>
-              <div className="tm-preview-inner" style={{ left: 'auto', right: 10, width: '35%' }}>
-                <div className="tm-preview-line short" style={{ background: '#E5C68A' }} />
-                <div className="tm-preview-line" style={{ background: '#3D372C' }} />
+              <div className="tm-preview-inner" style={{ left: 'auto', right: 12, width: '35%' }}>
+                <div className="tm-preview-line short" style={{ background: '#9fcaff' }} />
+                <div className="tm-preview-line" style={{ background: '#262b32' }} />
               </div>
             </div>
             <span className="tm-card-label">

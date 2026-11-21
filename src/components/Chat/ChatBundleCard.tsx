@@ -126,39 +126,44 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
         .bcc::-webkit-scrollbar { display: none; }
         .bcbi {
           flex-shrink: 0;
-          height: 175px;
-          border-radius: 16px;
+          height: 176px;
+          border-radius: var(--md-sys-shape-corner-large);
           overflow: hidden;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
+          background: var(--md-sys-color-surface-container-lowest);
+          border: 1px solid var(--md-sys-color-outline-variant);
           position: relative;
           scroll-snap-align: start;
-          transition: transform 0.2s, box-shadow 0.2s;
+          transition: transform var(--md-sys-motion-duration-short4)
+              var(--md-sys-motion-easing-expressive-spatial),
+            box-shadow var(--md-sys-motion-effects);
           display: flex;
           flex-direction: column;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.06);
           -webkit-user-drag: none;
           user-select: none;
         }
-        .bcbi:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .bcbi:hover {
+          transform: translateY(-3px);
+          box-shadow: var(--md-sys-elevation-2);
+        }
         .bcnav {
           position: absolute;
           top: 50%;
           transform: translateY(-60%);
-          width: 26px; height: 26px;
-          border-radius: 50%;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          box-shadow: 0 2px 6px rgba(0,0,0,0.14);
+          width: 32px; height: 32px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          box-shadow: var(--md-sys-elevation-2);
           display: flex; align-items: center; justify-content: center;
           cursor: pointer; z-index: 10;
-          color: var(--text); font-size: 16px;
-          transition: background 0.15s, opacity 0.2s;
+          color: var(--md-sys-color-on-surface); font-size: 16px;
+          transition: background-color var(--md-sys-motion-effects),
+            opacity var(--md-sys-motion-effects);
           opacity: 0; pointer-events: none;
         }
         .bcwrap:hover .bcnav:not(:disabled) { opacity: 1; pointer-events: auto; }
         .bcnav:disabled { opacity: 0 !important; pointer-events: none; }
-        .bcnav:hover { background: var(--hover); }
+        .bcnav:hover { background: var(--md-sys-color-surface-container-highest); }
         .bcnav-prev { left: 2px; }
         .bcnav-next { right: 2px; }
         @media (hover: none) { .bcnav { display: none !important; } }

@@ -174,16 +174,16 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
         }
         /* ── Top bar ── */
         .mpv-bar {
-          height: 54px;
+          height: 64px;
           display: flex;
           align-items: center;
-          padding: 0 12px 0 16px;
-          gap: 10px;
-          background: rgba(14,14,14,0.95);
-          border-bottom: 1px solid rgba(255,255,255,0.07);
+          padding: 0 16px;
+          gap: 12px;
+          background: rgba(14, 14, 16, 0.86);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
           flex-shrink: 0;
-          backdrop-filter: blur(24px);
-          -webkit-backdrop-filter: blur(24px);
+          backdrop-filter: blur(24px) saturate(140%);
+          -webkit-backdrop-filter: blur(24px) saturate(140%);
         }
         .mpv-bar-info {
           display: flex;
@@ -218,49 +218,53 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
           flex-shrink: 0;
         }
         /* Action button (text+icon) */
+        /* M3E tonal buttons on the dark media surface */
         .mpv-btn {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
-          padding: 5px 12px;
-          border-radius: 7px;
-          font-size: 12px;
-          font-weight: 500;
+          gap: 6px;
+          min-height: 40px;
+          padding: 8px 16px;
+          border-radius: 999px;
+          font: 600 13px/20px var(--md-sys-typeface-plain);
           cursor: pointer;
-          border: 1px solid rgba(255,255,255,0.1);
-          background: rgba(255,255,255,0.06);
-          color: rgba(255,255,255,0.82);
-          transition: background 0.14s, border-color 0.14s;
+          border: none;
+          background: rgba(255, 255, 255, 0.08);
+          color: rgba(255, 255, 255, 0.9);
+          transition: background-color 140ms var(--md-sys-motion-easing-standard),
+            transform 150ms var(--md-sys-motion-easing-expressive-spatial-fast);
           white-space: nowrap;
           text-decoration: none;
           line-height: 1;
         }
-        .mpv-btn:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.18); }
-        .mpv-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .mpv-btn:hover { background: rgba(255, 255, 255, 0.16); }
+        .mpv-btn:active { transform: scale(0.96); }
+        .mpv-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
         .mpv-btn.saved {
-          color: rgba(52,199,89,0.9);
-          border-color: rgba(52,199,89,0.25);
-          background: rgba(52,199,89,0.08);
+          color: #9cf1f6;
+          background: rgba(123, 212, 225, 0.16);
         }
         /* Divider between action groups */
         .mpv-divider {
-          width: 1px; height: 18px;
-          background: rgba(255,255,255,0.1);
-          margin: 0 2px;
+          width: 1px; height: 20px;
+          background: rgba(255, 255, 255, 0.12);
+          margin: 0 4px;
           flex-shrink: 0;
         }
         /* Close icon button */
         .mpv-close {
-          width: 30px; height: 30px;
-          border-radius: 7px;
-          border: 1px solid rgba(255,255,255,0.1);
-          background: rgba(255,255,255,0.05);
-          color: rgba(255,255,255,0.65);
+          width: 40px; height: 40px;
+          border-radius: 999px;
+          border: none;
+          background: rgba(255, 255, 255, 0.06);
+          color: rgba(255, 255, 255, 0.72);
           display: flex; align-items: center; justify-content: center;
           cursor: pointer;
-          transition: background 0.14s;
+          transition: background-color 140ms var(--md-sys-motion-easing-standard),
+            transform 150ms var(--md-sys-motion-easing-expressive-spatial-fast);
         }
-        .mpv-close:hover { background: rgba(255,255,255,0.14); color: #fff; }
+        .mpv-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        .mpv-close:active { transform: scale(0.92); }
         /* ── Content area ── */
         .mpv-stage {
           flex: 1;
@@ -280,73 +284,73 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
         }
         .mpv-img {
           max-width: 100%;
-          max-height: calc(100vh - 54px - 48px);
-          border-radius: 5px;
+          max-height: calc(100vh - 64px - 56px);
+          border-radius: var(--md-sys-shape-corner-medium);
           display: block;
           object-fit: contain;
-          box-shadow: 0 12px 60px rgba(0,0,0,0.7);
-          animation: mpv-in 0.2s ease-out;
+          box-shadow: 0 16px 60px rgba(0, 0, 0, 0.65);
+          animation: mpv-in 200ms var(--md-sys-motion-easing-emphasized-decelerate);
         }
         .mpv-video {
           max-width: 100%;
-          max-height: calc(100vh - 54px - 48px);
-          border-radius: 5px;
+          max-height: calc(100vh - 64px - 56px);
+          border-radius: var(--md-sys-shape-corner-medium);
           display: block;
-          box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+          box-shadow: 0 16px 60px rgba(0, 0, 0, 0.65);
         }
         /* Audio / File card */
         .mpv-card {
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.09);
-          border-radius: 18px;
-          padding: 40px 52px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: var(--md-sys-shape-corner-extra-large);
+          padding: 40px 48px;
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 14px;
+          gap: 16px;
           min-width: 300px;
           max-width: 440px;
-          box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
         }
         .mpv-card-icon {
-          width: 68px; height: 68px;
-          border-radius: 18px;
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(255,255,255,0.07);
+          width: 72px; height: 72px;
+          border-radius: var(--md-sys-shape-corner-large);
+          background: rgba(255, 255, 255, 0.08);
+          border: none;
           display: flex; align-items: center; justify-content: center;
-          color: rgba(255,255,255,0.55);
+          color: rgba(255, 255, 255, 0.6);
         }
         .mpv-card-name {
-          font-size: 15px;
-          font-weight: 600;
-          color: rgba(255,255,255,0.88);
+          font: var(--md-sys-typescale-title-medium);
+          color: rgba(255, 255, 255, 0.92);
           text-align: center;
           word-break: break-all;
           max-width: 100%;
-          line-height: 1.4;
         }
         .mpv-card-size {
-          font-size: 12px;
-          color: rgba(255,255,255,0.3);
+          font: var(--md-sys-typescale-body-small);
+          color: rgba(255, 255, 255, 0.38);
         }
         /* Navigation arrows */
         .mpv-nav {
           position: absolute;
           top: 50%;
           transform: translateY(-50%);
-          width: 44px; height: 44px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.07);
-          border: 1px solid rgba(255,255,255,0.1);
-          color: rgba(255,255,255,0.75);
+          width: 48px; height: 48px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.1);
+          border: none;
+          color: rgba(255, 255, 255, 0.85);
           font-size: 22px;
           display: flex; align-items: center; justify-content: center;
           cursor: pointer;
-          transition: background 0.15s, opacity 0.2s;
-          backdrop-filter: blur(8px);
+          transition: background-color 150ms var(--md-sys-motion-easing-standard),
+            transform 160ms var(--md-sys-motion-easing-expressive-spatial-fast);
+          backdrop-filter: blur(12px);
           user-select: none;
         }
-        .mpv-nav:hover:not(:disabled) { background: rgba(255,255,255,0.14); color: #fff; }
+        .mpv-nav:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); color: #fff; }
+        .mpv-nav:active:not(:disabled) { transform: translateY(-50%) scale(0.92); }
         .mpv-nav:disabled { opacity: 0.15; cursor: default; pointer-events: none; }
         .mpv-nav-prev { left: 14px; }
         .mpv-nav-next { right: 14px; }
@@ -372,14 +376,15 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
           align-items: center;
         }
         .mpv-dot {
-          width: 5px; height: 5px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.2);
-          transition: background 0.2s, transform 0.2s;
+          width: 6px; height: 6px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.24);
+          transition: background-color 200ms var(--md-sys-motion-easing-standard),
+            width 250ms var(--md-sys-motion-easing-expressive-spatial);
         }
         .mpv-dot.active {
-          background: rgba(255,255,255,0.75);
-          transform: scale(1.3);
+          width: 20px;
+          background: rgba(255, 255, 255, 0.9);
         }
         @media (max-width: 600px) {
           .mpv-bar-name { font-size: 12px; }

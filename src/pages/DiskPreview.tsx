@@ -96,29 +96,30 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
         .dp-bar {
           display: flex;
           align-items: center;
-          height: 52px;
+          height: 64px;
           padding: 0 16px;
-          border-bottom: 1px solid var(--border);
+          border-bottom: 1px solid var(--md-sys-color-outline-variant);
           gap: 12px;
           flex-shrink: 0;
-          background: var(--bg-paper);
+          background: var(--md-sys-color-surface);
         }
         .dp-bar-back {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          padding: 6px 12px;
-          font-size: 13px;
-          border: 1px solid var(--border);
-          border-radius: 6px;
-          background: var(--bg-card);
-          color: var(--text-primary);
+          min-height: 40px;
+          padding: 8px 16px;
+          font: var(--md-sys-typescale-label-large);
+          border: 1px solid var(--md-sys-color-outline);
+          border-radius: var(--md-sys-shape-corner-full);
+          background: transparent;
+          color: var(--md-sys-color-primary);
           cursor: pointer;
-          transition: background-color 0.2s;
+          transition: background-color var(--md-sys-motion-effects);
           white-space: nowrap;
         }
         .dp-bar-back:hover {
-          background: var(--hover);
+          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
         }
         .dp-bar-info {
           display: flex;
@@ -126,22 +127,21 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
           gap: 8px;
           flex: 1;
           min-width: 0;
-          color: var(--text-secondary);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .dp-bar-name {
-          color: var(--text-primary);
-          font-size: 14px;
-          font-weight: 600;
+          color: var(--md-sys-color-on-surface);
+          font: var(--md-sys-typescale-title-medium);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .dp-bar-sep {
-          color: var(--border);
+          color: var(--md-sys-color-outline);
           font-size: 12px;
         }
         .dp-bar-size {
-          font-size: 12px;
+          font: var(--md-sys-typescale-label-medium);
           white-space: nowrap;
           flex-shrink: 0;
         }
@@ -154,32 +154,35 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
         .dp-btn {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
-          padding: 6px 12px;
-          border-radius: 6px;
-          font-size: 12px;
-          font-weight: 500;
+          gap: 6px;
+          min-height: 40px;
+          padding: 8px 16px;
+          border-radius: var(--md-sys-shape-corner-full);
+          font: var(--md-sys-typescale-label-large);
           cursor: pointer;
-          border: 1px solid var(--border);
-          background: var(--bg-card);
-          color: var(--text-primary);
-          transition: background 0.14s, border-color 0.14s;
+          border: none;
+          background: var(--md-sys-color-surface-container-high);
+          color: var(--md-sys-color-on-surface);
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
           white-space: nowrap;
           text-decoration: none;
           line-height: 1;
         }
-        .dp-btn:hover { background: var(--hover); border-color: var(--border); }
+        .dp-btn:hover { background: var(--md-sys-color-surface-container-highest); }
+        .dp-btn:active { transform: scale(0.97); }
         .dp-btn-close {
-          width: 30px; height: 30px;
-          border-radius: 6px;
-          border: 1px solid var(--border);
-          background: var(--bg-card);
-          color: var(--text-secondary);
+          width: 40px; height: 40px;
+          border-radius: var(--md-sys-shape-corner-full);
+          border: none;
+          background: var(--md-sys-color-surface-container-high);
+          color: var(--md-sys-color-on-surface-variant);
           display: flex; align-items: center; justify-content: center;
           cursor: pointer;
-          transition: background 0.14s;
+          transition: background-color var(--md-sys-motion-effects),
+            color var(--md-sys-motion-effects);
         }
-        .dp-btn-close:hover { background: var(--hover); color: var(--text-primary); }
+        .dp-btn-close:hover { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
         .dp-stage {
           flex: 1;
           display: flex;
@@ -187,8 +190,8 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
           justify-content: center;
           position: relative;
           overflow: hidden;
-          padding: 24px 72px;
-          background: var(--bg);
+          padding: 24px 80px;
+          background: var(--md-sys-color-surface-container-low);
         }
         .dp-media-wrap {
           display: flex;
@@ -200,22 +203,22 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
         .dp-img {
           max-width: 100%;
           max-height: calc(100vh - 250px);
-          border-radius: 6px;
+          border-radius: var(--md-sys-shape-corner-medium);
           display: block;
           object-fit: contain;
-          box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+          box-shadow: var(--md-sys-elevation-2);
         }
         .dp-video {
           max-width: 100%;
           max-height: calc(100vh - 250px);
-          border-radius: 6px;
+          border-radius: var(--md-sys-shape-corner-medium);
           display: block;
-          box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+          box-shadow: var(--md-sys-elevation-2);
         }
         .dp-audio-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: 16px;
+          background: var(--md-sys-color-surface-container-lowest);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-extra-large);
           padding: 36px 48px;
           display: flex;
           flex-direction: column;
@@ -223,35 +226,33 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
           gap: 16px;
           min-width: 320px;
           max-width: 440px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.06);
         }
         .dp-audio-icon {
-          width: 64px; height: 64px;
-          border-radius: 16px;
-          background: var(--hover);
+          width: 72px; height: 72px;
+          border-radius: var(--md-sys-shape-corner-large);
+          background: var(--md-sys-color-primary-container);
           display: flex; align-items: center; justify-content: center;
-          color: var(--text-secondary);
+          color: var(--md-sys-color-on-primary-container);
         }
         .dp-card-name {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--text-primary);
+          font: var(--md-sys-typescale-title-medium);
+          color: var(--md-sys-color-on-surface);
           text-align: center;
           word-break: break-all;
           max-width: 100%;
         }
         .dp-card-size {
-          font-size: 12px;
-          color: var(--text-secondary);
+          font: var(--md-sys-typescale-body-small);
+          color: var(--md-sys-color-on-surface-variant);
         }
         .dp-audio-player {
           width: 100%;
           margin-top: 4px;
         }
         .dp-other-card {
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
-          border-radius: 16px;
+          background: var(--md-sys-color-surface-container-lowest);
+          border: 1px solid var(--md-sys-color-outline-variant);
+          border-radius: var(--md-sys-shape-corner-extra-large);
           padding: 40px 52px;
           display: flex;
           flex-direction: column;
@@ -259,47 +260,48 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
           gap: 14px;
           min-width: 300px;
           max-width: 440px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.06);
         }
         .dp-other-icon {
-          width: 64px; height: 64px;
-          border-radius: 16px;
-          background: var(--hover);
+          width: 72px; height: 72px;
+          border-radius: var(--md-sys-shape-corner-large);
+          background: var(--md-sys-color-primary-container);
           display: flex; align-items: center; justify-content: center;
-          color: var(--text-secondary);
+          color: var(--md-sys-color-on-primary-container);
         }
         .dp-nav {
           position: absolute;
           top: 50%;
           transform: translateY(-50%);
-          width: 40px; height: 40px;
-          border-radius: 50%;
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          color: var(--text-secondary);
+          width: 48px; height: 48px;
+          border-radius: var(--md-sys-shape-corner-full);
+          background: var(--md-sys-color-surface-container-high);
+          border: none;
+          color: var(--md-sys-color-on-surface);
           font-size: 20px;
           display: flex; align-items: center; justify-content: center;
           cursor: pointer;
-          transition: background 0.15s, color 0.15s;
+          transition: background-color var(--md-sys-motion-effects),
+            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
           user-select: none;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+          box-shadow: var(--md-sys-elevation-1);
         }
-        .dp-nav:hover:not(:disabled) { background: var(--hover); color: var(--text-primary); }
+        .dp-nav:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
+        .dp-nav:active:not(:disabled) { transform: translateY(-50%) scale(0.92); }
         .dp-nav:disabled { opacity: 0.2; cursor: default; pointer-events: none; }
         .dp-nav-prev { left: 16px; }
         .dp-nav-next { right: 16px; }
         .dp-footer {
-          height: 40px;
+          height: 48px;
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
-          border-top: 1px solid var(--border);
-          background: var(--bg-paper);
+          border-top: 1px solid var(--md-sys-color-outline-variant);
+          background: var(--md-sys-color-surface);
         }
         .dp-counter {
-          color: var(--text-secondary);
-          font-size: 12px;
+          color: var(--md-sys-color-on-surface-variant);
+          font: var(--md-sys-typescale-label-medium);
           font-variant-numeric: tabular-nums;
         }
         @media (max-width: 1023px) {
