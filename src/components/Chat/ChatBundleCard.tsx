@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { getThumbnailUrl } from './ChatRoom';
 import { useChatMedia } from './ChatMediaContext';
+import '../../styles/chat-extras.css';
 
 interface BundleFile {
   file_name: string;
@@ -108,66 +109,6 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
 
   return (
     <>
-      <style>{`
-        .bcwrap {
-          position: relative;
-          overflow: hidden;
-        }
-        .bcc {
-          display: flex;
-          gap: 10px;
-          overflow-x: auto;
-          overflow-y: hidden;
-          scroll-snap-type: x mandatory;
-          -webkit-overflow-scrolling: touch;
-          padding: 2px 2px 6px 2px;
-          cursor: grab;
-        }
-        .bcc::-webkit-scrollbar { display: none; }
-        .bcbi {
-          flex-shrink: 0;
-          height: 176px;
-          border-radius: var(--md-sys-shape-corner-large);
-          overflow: hidden;
-          background: var(--md-sys-color-surface-container-lowest);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          position: relative;
-          scroll-snap-align: start;
-          transition: transform var(--md-sys-motion-duration-short4)
-              var(--md-sys-motion-easing-expressive-spatial),
-            box-shadow var(--md-sys-motion-effects);
-          display: flex;
-          flex-direction: column;
-          -webkit-user-drag: none;
-          user-select: none;
-        }
-        .bcbi:hover {
-          transform: translateY(-3px);
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .bcnav {
-          position: absolute;
-          top: 50%;
-          transform: translateY(-60%);
-          width: 32px; height: 32px;
-          border-radius: var(--md-sys-shape-corner-full);
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          box-shadow: var(--md-sys-elevation-2);
-          display: flex; align-items: center; justify-content: center;
-          cursor: pointer; z-index: 10;
-          color: var(--md-sys-color-on-surface); font-size: 16px;
-          transition: background-color var(--md-sys-motion-effects),
-            opacity var(--md-sys-motion-effects);
-          opacity: 0; pointer-events: none;
-        }
-        .bcwrap:hover .bcnav:not(:disabled) { opacity: 1; pointer-events: auto; }
-        .bcnav:disabled { opacity: 0 !important; pointer-events: none; }
-        .bcnav:hover { background: var(--md-sys-color-surface-container-highest); }
-        .bcnav-prev { left: 2px; }
-        .bcnav-next { right: 2px; }
-        @media (hover: none) { .bcnav { display: none !important; } }
-      `}</style>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', minWidth: 0 }}>
         {text && (
@@ -229,25 +170,25 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
                     style={{ width, padding: '14px 10px', alignItems: 'center', justifyContent: 'space-between', textAlign: 'center', cursor: f.uploading ? 'default' : 'pointer' }}
                     onClick={() => handleCardClick(f)}
                   >
-                    <div style={{ color: 'var(--brand-blue)', marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ color: 'var(--md-sys-color-primary)', marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {f.uploading ? (
-                        <div style={{ width: 32, height: 32, border: '3px solid rgba(0,0,0,0.1)', borderTopColor: 'var(--brand-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                        <div style={{ width: 32, height: 32, border: '3px solid rgba(0,0,0,0.1)', borderTopColor: 'var(--md-sys-color-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
                       ) : (
                         <div style={{ transform: 'scale(1.3)', display: 'flex' }}>{getFileIcon(f.file_name)}</div>
                       )}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', overflow: 'hidden' }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%', padding: '0 2px', pointerEvents: 'none' }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--md-sys-color-on-surface)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%', padding: '0 2px', pointerEvents: 'none' }}>
                         {f.file_name}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-dim)', pointerEvents: 'none' }}>
+                      <div style={{ fontSize: 10, color: 'var(--md-sys-color-on-surface-variant)', pointerEvents: 'none' }}>
                         {f.uploading ? `上传中 ${f.progress || 0}%` : formatBytes(f.file_size)}
                       </div>
                     </div>
 
                     {!f.uploading && (
-                      <div style={{ fontSize: 9.5, color: 'var(--brand-blue)', fontWeight: 700, border: '1px solid var(--border)', borderRadius: 10, padding: '2px 8px', background: 'var(--bg-paper)' }}>
+                      <div style={{ fontSize: 9.5, color: 'var(--md-sys-color-primary)', fontWeight: 700, border: '1px solid var(--md-sys-color-outline-variant)', borderRadius: 10, padding: '2px 8px', background: 'var(--md-sys-color-surface)' }}>
                         查看
                       </div>
                     )}

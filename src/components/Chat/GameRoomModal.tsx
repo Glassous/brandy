@@ -4,6 +4,7 @@ import { useToast } from '../shared/Toast';
 import { API_BASE } from '../../config';
 import { CloseIcon } from '../shared/Icons';
 import { Avatar } from '../shared/Avatar';
+import '../../styles/chat-extras.css';
 
 interface GamePlayer {
   user_id: string;
@@ -165,7 +166,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
     return (
       <div className="game-overlay">
         <div className="game-card text-center" style={{ padding: '40px' }}>
-          <div className="spinner" style={{ margin: '0 auto 16px auto' }} />
+          <div className="game-spinner" style={{ margin: '0 auto 16px auto' }} />
           <div>加载房间信息中...</div>
         </div>
       </div>
@@ -176,7 +177,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
     return (
       <div className="game-overlay">
         <div className="game-card text-center">
-          <div style={{ color: 'var(--badge-unread)', marginBottom: '16px' }}>游戏房间未找到或已损坏</div>
+          <div style={{ color: 'var(--md-sys-color-error)', marginBottom: '16px' }}>游戏房间未找到或已损坏</div>
           <button className="btn btn-secondary" onClick={onClose}>关闭</button>
         </div>
       </div>
@@ -221,245 +222,6 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
 
   return (
     <div className="game-overlay">
-      <style>{`
-        .game-overlay {
-          position: fixed;
-          inset: 0;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 62%, transparent);
-          backdrop-filter: blur(16px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 3000;
-          animation: fadeIn var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-standard);
-        }
-        .game-card {
-          background:
-            radial-gradient(120% 90% at 100% 0%,
-              color-mix(in srgb, var(--md-sys-color-primary-container) 55%, transparent) 0%,
-              transparent 60%),
-            var(--md-sys-color-surface-container-high);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-extra-large-increased);
-          width: 520px;
-          max-width: 92%;
-          max-height: 85vh;
-          overflow-y: auto;
-          padding: 28px;
-          display: flex;
-          flex-direction: column;
-          box-shadow: var(--md-sys-elevation-3);
-          animation: scaleUp var(--md-sys-motion-duration-medium3)
-            var(--md-sys-motion-easing-expressive-spatial);
-          color: var(--md-sys-color-on-surface);
-          position: relative;
-        }
-        .game-close-btn {
-          position: absolute;
-          top: 20px;
-          right: 20px;
-          background: var(--md-sys-color-surface-container-highest);
-          border: none;
-          color: var(--md-sys-color-on-surface-variant);
-          width: 40px;
-          height: 40px;
-          border-radius: var(--md-sys-shape-corner-full);
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .game-close-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
-          color: var(--md-sys-color-on-surface);
-        }
-        .game-close-btn:active { transform: scale(0.9); }
-        .game-title {
-          font: var(--md-sys-typescale-headline-small);
-          text-align: center;
-          margin-bottom: 24px;
-          color: var(--md-sys-color-primary);
-        }
-        .versus-section {
-          display: flex;
-          align-items: center;
-          justify-content: space-around;
-          margin-bottom: 24px;
-          padding: 20px 16px;
-          background: var(--md-sys-color-surface-container);
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          border: none;
-        }
-        .player-box {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          width: 140px;
-          gap: 8px;
-        }
-        .player-score {
-          font: var(--md-sys-typescale-headline-medium);
-          color: var(--md-sys-color-tertiary);
-          font-variant-numeric: tabular-nums;
-        }
-        .vs-divider {
-          font: var(--md-sys-typescale-title-small);
-          color: var(--md-sys-color-on-surface-variant);
-          font-style: italic;
-        }
-        .game-status-banner {
-          text-align: center;
-          padding: 12px 20px;
-          border-radius: var(--md-sys-shape-corner-full);
-          background: var(--md-sys-color-secondary-container);
-          color: var(--md-sys-color-on-secondary-container);
-          font: var(--md-sys-typescale-title-small);
-          margin-bottom: 20px;
-        }
-        .action-pane {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          margin-top: 12px;
-        }
-        .rps-btn-group {
-          display: flex;
-          gap: 16px;
-        }
-        .game-action-btn {
-          font-size: 34px;
-          width: 80px;
-          height: 80px;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          border: none;
-          background: var(--md-sys-color-surface-container-highest);
-          cursor: pointer;
-          transition: transform var(--md-sys-motion-duration-medium2)
-              var(--md-sys-motion-easing-expressive-spatial),
-            background-color var(--md-sys-motion-effects),
-            box-shadow var(--md-sys-motion-effects);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .game-action-btn:hover:not(:disabled) {
-          transform: scale(1.08);
-          background: var(--md-sys-color-primary);
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .game-action-btn:active:not(:disabled) {
-          transform: scale(0.94);
-        }
-        .dice-display {
-          font-size: 84px;
-          line-height: 1;
-          color: var(--md-sys-color-primary);
-          height: 100px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .dice-roll-btn {
-          min-height: 52px;
-          padding: 12px 36px;
-          font: var(--md-sys-typescale-label-large);
-          border-radius: var(--md-sys-shape-corner-full);
-          border: none;
-          background: var(--md-sys-color-primary);
-          color: var(--md-sys-color-on-primary);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects),
-            box-shadow var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
-          box-shadow: var(--md-sys-elevation-1);
-        }
-        .dice-roll-btn:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary));
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .dice-roll-btn:active:not(:disabled) {
-          transform: scale(0.97);
-        }
-        .rolling {
-          animation: diceShake 0.4s infinite alternate;
-        }
-        @keyframes diceShake {
-          from { transform: rotate(-15deg); }
-          to { transform: rotate(15deg); }
-        }
-        .reveal-pane {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          padding: 20px;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          background: var(--md-sys-color-surface-container);
-          width: 100%;
-        }
-        .reveal-row {
-          display: flex;
-          justify-content: space-around;
-          width: 100%;
-          align-items: center;
-        }
-        .reveal-box {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 8px;
-        }
-        .reveal-choice {
-          font-size: 40px;
-        }
-        .round-result-announce {
-          font: var(--md-sys-typescale-title-medium);
-          color: var(--md-sys-color-tertiary);
-        }
-        .history-table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-top: 16px;
-          font: var(--md-sys-typescale-body-small);
-        }
-        .history-table th {
-          text-align: left;
-          padding: 10px 8px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-label-medium);
-        }
-        .history-table td {
-          padding: 10px 8px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-        }
-        .winner-crown {
-          text-align: center;
-          font-size: 48px;
-          margin-bottom: 12px;
-          animation: bounce 1s infinite alternate;
-        }
-        @keyframes bounce {
-          from { transform: translateY(0); }
-          to { transform: translateY(-10px); }
-        }
-        .spinner {
-          width: 40px;
-          height: 40px;
-          border: 3px solid var(--md-sys-color-surface-container-highest);
-          border-top-color: var(--md-sys-color-primary);
-          border-radius: 50%;
-          animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
 
       <div className="game-card" onClick={e => e.stopPropagation()}>
         <button className="game-close-btn" onClick={onClose}><CloseIcon size={18} /></button>
@@ -486,8 +248,8 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
               </>
             ) : (
               <>
-                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', color: 'var(--text-dim)' }}>?</div>
-                <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>等待挑战者...</span>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', color: 'var(--md-sys-color-on-surface-variant)' }}>?</div>
+                <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>等待挑战者...</span>
                 <span className="player-score">0</span>
               </>
             )}
@@ -503,7 +265,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                 {submitting ? '加入中...' : '加入对战'}
               </button>
             )}
-            {isPlayer && <div style={{ color: 'var(--text-dim)', fontSize: '13px' }}>等待另一位玩家加入以开始对战...</div>}
+            {isPlayer && <div style={{ color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>等待另一位玩家加入以开始对战...</div>}
           </div>
         )}
 
@@ -519,21 +281,21 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
             {/* Completed round result — persists until next round completes */}
             {!bothMoved && lastCompletedRound && (
               <div className="reveal-pane" style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)', marginBottom: '4px' }}>
                   第 {lastCompletedRound.round_num} 轮结果
                 </div>
                 <div className="reveal-row">
                   <div className="reveal-box">
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{player1.nickname}</span>
+                    <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>{player1.nickname}</span>
                     <span className="reveal-choice" style={{ fontSize: '32px' }}>
                       {game.type === 'rps' ? getRpsEmoji(lastCompletedRound.moves[player1.user_id]) : getDiceEmoji(lastCompletedRound.moves[player1.user_id])}
                     </span>
                     {game.type === 'rps' && <span style={{ fontSize: '11px' }}>{getRpsName(lastCompletedRound.moves[player1.user_id])}</span>}
                     {game.type === 'dice' && <span style={{ fontSize: '13px', fontWeight: 'bold' }}>{lastCompletedRound.moves[player1.user_id]} 点</span>}
                   </div>
-                  <div style={{ fontSize: '20px', color: 'var(--text-dim)' }}>⚡</div>
+                  <div style={{ fontSize: '20px', color: 'var(--md-sys-color-on-surface-variant)' }}>⚡</div>
                   <div className="reveal-box">
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{player2?.nickname}</span>
+                    <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>{player2?.nickname}</span>
                     <span className="reveal-choice" style={{ fontSize: '32px' }}>
                       {game.type === 'rps' ? getRpsEmoji(lastCompletedRound.moves[player2?.user_id || '']) : getDiceEmoji(lastCompletedRound.moves[player2?.user_id || ''])}
                     </span>
@@ -556,7 +318,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
               <div className="reveal-pane">
                 <div className="reveal-row">
                   <div className="reveal-box">
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{player1.nickname}</span>
+                    <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>{player1.nickname}</span>
                     <span className="reveal-choice">
                       {game.type === 'rps' ? getRpsEmoji(currentRoundObj.moves[player1.user_id]) : getDiceEmoji(currentRoundObj.moves[player1.user_id])}
                     </span>
@@ -565,7 +327,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                   </div>
                   <div style={{ fontSize: '24px' }}>⚡</div>
                   <div className="reveal-box">
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{player2?.nickname}</span>
+                    <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>{player2?.nickname}</span>
                     <span className="reveal-choice">
                       {game.type === 'rps' ? getRpsEmoji(currentRoundObj.moves[player2?.user_id || '']) : getDiceEmoji(currentRoundObj.moves[player2?.user_id || ''])}
                     </span>
@@ -593,21 +355,21 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%' }}>
                     {/* Show user's move while waiting for opponent */}
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>您的出招</span>
+                      <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>您的出招</span>
                       <span style={{ fontSize: '40px' }}>
                         {game.type === 'rps' ? getRpsEmoji(userMoveValue as string) : getDiceEmoji(userMoveValue as number)}
                       </span>
                       {game.type === 'rps' && <span style={{ fontSize: '13px', fontWeight: 600 }}>{getRpsName(userMoveValue as string)}</span>}
                       {game.type === 'dice' && <span style={{ fontSize: '16px', fontWeight: 'bold' }}>{userMoveValue} 点</span>}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-dim)' }}>
-                      <div className="spinner" style={{ width: '16px', height: '16px' }} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      <div className="game-spinner" style={{ width: '16px', height: '16px' }} />
                       <span style={{ fontSize: '13px' }}>等待对手出招...</span>
                     </div>
                   </div>
                 ) : game.type === 'rps' ? (
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)' }}>请做出您的选择：</span>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)' }}>请做出您的选择：</span>
                     <div className="rps-btn-group">
                       <button className="game-action-btn" onClick={() => handleMove('rock')} disabled={submitting}>✊</button>
                       <button className="game-action-btn" onClick={() => handleMove('scissors')} disabled={submitting}>✌️</button>
@@ -624,7 +386,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                 )}
               </div>
             ) : (
-              <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '13px', padding: '16px' }}>
+              <div style={{ textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px', padding: '16px' }}>
                 您正在观战，等待玩家出招...
               </div>
             )}
@@ -632,7 +394,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
             {/* Persistent round history — always visible during active game */}
             {completedRounds.length > 0 && (
               <div style={{ width: '100%', marginTop: '16px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)' }}>历史轮次:</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)' }}>历史轮次:</span>
                 <table className="history-table">
                   <thead>
                     <tr>
@@ -652,7 +414,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                         <td>
                           {player2 && (game.type === 'rps' ? getRpsName(r.moves[player2.user_id]) + ' ' + getRpsEmoji(r.moves[player2.user_id]) : r.moves[player2.user_id] + ' 点')}
                         </td>
-                        <td style={{ fontWeight: 'bold', color: r.winner_id === 'draw' ? 'var(--text-dim)' : 'var(--brand-blue)' }}>
+                        <td style={{ fontWeight: 'bold', color: r.winner_id === 'draw' ? 'var(--md-sys-color-on-surface-variant)' : 'var(--md-sys-color-primary)' }}>
                           {r.winner_id === 'draw' ? '平局' : (game.players.find(p => p.user_id === r.winner_id)?.nickname || '未知')}
                         </td>
                       </tr>
@@ -667,12 +429,12 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
         {game.status === 'finished' && (
           <div className="action-pane" style={{ width: '100%' }}>
             <div className="winner-crown">👑</div>
-            <div style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--brand-yellow)', marginBottom: '8px' }}>
+            <div style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--md-sys-color-tertiary)', marginBottom: '8px' }}>
               {game.winner_id === 'draw' ? '两雄相争，终成平局！' : `恭喜 ${game.winner_name} 获得胜利！`}
             </div>
 
             <div style={{ width: '100%', marginTop: '12px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)' }}>对局战报:</span>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)' }}>对局战报:</span>
               <table className="history-table">
                 <thead>
                   <tr>
@@ -692,7 +454,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                       <td>
                         {player2 && (game.type === 'rps' ? getRpsName(r.moves[player2.user_id]) + ' ' + getRpsEmoji(r.moves[player2.user_id]) : r.moves[player2.user_id] + ' 点')}
                       </td>
-                      <td style={{ fontWeight: 'bold', color: r.winner_id === 'draw' ? 'var(--text-dim)' : 'var(--brand-blue)' }}>
+                      <td style={{ fontWeight: 'bold', color: r.winner_id === 'draw' ? 'var(--md-sys-color-on-surface-variant)' : 'var(--md-sys-color-primary)' }}>
                         {r.winner_id === 'draw' ? '平局' : (game.players.find(p => p.user_id === r.winner_id)?.nickname || '未知')}
                       </td>
                     </tr>

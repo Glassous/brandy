@@ -4,6 +4,7 @@ import { Avatar } from '../components/shared/Avatar';
 import { AvatarCropper } from '../components/shared/AvatarCropper';
 import { Link } from 'react-router-dom';
 import { API_BASE } from '../config';
+import '../styles/settings.css';
 
 const EyeIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -437,95 +438,7 @@ export function AccountSettingsPage() {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      <style>{`
-        .ac-header { display:flex;align-items:center;height:56px;padding:0 12px;border-bottom:1px solid var(--md-sys-color-outline-variant);gap:8px;flex-shrink:0;background:var(--md-sys-color-surface); }
-        .ac-back-btn { background:none;color:var(--md-sys-color-on-surface);padding:8px;display:flex;align-items:center;border-radius:var(--md-sys-shape-corner-full);transition:background-color var(--md-sys-motion-effects); }
-        .ac-back-btn:hover { background:color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
-        .ac-header-title { font:var(--md-sys-typescale-title-medium); }
-
-        .ac-layout { display:flex; flex:1; overflow:hidden; }
-        .ac-sidebar { width:240px; border-right:1px solid var(--md-sys-color-outline-variant); padding:16px 12px; display:flex; flex-direction:column; gap:4px; background:var(--md-sys-color-surface-container-low); flex-shrink:0; }
-        .ac-tab-btn { display:flex; align-items:center; gap:12px; min-height:52px; padding:12px 16px; border:none; background:none; color:var(--md-sys-color-on-surface-variant); font:var(--md-sys-typescale-label-large); border-radius:var(--md-sys-shape-corner-full); cursor:pointer; transition:background-color var(--md-sys-motion-effects), color var(--md-sys-motion-effects); text-align:left; }
-        .ac-tab-btn:hover { background:color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); color:var(--md-sys-color-on-surface); }
-        .ac-tab-btn.active { background:var(--md-sys-color-secondary-container); color:var(--md-sys-color-on-secondary-container); }
-
-        .ac-main { flex:1; overflow-y:auto; padding:24px 16px 48px; background:var(--md-sys-color-surface); }
-        .ac-pane { max-width:600px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
-
-        .pf-section { padding:24px; border:1px solid var(--md-sys-color-outline-variant); border-radius:var(--md-sys-shape-corner-extra-large); background:var(--md-sys-color-surface-container-low); display:flex; flex-direction:column; gap:18px; }
-        .pf-section-title { font:var(--md-sys-typescale-title-small); color:var(--md-sys-color-primary); letter-spacing:0.3px; margin-bottom:2px; }
-
-        .pf-row { display:flex; flex-direction:column; gap:8px; position:relative; }
-        .pf-row label { font:var(--md-sys-typescale-label-large); color:var(--md-sys-color-on-surface-variant); }
-        .pf-row input, .pf-row select, .pf-row textarea { background:var(--md-sys-color-surface-container-lowest); border:1px solid var(--md-sys-color-outline); color:var(--md-sys-color-on-surface); border-radius:var(--md-sys-shape-corner-small); padding:12px 14px; font:var(--md-sys-typescale-body-medium); outline:none; transition:border-color var(--md-sys-motion-effects), box-shadow var(--md-sys-motion-effects); width:100%; box-sizing:border-box; }
-        .pf-row input:focus, .pf-row select:focus, .pf-row textarea:focus { border-color:var(--md-sys-color-primary); box-shadow:0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent); }
-
-        .pf-char-counter { position:absolute; right:4px; top:0; font:var(--md-sys-typescale-label-small); color:var(--md-sys-color-on-surface-variant); }
-        /* M3E filter chips */
-        .pf-gender-group { display:flex; gap:8px; flex-wrap:wrap; }
-        .pf-gender-chip { min-height:40px; padding:8px 18px; border:1px solid var(--md-sys-color-outline); border-radius:var(--md-sys-shape-corner-full); cursor:pointer; font:var(--md-sys-typescale-label-large); color:var(--md-sys-color-on-surface-variant); transition:background-color var(--md-sys-motion-effects), color var(--md-sys-motion-effects), border-color var(--md-sys-motion-effects); background:transparent; }
-        .pf-gender-chip:hover { border-color:var(--md-sys-color-primary); color:var(--md-sys-color-on-surface); }
-        .pf-gender-chip.active { background:var(--md-sys-color-secondary-container); color:var(--md-sys-color-on-secondary-container); border-color:transparent; }
-
-        .pf-center { display:flex; flex-direction:column; align-items:center; gap:8px; padding:16px 0; }
-        .pf-avatar-wrapper { position:relative; cursor:pointer; border-radius:var(--md-sys-shape-corner-full); overflow:hidden; width:88px; height:88px; display:flex; align-items:center; justify-content:center; border:2px solid var(--md-sys-color-outline-variant); transition:border-color var(--md-sys-motion-effects), transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive-spatial); }
-        .pf-avatar-wrapper:hover { border-color:var(--md-sys-color-primary); transform:scale(1.04); }
-        .pf-avatar-overlay { position:absolute; inset:0; background:color-mix(in srgb, var(--md-sys-color-scrim) 52%, transparent); display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity var(--md-sys-motion-effects); color:#fff; }
-        .pf-avatar-wrapper:hover .pf-avatar-overlay { opacity:1; }
-        .pf-avatar-uploading { position:absolute; inset:0; background:color-mix(in srgb, var(--md-sys-color-scrim) 60%, transparent); display:flex; align-items:center; justify-content:center; color:#fff; font:var(--md-sys-typescale-label-small); }
-        .pf-name { font:var(--md-sys-typescale-title-large); color:var(--md-sys-color-on-surface); }
-        .pf-username { font:var(--md-sys-typescale-body-small); color:var(--md-sys-color-on-surface-variant); }
-
-        .pf-form { display:flex; flex-direction:column; gap:16px; }
-        .pf-pwd-error { padding:12px 16px; background:var(--md-sys-color-error-container); border:none; border-radius:var(--md-sys-shape-corner-small); font:var(--md-sys-typescale-body-medium); color:var(--md-sys-color-on-error-container); }
-        .pf-pwd-success { padding:12px 16px; background:var(--md-sys-color-primary-container); border:none; border-radius:var(--md-sys-shape-corner-small); font:var(--md-sys-typescale-body-medium); color:var(--md-sys-color-on-primary-container); }
-        .btn-round { border-radius:var(--md-sys-shape-corner-full); min-height:48px; padding:12px 24px; font:var(--md-sys-typescale-label-large); cursor:pointer; transition:background-color var(--md-sys-motion-effects), transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast); }
-        .btn-round:disabled { background:color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent); color:color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent); cursor:not-allowed; }
-
-        .pf-pwd-field { position:relative; }
-        .pf-pwd-field input { padding-right:44px; }
-        .pf-pwd-eye { position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--md-sys-color-on-surface-variant); cursor:pointer; padding:8px; display:flex; align-items:center; border-radius:var(--md-sys-shape-corner-full); transition:color var(--md-sys-motion-effects), background-color var(--md-sys-motion-effects); }
-        .pf-pwd-eye:hover { color:var(--md-sys-color-on-surface); background:color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
-
-        @media (max-width: 600px) {
-          .ac-layout { flex-direction:column; }
-          .ac-sidebar { width:100%; border-right:none; border-bottom:1px solid var(--md-sys-color-outline-variant); flex-direction:row; overflow-x:auto; padding:8px; }
-          .ac-tab-btn { padding:10px 14px; }
-        }
-
-        /* 激活 VIP 邀请码弹窗 */
-        .vip-redeem-modal-mask {
-          position: fixed;
-          inset: 0;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
-          backdrop-filter: blur(6px);
-          -webkit-backdrop-filter: blur(6px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-        }
-        .vip-redeem-modal {
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          padding: 24px;
-          width: 380px;
-          max-width: calc(100vw - 40px);
-          box-shadow: var(--md-sys-elevation-3);
-          animation: vipRedeemModalIn var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-expressive-spatial);
-        }
-        .vip-redeem-modal h3 {
-          margin: 0 0 12px;
-          font: var(--md-sys-typescale-headline-small);
-          color: var(--md-sys-color-on-surface);
-        }
-        @keyframes vipRedeemModalIn {
-          from { opacity: 0; transform: translateY(12px) scale(0.96); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-      `}</style>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-sys-color-surface)' }}>
       <div className="ac-header">
         <Link to="/profile" className="ac-back-btn" title="返回设置">
           <ArrowBackIcon />
@@ -629,10 +542,10 @@ export function AccountSettingsPage() {
                             justifyContent: 'space-between',
                             width: '100%',
                             padding: '10px 12px',
-                            background: 'var(--bg)',
-                            border: '1px solid var(--border)',
+                            background: 'var(--md-sys-color-surface)',
+                            border: '1px solid var(--md-sys-color-outline-variant)',
                             borderRadius: '8px',
-                            color: 'var(--text)',
+                            color: 'var(--md-sys-color-on-surface)',
                             fontSize: '14px',
                             cursor: 'pointer',
                             textAlign: 'left',
@@ -654,8 +567,8 @@ export function AccountSettingsPage() {
                               right: 0,
                               zIndex: 100,
                               marginTop: '4px',
-                              background: 'var(--bg-paper)',
-                              border: '1px solid var(--border)',
+                              background: 'var(--md-sys-color-surface)',
+                              border: '1px solid var(--md-sys-color-outline-variant)',
                               borderRadius: '8px',
                               boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                               padding: '8px',
@@ -674,10 +587,10 @@ export function AccountSettingsPage() {
                               style={{
                                 padding: '8px 10px',
                                 fontSize: '13px',
-                                border: '1px solid var(--border)',
+                                border: '1px solid var(--md-sys-color-outline-variant)',
                                 borderRadius: '6px',
-                                background: 'var(--bg)',
-                                color: 'var(--text)',
+                                background: 'var(--md-sys-color-surface)',
+                                color: 'var(--md-sys-color-on-surface)',
                                 outline: 'none',
                                 width: '100%',
                                 boxSizing: 'border-box'
@@ -706,17 +619,17 @@ export function AccountSettingsPage() {
                                       display: 'flex',
                                       alignItems: 'center',
                                       padding: '8px 10px',
-                                      background: c.code === country ? 'var(--hover)' : 'transparent',
+                                      background: c.code === country ? 'var(--md-sys-color-surface-container-high)' : 'transparent',
                                       border: 'none',
                                       borderRadius: '6px',
-                                      color: 'var(--text)',
+                                      color: 'var(--md-sys-color-on-surface)',
                                       fontSize: '13px',
                                       cursor: 'pointer',
                                       textAlign: 'left',
                                       transition: 'background 0.15s'
                                     }}
                                     onMouseEnter={e => {
-                                      if (c.code !== country) e.currentTarget.style.background = 'var(--hover)';
+                                      if (c.code !== country) e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)';
                                     }}
                                     onMouseLeave={e => {
                                       if (c.code !== country) e.currentTarget.style.background = 'transparent';
@@ -726,7 +639,7 @@ export function AccountSettingsPage() {
                                   </button>
                                 ))
                               ) : (
-                                <span style={{ padding: '8px', fontSize: '13px', color: 'var(--text-dim)', textAlign: 'center' }}>未找到匹配的国家/地区</span>
+                                <span style={{ padding: '8px', fontSize: '13px', color: 'var(--md-sys-color-on-surface-variant)', textAlign: 'center' }}>未找到匹配的国家/地区</span>
                               )}
                             </div>
                           </div>
@@ -797,9 +710,7 @@ export function AccountSettingsPage() {
                   </button>
                 </form>
 
-                <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '8px 0' }} />
-
-                <button className="btn btn-danger btn-round" onClick={logout} style={{ width: '100%' }}>退出登录</button>
+                <button className="btn btn-danger-tonal btn-round" onClick={logout} style={{ width: '100%' }}>退出登录</button>
               </div>
             )}
 
@@ -807,7 +718,7 @@ export function AccountSettingsPage() {
               <div className="pf-section">
                 <div className="pf-section-title">应用与存储设置</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: 0 }}>
+                  <p style={{ fontSize: '13px', color: 'var(--md-sys-color-on-surface-variant)', margin: 0 }}>
                     清除保存在本浏览器 IndexedDB 中的所有离线聊天记录缓存。此操作不会影响云端数据，但本地历史记录将被清空。
                   </p>
                   <button
@@ -817,7 +728,7 @@ export function AccountSettingsPage() {
                         await deleteAllLocalChatHistories();
                       }
                     }}
-                    style={{ width: '100%', border: '1px solid var(--border)', background: 'var(--bg-paper)', color: 'var(--badge-unread)' }}
+                    style={{ width: '100%', border: '1px solid var(--md-sys-color-outline-variant)', background: 'var(--md-sys-color-surface)', color: 'var(--md-sys-color-error)' }}
                   >
                     清除本地所有聊天记录
                   </button>
@@ -828,7 +739,7 @@ export function AccountSettingsPage() {
             {activeTab === 'vip' && (
               <div className="pf-section">
                 <div className="pf-section-title">VIP 升级</div>
-                <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: '0 0 14px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--md-sys-color-on-surface-variant)', margin: '0 0 14px' }}>
                   VIP 用户拥有更大的云盘主盘与回收站容量, 回收站保留时间更长。
                 </p>
 
@@ -838,12 +749,12 @@ export function AccountSettingsPage() {
                   style={{
                     padding: 16,
                     borderRadius: 12,
-                    border: '1px solid var(--border)',
+                    border: '1px solid var(--md-sys-color-outline-variant)',
                     background: vipStatus?.effective
                       ? 'linear-gradient(135deg, #fde68a 0%, #fbbf24 100%)'
-                      : 'var(--bg-paper)',
+                      : 'var(--md-sys-color-surface)',
                     marginBottom: 16,
-                    color: vipStatus?.effective ? '#78350f' : 'var(--text)',
+                    color: vipStatus?.effective ? '#78350f' : 'var(--md-sys-color-on-surface)',
                   }}
                 >
                   <div style={{ fontSize: 13, opacity: 0.8 }}>当前状态</div>
@@ -871,7 +782,7 @@ export function AccountSettingsPage() {
                   {vipStatus?.effective ? '邀请码叠加延长 VIP' : '使用邀请码激活 VIP'}
                 </button>
 
-                <details style={{ marginTop: 12, fontSize: 12, color: 'var(--text-dim)' }}>
+                <details style={{ marginTop: 12, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)' }}>
                   <summary style={{ cursor: 'pointer', userSelect: 'none' }}>了解 VIP 叠加规则</summary>
                   <ul style={{ paddingLeft: 18, lineHeight: 1.7 }}>
                     <li>限时邀请码会在当前到期时间基础上叠加</li>
@@ -907,7 +818,7 @@ export function AccountSettingsPage() {
         <div className="vip-redeem-modal-mask" onClick={() => setShowVipModal(false)}>
           <div className="vip-redeem-modal" onClick={(e) => e.stopPropagation()}>
             <h3>激活 VIP 邀请码</h3>
-            <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+            <p style={{ fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)' }}>
               {vipStatus?.effective
                 ? '输入邀请码将在当前 VIP 有效期基础上叠加（永久卡无法叠加）'
                 : '输入邀请码即可激活 VIP'}
@@ -923,12 +834,12 @@ export function AccountSettingsPage() {
                 width: '100%',
                 padding: '10px 12px',
                 borderRadius: 8,
-                border: '1px solid var(--border)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
                 fontFamily: 'monospace',
                 fontSize: 16,
                 letterSpacing: '1px',
-                background: 'var(--bg)',
-                color: 'var(--text)',
+                background: 'var(--md-sys-color-surface)',
+                color: 'var(--md-sys-color-on-surface)',
                 marginTop: 8,
               }}
             />

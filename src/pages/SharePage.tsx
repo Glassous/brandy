@@ -1,3 +1,4 @@
+import '../styles/share.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
@@ -123,7 +124,7 @@ function ShareThumb({ url, name, size = 40 }: { url?: string; name: string; size
   const [stage, setStage] = useState<0 | 1 | 2>(0); // 0: 尝试缩略图 1: 原图 2: 失败回退图标
   if (!url || stage === 2) {
     return (
-      <span style={{ color: 'var(--brand-blue)', display: 'flex' }}>
+      <span style={{ color: 'var(--md-sys-color-primary)', display: 'flex' }}>
         <FileImage size={Math.min(size, 26)} />
       </span>
     );
@@ -137,7 +138,7 @@ function ShareThumb({ url, name, size = 40 }: { url?: string; name: string; size
       loading="lazy"
       width={size}
       height={size}
-      style={{ objectFit: 'cover', borderRadius: 8, flexShrink: 0, border: '1px solid var(--border-light)', background: 'var(--bg-paper)' }}
+      style={{ objectFit: 'cover', borderRadius: 8, flexShrink: 0, background: 'var(--md-sys-color-surface-container)' }}
       onError={() => setStage(s => (s === 0 ? 1 : 2))}
     />
   );
@@ -318,8 +319,8 @@ export function SharePage() {
     return (
       <div className="sp-page">
         <div className="sp-card sp-center">
-          <Loader size={28} className="sp-spin" style={{ color: 'var(--brand-blue)' }} />
-          <p style={{ marginTop: 12, color: 'var(--text-secondary)', fontSize: 14 }}>加载分享内容中…</p>
+          <Loader size={28} className="sp-spin" style={{ color: 'var(--md-sys-color-primary)' }} />
+          <p style={{ marginTop: 12, color: 'var(--md-sys-color-on-surface-variant)', fontSize: 14 }}>加载分享内容中…</p>
         </div>
       </div>
     );
@@ -330,9 +331,9 @@ export function SharePage() {
     return (
       <div className="sp-page">
         <div className="sp-card sp-center">
-          <XCircle size={46} style={{ color: 'var(--text-secondary)' }} />
+          <XCircle size={46} style={{ color: 'var(--md-sys-color-on-surface-variant)' }} />
           <h2 style={{ marginTop: 16, fontSize: 18, fontWeight: 700 }}>无法打开分享</h2>
-          <p style={{ marginTop: 8, color: 'var(--text-secondary)', fontSize: 14, textAlign: 'center', lineHeight: 1.6 }}>
+          <p style={{ marginTop: 8, color: 'var(--md-sys-color-on-surface-variant)', fontSize: 14, textAlign: 'center', lineHeight: 1.6 }}>
             {errorMsg}
           </p>
         </div>
@@ -396,7 +397,6 @@ export function SharePage() {
             </div>
           </div>
         </div>
-        <style>{spStyles}</style>
       </div>
     );
   }
@@ -427,7 +427,7 @@ export function SharePage() {
 
         <div className="sp-folder-head">
           <div className="sp-folder-title-row">
-            <FolderOpen size={40} style={{ color: 'var(--brand-blue)', flexShrink: 0 }} />
+            <FolderOpen size={40} style={{ color: 'var(--md-sys-color-primary)', flexShrink: 0 }} />
             <div className="sp-folder-info" style={{ flex: 1, minWidth: 0 }}>
               <h1 className="sp-folder-name" title={info.name}>{info.name}</h1>
               <p className="sp-folder-meta">
@@ -452,7 +452,7 @@ export function SharePage() {
           <div className="sp-breadcrumbs">
             {path.map((c, i) => (
               <span key={`${c.id ?? 'root'}-${i}`} className="sp-crumb">
-                {i > 0 && <ChevronRight size={13} style={{ color: 'var(--text-secondary)' }} />}
+                {i > 0 && <ChevronRight size={13} style={{ color: 'var(--md-sys-color-on-surface-variant)' }} />}
                 <button
                   className={`sp-crumb-btn${i === path.length - 1 ? ' sp-crumb-current' : ''}`}
                   onClick={() => jumpTo(i)}
@@ -491,7 +491,7 @@ export function SharePage() {
           )}
           {!itemsLoading && items.length === 0 && (
             <div className="sp-empty">
-              <FolderOpen size={40} style={{ color: 'var(--text-secondary)', opacity: 0.6 }} />
+              <FolderOpen size={40} style={{ color: 'var(--md-sys-color-on-surface-variant)', opacity: 0.6 }} />
               <p>此文件夹为空</p>
             </div>
           )}
@@ -558,192 +558,7 @@ export function SharePage() {
           </div>
         )}
       </div>
-      <style>{spStyles}</style>
     </div>
   );
 }
 
-const spStyles = `
-.sp-page {
-  min-height: 100vh;
-  background:
-    radial-gradient(120% 70% at 50% -10%,
-      color-mix(in srgb, var(--md-sys-color-primary-container) 55%, transparent) 0%,
-      transparent 60%),
-    var(--md-sys-color-surface);
-  display: flex;
-  justify-content: center;
-  padding: 32px 16px 48px;
-  overflow-y: auto;
-}
-.sp-card {
-  width: min(760px, 100%);
-  background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-extra-large);
-  box-shadow: var(--md-sys-elevation-2);
-  overflow: hidden;
-  align-self: flex-start;
-}
-.sp-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 72px 24px;
-}
-.sp-spin { animation: sp-rotate 1s linear infinite; }
-@keyframes sp-rotate { to { transform: rotate(360deg); } }
-.sp-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  background: transparent;
-  flex-wrap: wrap;
-}
-.sp-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: var(--md-sys-typescale-title-medium);
-  color: var(--md-sys-color-on-surface);
-}
-.sp-logo-dot {
-  width: 12px; height: 12px; border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-primary);
-  display: inline-block;
-}
-.sp-owner { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.sp-avatar {
-  width: 36px; height: 36px; border-radius: var(--md-sys-shape-corner-full);
-  object-fit: cover;
-  background: var(--md-sys-color-primary-container);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--md-sys-color-on-primary-container); flex-shrink: 0;
-}
-.sp-avatar-text { font: var(--md-sys-typescale-title-small); }
-.sp-owner-text { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
-.sp-owner-name { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-owner-date { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
-
-/* file body */
-.sp-body { padding: 40px 24px; }
-.sp-file-body { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.sp-file-icon {
-  width: 128px; height: 128px; border-radius: var(--md-sys-shape-corner-extra-large);
-  background: var(--md-sys-color-primary-container);
-  border: none;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--md-sys-color-on-primary-container);
-}
-.sp-file-name { font: var(--md-sys-typescale-title-large); margin-top: 20px; max-width: 100%; word-break: break-all; color: var(--md-sys-color-on-surface); }
-.sp-file-size { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); margin-top: 6px; }
-.sp-actions-row { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; justify-content: center; }
-.sp-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 10px 22px; border-radius: var(--md-sys-shape-corner-full);
-  font: var(--md-sys-typescale-label-large);
-  border: 1px solid transparent; cursor: pointer;
-  transition: background-color var(--md-sys-motion-effects),
-    transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-  white-space: nowrap;
-}
-.sp-btn:hover { background: var(--md-sys-color-surface-container-highest); }
-.sp-btn:active { transform: scale(0.97); }
-.sp-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-.sp-btn-primary { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.sp-btn-blue { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.sp-btn-blue:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary)); }
-.sp-btn-outline { background: transparent; border-color: var(--md-sys-color-outline); color: var(--md-sys-color-primary); }
-.sp-btn-sm { min-height: 36px; padding: 8px 16px; font: var(--md-sys-typescale-label-medium); }
-
-/* folder */
-.sp-folder-head { padding: 20px 20px 0; }
-.sp-folder-title-row { display: flex; align-items: center; gap: 14px; }
-.sp-folder-info { min-width: 0; }
-.sp-folder-name { font: var(--md-sys-typescale-title-medium); color: var(--md-sys-color-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-folder-meta { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); margin-top: 4px; }
-.sp-toolbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 20px; border-bottom: 1px solid var(--md-sys-color-outline-variant); flex-wrap: wrap;
-}
-.sp-breadcrumbs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }
-.sp-crumb { display: inline-flex; align-items: center; gap: 2px; max-width: 180px; }
-.sp-crumb-btn {
-  background: none; border: none; cursor: pointer;
-  font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant);
-  padding: 6px 10px; border-radius: var(--md-sys-shape-corner-full); max-width: 100%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: background-color var(--md-sys-motion-effects);
-}
-.sp-crumb-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); color: var(--md-sys-color-on-surface); }
-.sp-crumb-current { color: var(--md-sys-color-primary); }
-.sp-tool-actions { display: flex; align-items: center; gap: 10px; }
-.sp-checkall-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: none; border: none; cursor: pointer;
-  font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant);
-  padding: 6px 12px; border-radius: var(--md-sys-shape-corner-full);
-}
-.sp-checkall-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
-
-.sp-list { padding: 8px 12px 12px; }
-.sp-list-loading { display: flex; justify-content: center; padding: 40px 0; }
-.sp-row {
-  display: flex; align-items: center; gap: 12px;
-  min-height: 56px; padding: 8px 12px; border-radius: var(--md-sys-shape-corner-medium);
-  cursor: pointer;
-  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
-}
-.sp-row:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
-.sp-row-selected { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.sp-row-selected .sp-row-name,
-.sp-row-selected .sp-row-meta { color: var(--md-sys-color-on-secondary-container); }
-.sp-checkbox {
-  width: 20px; height: 20px; border-radius: 6px;
-  border: 1.5px solid var(--md-sys-color-outline);
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0; color: var(--md-sys-color-on-primary); background: transparent;
-  cursor: pointer;
-  transition: background-color var(--md-sys-motion-effects), border-color var(--md-sys-motion-effects);
-}
-.sp-checkbox:hover { border-color: var(--md-sys-color-primary); }
-.sp-checkbox-on { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
-.sp-row-icon { color: var(--md-sys-color-primary); display: flex; flex-shrink: 0; }
-.sp-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sp-row-name { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-row-meta { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
-.sp-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.sp-icon-btn {
-  width: 40px; height: 40px; border-radius: var(--md-sys-shape-corner-full);
-  display: flex; align-items: center; justify-content: center;
-  background: none; border: none; cursor: pointer;
-  color: var(--md-sys-color-on-surface-variant);
-  transition: background-color var(--md-sys-motion-effects), color var(--md-sys-motion-effects);
-}
-.sp-icon-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent); color: var(--md-sys-color-primary); }
-.sp-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 0; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-body-medium); }
-.sp-selected-bar {
-  position: sticky; bottom: 12px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin: 8px 12px 12px; padding: 12px 16px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-surface-container-high);
-  border: none;
-  box-shadow: var(--md-sys-elevation-2);
-  font: var(--md-sys-typescale-label-large); color: var(--md-sys-color-on-surface);
-}
-@media (max-width: 560px) {
-  .sp-page { padding: 16px 8px 32px; }
-  .sp-header { padding: 12px 14px; }
-  .sp-body { padding: 28px 16px; }
-  .sp-folder-head { padding: 16px 16px 0; }
-  .sp-toolbar { padding: 10px 16px; }
-  .sp-row-actions .sp-btn-sm { font-size: 11.5px; padding: 5px 8px; }
-}
-`;

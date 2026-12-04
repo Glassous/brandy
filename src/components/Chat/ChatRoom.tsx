@@ -16,6 +16,7 @@ import { Folder, File, Trash2, Upload, Plus, Edit3, ArrowLeft } from 'lucide-rea
 import GameRoomModal from './GameRoomModal';
 import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { AnimatedPortal } from '../shared/AnimatedPortal';
+import '../../styles/chat-room.css';
 interface ChatRoomProps {
 
   currentUserId: string;
@@ -142,7 +143,7 @@ function FileShareCard({ fileShareData, isOwn }: { fileShareData: FileShareData;
   return (
     <div className="share-card-container">
       <div className="share-card-info">
-        <div style={{ color: 'var(--brand-blue)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           {fileShareData.is_folder ? <Folder size={24} /> : getFileIcon(fileShareData.file_name)}
         </div>
         <div className="share-card-details">
@@ -176,7 +177,7 @@ function FileShareCard({ fileShareData, isOwn }: { fileShareData: FileShareData;
           </button>
         ) : transferred ? (
           <button className="share-card-btn" disabled style={{ flex: 1 }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ color: 'var(--brand-yellow)', marginRight: '4px' }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ color: 'var(--md-sys-color-tertiary)', marginRight: '4px' }}>
               <polyline points="20 6 9 17 4 12" />
             </svg>
             已转存
@@ -288,14 +289,14 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
     return (
       <div className="chat-file-bubble uploading" style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '200px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 16, height: 16, border: '2px solid rgba(0,0,0,0.1)', borderTopColor: 'var(--brand-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>正在发送 {data.file_name} ...</span>
+          <div style={{ width: 16, height: 16, border: '2px solid rgba(0,0,0,0.1)', borderTopColor: 'var(--md-sys-color-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>正在发送 {data.file_name} ...</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ flex: 1, height: 4, background: 'var(--border-light)', borderRadius: 2, overflow: 'hidden' }}>
-            <div style={{ width: `${data.progress || 0}%`, height: '100%', background: 'var(--brand-blue)', transition: 'width 0.1s' }} />
+          <div style={{ flex: 1, height: 4, background: 'var(--md-sys-color-outline-variant)', borderRadius: 2, overflow: 'hidden' }}>
+            <div style={{ width: `${data.progress || 0}%`, height: '100%', background: 'var(--md-sys-color-primary)', transition: 'width 0.1s' }} />
           </div>
-          <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{data.progress || 0}%</span>
+          <span style={{ fontSize: 11, color: 'var(--md-sys-color-on-surface-variant)' }}>{data.progress || 0}%</span>
         </div>
       </div>
     );
@@ -340,7 +341,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   if (data.file_type === 'audio') {
     // Inline player stays; click on the label row opens viewer for download/save options
     return (
-      <div className="chat-file-bubble media-preview" style={{ minWidth: '240px', background: 'var(--hover)', borderRadius: '16px', padding: '8px 10px' }}>
+      <div className="chat-file-bubble media-preview" style={{ minWidth: '240px', background: 'var(--md-sys-color-surface-container-high)', borderRadius: '16px', padding: '8px 10px' }}>
         <audio src={data.url} controls style={{ width: '100%', height: '32px', display: 'block' }} />
       </div>
     );
@@ -350,19 +351,19 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   return (
     <div
       className="chat-file-bubble file-card"
-      style={{ cursor: 'pointer', minWidth: '200px', border: '1px solid var(--border)', borderRadius: '16px', padding: '10px' }}
+      style={{ cursor: 'pointer', minWidth: '200px', borderRadius: '16px', padding: '10px' }}
       onClick={() => openViewer(data.url)}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div style={{ color: 'var(--brand-blue)' }}>
+        <div style={{ color: 'var(--md-sys-color-primary)' }}>
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <polyline points="14 2 14 8 20 8" />
           </svg>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <span style={{ fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }} title={data.file_name}>{data.file_name}</span>
-          <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{formatBytes(data.file_size)}</span>
+          <span style={{ fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--md-sys-color-on-surface)' }} title={data.file_name}>{data.file_name}</span>
+          <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>{formatBytes(data.file_size)}</span>
         </div>
       </div>
     </div>
@@ -1753,7 +1754,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   return (
     <ChatMediaContext.Provider value={{ openViewer: openMediaViewer }}>
     <div 
-      style={{ display: 'flex', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--bg)', position: 'relative' }}
+      style={{ display: 'flex', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--md-sys-color-surface)', position: 'relative' }}
       onDragOver={handleChatDragOver}
       onDragLeave={handleChatDragLeave}
       onDrop={handleChatDrop}
@@ -1766,754 +1767,6 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           </div>
         </div>
       )}
-      <style>{`
-        .cr-main-area {
-          display: flex;
-          flex-direction: column;
-          flex: 1;
-          height: 100%;
-          overflow: hidden;
-          background: var(--md-sys-color-surface);
-        }
-        .cr-header {
-          display: flex;
-          align-items: center;
-          height: 56px;
-          padding: 0 12px 0 16px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          gap: 10px;
-          flex-shrink: 0;
-          background: var(--md-sys-color-surface);
-        }
-        .cr-back-btn {
-          display: none;
-        }
-        .cr-name {
-          font: var(--md-sys-typescale-title-medium);
-          flex: 1;
-          min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          color: var(--md-sys-color-on-surface);
-        }
-        .cr-info {
-          background: none;
-          color: var(--md-sys-color-on-surface-variant);
-          padding: 8px;
-          display: flex;
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: color var(--md-sys-motion-effects),
-            background-color var(--md-sys-motion-effects);
-          border: none;
-          cursor: pointer;
-        }
-        .cr-info:hover {
-          color: var(--md-sys-color-primary);
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-        }
-        
-        @media (max-width: 768px) {
-          .cr-back-btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: none;
-            border: none;
-            color: var(--text);
-            padding: 6px;
-            border-radius: 50%;
-            cursor: pointer;
-            transition: background-color 0.2s;
-          }
-          .cr-back-btn:hover {
-            background: var(--hover);
-          }
-          .msg-bubble {
-            max-width: 90% !important;
-          }
-          .cr-input-bar {
-            padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-          }
-          .cr-settings-panel {
-            max-width: 100%;
-          }
-        }
- 
-        .cr-msgs {
-          flex: 1;
-          overflow-y: auto;
-          padding: 20px 16px 8px;
-          display: flex;
-          flex-direction: column-reverse;
-          gap: 2px;
-          background: var(--md-sys-color-surface);
-        }
-        .msg-container {
-          display: flex;
-          flex-direction: column;
-          width: 100%;
-          margin-bottom: 2px;
-          animation: md-message-in var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-emphasized-decelerate);
-        }
-        @keyframes md-message-in {
-          from { opacity: 0; transform: translateY(8px) scale(0.98); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .msg-row {
-          display: flex;
-          width: 100%;
-          align-items: flex-end;
-        }
-        .msg-own {
-          justify-content: flex-end;
-        }
-        .msg-other {
-          justify-content: flex-start;
-          gap: 8px;
-        }
-        /* M3E message surfaces: tonal containers, asymmetric tail corner */
-        .msg-bubble {
-          max-width: 72%;
-          padding: 10px 14px;
-          display: flex;
-          flex-direction: column;
-          word-break: break-word;
-          border-radius: var(--md-sys-shape-corner-large);
-        }
-        .bubble-own {
-          background: var(--md-sys-color-primary-container);
-          color: var(--md-sys-color-on-primary-container);
-        }
-        .bubble-other {
-          background: var(--md-sys-color-surface-container-high);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .bubble-other.first-of-group {
-          border-radius: var(--md-sys-shape-corner-extra-small)
-            var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large)
-            var(--md-sys-shape-corner-large);
-        }
-        .bubble-other.consecutive {
-          border-radius: var(--md-sys-shape-corner-large);
-        }
-        .bubble-own.first-of-group {
-          border-radius: var(--md-sys-shape-corner-large)
-            var(--md-sys-shape-corner-extra-small) var(--md-sys-shape-corner-large)
-            var(--md-sys-shape-corner-large);
-        }
-        .bubble-own.consecutive {
-          border-radius: var(--md-sys-shape-corner-large);
-        }
-
-        .msg-text {
-          font: var(--md-sys-typescale-body-medium);
-          letter-spacing: 0.2px;
-          line-height: 1.45;
-        }
-        .msg-time-container {
-          font: var(--md-sys-typescale-label-small);
-          color: var(--md-sys-color-on-surface-variant);
-          margin-top: 4px;
-          margin-bottom: 8px;
-          user-select: none;
-        }
-        .time-own {
-          align-self: flex-end;
-          padding-right: 4px;
-        }
-        .time-other {
-          align-self: flex-start;
-          margin-left: 40px; /* 32px avatar + 8px gap */
-        }
- 
-        .cr-input-bar {
-          display: flex;
-          gap: 8px;
-          padding: 8px 16px 16px;
-          background: var(--md-sys-color-surface);
-          align-items: center;
-          flex-shrink: 0;
-        }
-        .cr-input-bar input {
-          flex: 1;
-          min-height: 48px;
-          border-radius: var(--md-sys-shape-corner-full);
-          border: 1px solid transparent;
-          background: var(--md-sys-color-surface-container-high);
-          padding: 12px 20px;
-          font: var(--md-sys-typescale-body-medium);
-          color: var(--md-sys-color-on-surface);
-          transition: background-color var(--md-sys-motion-effects),
-            border-color var(--md-sys-motion-effects),
-            box-shadow var(--md-sys-motion-effects);
-        }
-        .cr-input-bar input::placeholder {
-          color: var(--md-sys-color-on-surface-variant);
-        }
-        .cr-input-bar input:hover {
-          border-color: var(--md-sys-color-outline-variant);
-        }
-        .cr-input-bar input:focus {
-          border-color: var(--md-sys-color-primary);
-          background: var(--md-sys-color-surface-container-lowest);
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
-          outline: none;
-        }
-        .cr-send {
-          width: 48px;
-          height: 48px;
-          border-radius: 50% !important;
-          padding: 0 !important;
-          background: var(--md-sys-color-primary);
-          color: var(--md-sys-color-on-primary);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          box-shadow: var(--md-sys-elevation-1);
-          transition: background-color var(--md-sys-motion-effects),
-            box-shadow var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3)
-              var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .cr-send:hover:not(:disabled) {
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .cr-send:disabled {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
-          color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
-          box-shadow: none;
-          cursor: not-allowed;
-        }
-        .cr-send:not(:disabled):active {
-          transform: scale(0.9);
-        }
-        .cr-empty {
-          flex: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-body-medium);
-        }
-
-        /* Context Menu Styles */
-        .cr-context-menu {
-          position: fixed;
-          background: var(--md-sys-color-surface-container);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-medium);
-          box-shadow: var(--md-sys-elevation-2);
-          z-index: 1000;
-          display: flex;
-          flex-direction: column;
-          padding: 6px;
-          min-width: 160px;
-          animation: md-menu-in var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        @keyframes md-menu-in {
-          from { opacity: 0; transform: scale(0.94) translateY(-4px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .cr-context-menu-item {
-          padding: 10px 12px;
-          min-height: 44px;
-          font: var(--md-sys-typescale-body-medium);
-          cursor: pointer;
-          color: var(--md-sys-color-on-surface);
-          transition: background-color var(--md-sys-motion-duration-short2)
-            var(--md-sys-motion-easing-standard);
-          text-align: left;
-          background: none;
-          border: none;
-          width: 100%;
-          border-radius: var(--md-sys-shape-corner-small);
-        }
-        .cr-context-menu-item:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-        }
-        .cr-context-menu-item.danger {
-          color: var(--md-sys-color-error);
-        }
-        .cr-multi-select-bar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 12px 16px;
-          background: var(--md-sys-color-surface-container-high);
-          border-top: 1px solid var(--md-sys-color-outline-variant);
-          flex-shrink: 0;
-          animation: md-multi-bar-in var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-expressive-spatial);
-        }
-        @keyframes md-multi-bar-in {
-          from { opacity: 0; transform: translateY(100%); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .cr-multi-select-info {
-          font: var(--md-sys-typescale-title-small);
-          color: var(--md-sys-color-on-surface);
-        }
-        .cr-multi-select-actions {
-          display: flex;
-          gap: 8px;
-        }
-        .msg-checkbox {
-          margin-right: 8px;
-          width: 18px;
-          height: 18px;
-          cursor: pointer;
-          accent-color: var(--md-sys-color-primary);
-        }
-
-        /* File Share Card Styles */
-        .share-card-container {
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          min-width: 230px;
-          padding: 4px 0;
-        }
-        .share-card-info {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-        .share-card-details {
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          flex: 1;
-        }
-        .share-card-name {
-          font: var(--md-sys-typescale-title-small);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          color: var(--md-sys-color-on-surface);
-        }
-        .bubble-own .share-card-name {
-          color: var(--md-sys-color-on-primary-container);
-        }
-        .share-card-size {
-          font: var(--md-sys-typescale-body-small);
-          opacity: 0.8;
-          color: var(--md-sys-color-on-surface-variant);
-        }
-        .bubble-own .share-card-size {
-          color: var(--md-sys-color-on-primary-container);
-          opacity: 0.8;
-        }
-        .share-card-actions {
-          display: flex;
-          gap: 8px;
-          border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-          padding-top: 10px;
-          margin-top: 4px;
-        }
-        .share-card-btn {
-          flex: 1;
-          min-height: 32px;
-          font: var(--md-sys-typescale-label-medium);
-          padding: 6px 10px;
-          border-radius: var(--md-sys-shape-corner-full);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 4px;
-          background: transparent;
-          color: currentColor;
-          border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects);
-        }
-        .share-card-btn:hover:not(:disabled) {
-          background: color-mix(in srgb, currentColor 10%, transparent);
-        }
-        .share-card-btn:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-        .share-card-btn.primary {
-          background: var(--md-sys-color-primary);
-          color: var(--md-sys-color-on-primary);
-          border: none;
-        }
-        .share-card-btn.primary:hover:not(:disabled) {
-          background: color-mix(in srgb, var(--md-sys-color-primary) 88%,
-            var(--md-sys-color-on-primary));
-        }
-
-        /* Group Settings Overlay */
-        .cr-settings-overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 500;
-          display: flex;
-          align-items: flex-start;
-          justify-content: flex-end;
-          animation: fadeIn var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-standard);
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        .cr-settings-backdrop {
-          position: absolute;
-          inset: 0;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
-          backdrop-filter: blur(4px);
-        }
-        .cr-settings-panel {
-          position: relative;
-          width: 100%;
-          max-width: 560px;
-          height: 100%;
-          background: var(--md-sys-color-surface);
-          border-radius: var(--md-sys-shape-corner-extra-large) 0 0
-            var(--md-sys-shape-corner-extra-large);
-          display: flex;
-          flex-direction: column;
-          overflow-y: auto;
-          box-shadow: var(--md-sys-elevation-3);
-          animation: slideInRight var(--md-sys-motion-duration-medium3)
-            var(--md-sys-motion-easing-expressive-spatial);
-        }
-        @keyframes slideInRight {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
-        }
-        .cr-settings-section {
-          padding: 20px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-        }
-        .cr-settings-title {
-          font: var(--md-sys-typescale-label-large);
-          color: var(--md-sys-color-on-surface-variant);
-          letter-spacing: 0.5px;
-          margin-bottom: 14px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-        .cr-settings-group-name {
-          font: var(--md-sys-typescale-title-large);
-          text-align: center;
-          color: var(--md-sys-color-on-surface);
-        }
-        .cr-settings-member-list {
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          max-height: 350px;
-          overflow-y: auto;
-        }
-        .cr-settings-member-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          min-height: 48px;
-          font: var(--md-sys-typescale-body-medium);
-        }
-        .member-info {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          overflow: hidden;
-          flex: 1;
-        }
-        .member-name {
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          font: var(--md-sys-typescale-title-small);
-          color: var(--md-sys-color-on-surface);
-        }
-        .member-badge {
-          font: var(--md-sys-typescale-label-small);
-          padding: 2px 8px;
-          border-radius: var(--md-sys-shape-corner-full);
-          white-space: nowrap;
-        }
-        .badge-owner {
-          background: var(--md-sys-color-tertiary-container);
-          color: var(--md-sys-color-on-tertiary-container);
-        }
-        .badge-admin {
-          background: var(--md-sys-color-primary-container);
-          color: var(--md-sys-color-on-primary-container);
-        }
-        .cr-settings-member-actions {
-          display: flex;
-          gap: 4px;
-        }
-        .member-action-btn,
-        .member-menu-btn {
-          background: none;
-          border: none;
-          cursor: pointer;
-          width: 32px;
-          height: 32px;
-          border-radius: var(--md-sys-shape-corner-full);
-          color: var(--md-sys-color-on-surface-variant);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-        }
-        .member-action-btn:hover,
-        .member-menu-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-          color: var(--md-sys-color-on-surface);
-        }
-        .member-action-btn.danger:hover {
-          color: var(--md-sys-color-error);
-          background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
-        }
-        .member-popover {
-          position: fixed;
-          z-index: 300;
-          background: var(--md-sys-color-surface-container);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-medium);
-          box-shadow: var(--md-sys-elevation-2);
-          padding: 6px;
-          min-width: 200px;
-          animation: popoverFadeIn var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        @keyframes popoverFadeIn {
-          from { opacity: 0; transform: translateY(-6px) scale(0.97); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .member-popover-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 10px 12px;
-          min-height: 44px;
-          font: var(--md-sys-typescale-body-medium);
-          color: var(--md-sys-color-on-surface);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-duration-short2)
-            var(--md-sys-motion-easing-standard);
-          gap: 10px;
-          background: none;
-          border: none;
-          width: 100%;
-          text-align: left;
-          border-radius: var(--md-sys-shape-corner-small);
-        }
-        .member-popover-item:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-        }
-        .member-popover-item.danger {
-          color: var(--md-sys-color-error);
-        }
-        .member-popover-item.danger:hover {
-          background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
-        }
-        .member-popover-divider {
-          height: 1px;
-          background: var(--md-sys-color-outline-variant);
-          margin: 6px 0;
-        }
-        .toggle-switch {
-          position: relative;
-          width: 52px;
-          height: 32px;
-          flex-shrink: 0;
-        }
-        .toggle-switch input {
-          opacity: 0;
-          width: 0;
-          height: 0;
-          position: absolute;
-        }
-        .toggle-slider {
-          position: absolute;
-          cursor: pointer;
-          inset: 0;
-          background: var(--md-sys-color-surface-container-highest);
-          border: 2px solid var(--md-sys-color-outline);
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: background-color var(--md-sys-motion-effects),
-            border-color var(--md-sys-motion-effects);
-        }
-        .toggle-slider::before {
-          content: '';
-          position: absolute;
-          width: 16px;
-          height: 16px;
-          left: 6px;
-          top: 50%;
-          transform: translateY(-50%);
-          background: var(--md-sys-color-outline);
-          border-radius: 50%;
-          transition: transform var(--md-sys-motion-duration-short4)
-              var(--md-sys-motion-easing-expressive-spatial),
-            width var(--md-sys-motion-duration-short4)
-              var(--md-sys-motion-easing-expressive-spatial),
-            height var(--md-sys-motion-duration-short4)
-              var(--md-sys-motion-easing-expressive-spatial),
-            background-color var(--md-sys-motion-effects);
-        }
-        .toggle-switch input:checked + .toggle-slider {
-          background: var(--md-sys-color-primary);
-          border-color: var(--md-sys-color-primary);
-        }
-        .toggle-switch input:checked + .toggle-slider::before {
-          width: 22px;
-          height: 22px;
-          transform: translateY(-50%) translateX(20px);
-          background: var(--md-sys-color-on-primary);
-        }
-
-        /* Sticker Panel Styles */
-        .cr-sticker-panel {
-          position: absolute;
-          bottom: 100%;
-          right: 48px;
-          margin-bottom: 12px;
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          box-shadow: var(--md-sys-elevation-3);
-          z-index: 300;
-          width: min(480px, 90vw);
-          height: 480px;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          animation: popoverFadeIn var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .cr-sticker-tabs {
-          display: flex;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          background: transparent;
-          flex-shrink: 0;
-        }
-        .cr-sticker-tab-btn {
-          flex: 1;
-          padding: 14px 10px;
-          background: none;
-          border: none;
-          border-bottom: 3px solid transparent;
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-label-large);
-          cursor: pointer;
-          transition: color var(--md-sys-motion-effects),
-            border-color var(--md-sys-motion-effects);
-        }
-        .cr-sticker-tab-btn.active {
-          color: var(--md-sys-color-primary);
-          border-bottom-color: var(--md-sys-color-primary);
-        }
-        .cr-sticker-content {
-          flex: 1;
-          overflow-y: auto;
-          padding: 16px;
-        }
-        .cr-emoji-grid {
-          display: grid;
-          grid-template-columns: repeat(8, 1fr);
-          gap: 6px;
-        }
-        .cr-emoji-item {
-          font-size: 20px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 6px;
-          border-radius: var(--md-sys-shape-corner-small);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color var(--md-sys-motion-duration-short2),
-            transform var(--md-sys-motion-duration-short3)
-              var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .cr-emoji-item:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-          transform: scale(1.12);
-        }
-        .cr-sticker-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 8px;
-        }
-        .cr-sticker-item {
-          aspect-ratio: 1;
-          border-radius: var(--md-sys-shape-corner-medium);
-          overflow: hidden;
-          border: 1px solid var(--md-sys-color-outline-variant);
-          cursor: pointer;
-          position: relative;
-          background: var(--md-sys-color-surface-container-lowest);
-          transition: transform var(--md-sys-motion-duration-short3)
-            var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .cr-sticker-item:hover {
-          transform: scale(1.05);
-        }
-        .cr-sticker-img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          display: block;
-        }
-        .cr-sticker-delete-btn {
-          position: absolute;
-          top: 4px;
-          right: 4px;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 60%, transparent);
-          color: #fff;
-          border: none;
-          border-radius: var(--md-sys-shape-corner-full);
-          width: 18px;
-          height: 18px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 10px;
-          cursor: pointer;
-        }
-        .cr-sticker-add-btn {
-          aspect-ratio: 1;
-          border-radius: var(--md-sys-shape-corner-medium);
-          border: 2px dashed var(--md-sys-color-outline);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          color: var(--md-sys-color-on-surface-variant);
-          transition: border-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects),
-            background-color var(--md-sys-motion-effects);
-        }
-        .cr-sticker-add-btn:hover {
-          border-color: var(--md-sys-color-primary);
-          color: var(--md-sys-color-primary);
-          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
-        }
-        
-        /* Fix emoji-picker-react search icon overlap caused by global input styles */
-        .cr-sticker-panel input.epr-search,
-        .cr-sticker-panel .epr-search-container input,
-        .cr-sticker-panel input[placeholder*="搜索"],
-        .cr-sticker-panel .EmojiPickerReact input {
-          padding-left: 55px !important;
-          padding-right: 30px !important;
-        }
-      `}</style>
 
       {/* Main Chat Area */}
       <div className="cr-main-area">
@@ -2543,18 +1796,18 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         {/* Group Announcement Static Banner */}
         {isGroup && groupDetail?.announcement && (
           <div className="group-announcement-banner" style={{
-            background: 'var(--hover)',
-            borderBottom: '1px solid var(--border)',
+            background: 'var(--md-sys-color-surface-container-high)',
+            borderRadius: 'var(--md-sys-shape-corner-medium)',
+            margin: '8px 12px 0',
             padding: '10px 16px',
             fontSize: '13px',
-            color: 'var(--text)',
+            color: 'var(--md-sys-color-on-surface)',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
             flexShrink: 0,
-            borderLeft: '3px solid var(--brand-blue)',
           }}>
-            <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', color: 'var(--brand-blue)' }}>
+            <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', color: 'var(--md-sys-color-primary)' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
@@ -2569,7 +1822,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: 'var(--brand-blue)',
+                    color: 'var(--md-sys-color-primary)',
                     fontSize: '11px',
                     cursor: 'pointer',
                     fontWeight: 600
@@ -2589,7 +1842,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: 'var(--badge-unread)',
+                    color: 'var(--md-sys-color-error)',
                     fontSize: '11px',
                     cursor: 'pointer',
                     fontWeight: 600
@@ -2706,10 +1959,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: 'var(--hover)',
+                      background: 'var(--md-sys-color-surface-container-high)',
                       padding: '4px 12px',
                       borderRadius: '12px',
-                      color: 'var(--text-dim)',
+                      color: 'var(--md-sys-color-on-surface-variant)',
                       fontSize: '12px',
                       userSelect: 'none',
                       gap: '8px'
@@ -2723,7 +1976,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: 'var(--brand-blue)',
+                            color: 'var(--md-sys-color-primary)',
                             fontSize: '12px',
                             cursor: 'pointer',
                             padding: 0,
@@ -2763,12 +2016,12 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     )}
                     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, maxWidth: '70%', alignItems: isOwn ? 'flex-end' : 'flex-start' }}>
                       {isGroup && !isOwn && isFirstOfGroup && senderNickname && (
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-dim)', marginBottom: 2, marginLeft: 4, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)', marginBottom: 2, marginLeft: 4, display: 'flex', alignItems: 'center', gap: '4px' }}>
                           {senderNickname}
                           {senderIsAI && (
                             <span style={{
                               fontSize: '9px',
-                              background: 'var(--brand-blue)',
+                              background: 'var(--md-sys-color-primary)',
                               color: '#fff',
                               padding: '1px 4px',
                               borderRadius: '3px',
@@ -2826,12 +2079,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                               {m.quote_id && (
                                 <div className="msg-quote-area" style={{
                                   fontSize: '11px',
-                                  color: 'var(--text-dim)',
+                                  color: 'var(--md-sys-color-on-surface-variant)',
                                   background: isOwn ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.05)',
-                                  borderLeft: '2.5px solid var(--brand-blue)',
-                                  padding: '4px 8px',
+                                  padding: '6px 10px',
                                   marginBottom: '6px',
-                                  borderRadius: '3px',
+                                  borderRadius: 'var(--md-sys-shape-corner-small)',
                                   opacity: 0.85,
                                   wordBreak: 'break-all',
                                   cursor: 'pointer'
@@ -2922,16 +2174,15 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   right: 0,
                   maxHeight: '200px',
                   overflowY: 'auto',
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
+                  background: 'var(--md-sys-color-surface-container-high)',
                   borderRadius: '16px',
-                  boxShadow: '0 -4px 12px rgba(0,0,0,0.1)',
+                  boxShadow: 'var(--md-sys-elevation-2)',
                   zIndex: 100,
                   marginBottom: '4px'
                 }}
               >
                 {getMentionList().length === 0 ? (
-                  <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '13px' }}>
+                  <div style={{ padding: '12px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>
                     无匹配成员
                   </div>
                 ) : (
@@ -2956,11 +2207,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         cursor: 'pointer',
                         transition: 'background 0.2s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
                       {member.isAI ? (
-                        <span style={{ display: 'flex', alignItems: 'center', color: 'var(--brand-blue)' }}><BotIcon size={22} /></span>
+                        <span style={{ display: 'flex', alignItems: 'center', color: 'var(--md-sys-color-primary)' }}><BotIcon size={22} /></span>
                       ) : (
                         <Avatar name={member.name} url={member.avatar} size={28} />
                       )}
@@ -2968,7 +2219,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       {member.isAI && (
                         <span style={{
                           fontSize: '10px',
-                          background: 'var(--brand-blue)',
+                          background: 'var(--md-sys-color-primary)',
                           color: '#fff',
                           padding: '1px 4px',
                           borderRadius: '4px',
@@ -2989,10 +2240,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 alignItems: 'center',
                 justifyContent: 'between',
                 padding: '8px 16px',
-                background: 'var(--hover)',
-                borderTop: '1px solid var(--border)',
+                background: 'var(--md-sys-color-surface-container-high)',
+                borderRadius: 'var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-large-increased) 0 0',
                 fontSize: '13px',
-                color: 'var(--text)',
+                color: 'var(--md-sys-color-on-surface)',
                 gap: '12px'
               }}>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -3000,18 +2251,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </span>
                 <button
                   type="button"
+                  className="btn btn-text btn-xs"
                   onClick={() => {
                     setEditingMsg(null);
                     setText('');
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--brand-blue)',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    flexShrink: 0
                   }}
                 >
                   取消编辑
@@ -3025,10 +2268,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 alignItems: 'center',
                 justifyContent: 'between',
                 padding: '8px 16px',
-                background: 'var(--hover)',
-                borderTop: '1px solid var(--border)',
+                background: 'var(--md-sys-color-surface-container-high)',
+                borderRadius: 'var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-large-increased) 0 0',
                 fontSize: '13px',
-                color: 'var(--text)',
+                color: 'var(--md-sys-color-on-surface)',
                 gap: '12px'
               }}>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -3036,18 +2279,9 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </span>
                 <button
                   type="button"
+                  className="icon-btn icon-btn--xs"
+                  aria-label="取消引用"
                   onClick={() => setQuotedMsg(null)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-dim)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0 4px',
-                    flexShrink: 0
-                  }}
                 >
                   <CloseIcon size={16} />
                 </button>
@@ -3079,8 +2313,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 {showUploadMenu && (
                   <div ref={uploadMenuRef} onClick={(e) => e.stopPropagation()} style={{
                     position: 'absolute', bottom: '100%', left: 0, marginBottom: '4px',
-                    background: 'var(--bg-card)', border: '1px solid var(--border)',
-                    borderRadius: '10px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
+                    background: 'var(--md-sys-color-surface-container-high)',
+                    borderRadius: '10px', boxShadow: 'var(--md-sys-elevation-2)',
                     zIndex: 300, minWidth: '160px', padding: '6px 0',
                     animation: 'popoverFadeIn 0.15s ease-out'
                   }}>
@@ -3088,11 +2322,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       onClick={() => { fileInputRef.current?.click(); setShowUploadMenu(false); }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                        padding: '10px 14px', fontSize: '13px', color: 'var(--text)',
+                        padding: '10px 14px', fontSize: '13px', color: 'var(--md-sys-color-on-surface)',
                         cursor: 'pointer', background: 'none', border: 'none',
                         transition: 'background 0.15s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -3106,11 +2340,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       onClick={() => { setShowCloudPicker(true); setShowUploadMenu(false); }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                        padding: '10px 14px', fontSize: '13px', color: 'var(--text)',
+                        padding: '10px 14px', fontSize: '13px', color: 'var(--md-sys-color-on-surface)',
                         cursor: 'pointer', background: 'none', border: 'none',
                         transition: 'background 0.15s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -3118,16 +2352,16 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       </svg>
                       从云盘上传
                     </button>
-                    <div style={{ height: '1px', background: 'var(--border)', margin: '6px 0' }} />
+                    <div style={{ height: '1px', background: 'var(--md-sys-color-outline-variant)', margin: '6px 0' }} />
                     <button
                       onClick={() => openGameConfig('rps')}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                        padding: '10px 14px', fontSize: '13px', color: 'var(--text)',
+                        padding: '10px 14px', fontSize: '13px', color: 'var(--md-sys-color-on-surface)',
                         cursor: 'pointer', background: 'none', border: 'none',
                         transition: 'background 0.15s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       ✊ 发起猜拳对战
@@ -3136,11 +2370,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       onClick={() => openGameConfig('dice')}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                        padding: '10px 14px', fontSize: '13px', color: 'var(--text)',
+                        padding: '10px 14px', fontSize: '13px', color: 'var(--md-sys-color-on-surface)',
                         cursor: 'pointer', background: 'none', border: 'none',
                         transition: 'background 0.15s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       🎲 发起骰子对决
@@ -3149,11 +2383,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       onClick={() => openGameConfig('random')}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                        padding: '10px 14px', fontSize: '13px', color: 'var(--text)',
+                        padding: '10px 14px', fontSize: '13px', color: 'var(--md-sys-color-on-surface)',
                         cursor: 'pointer', background: 'none', border: 'none',
                         transition: 'background 0.15s'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       🔀 发起随机对战
@@ -3264,7 +2498,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                             title="导入图片表情"
                           >
                             {uploadingSticker ? (
-                              <div style={{ width: '20px', height: '20px', border: '2px solid rgba(255,255,255,0.2)', borderTopColor: 'var(--brand-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                              <div style={{ width: '20px', height: '20px', border: '2px solid rgba(255,255,255,0.2)', borderTopColor: 'var(--md-sys-color-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
                             ) : (
                               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <line x1="12" y1="5" x2="12" y2="19" />
@@ -3341,33 +2575,46 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           <div className="cr-settings-backdrop" onClick={() => setShowGroupSettings(false)} />
           <div className="cr-settings-panel">
             {/* Settings Header with Back Button */}
-            <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0, gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', flexShrink: 0, gap: 8 }}>
               <button
+                type="button"
+                className="icon-btn"
+                aria-label="关闭群设置"
                 onClick={() => setShowGroupSettings(false)}
-                title="关闭群设置"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center', borderRadius: '50%', transition: 'background 0.2s' }}
               >
                 <BackIcon size={20} />
               </button>
-              <span style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>群设置</span>
+              <span className="t-title-medium" style={{ flex: 1 }}>群设置</span>
             </div>
 
-            {/* Tab navigation */}
-            <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg-paper)', flexShrink: 0 }}>
-              <button 
-                style={{ flex: 1, padding: '12px', background: 'none', border: 'none', borderBottom: settingsTab === 'main' ? '2.5px solid var(--brand-blue)' : '2.5px solid transparent', color: settingsTab === 'main' ? 'var(--brand-blue)' : 'var(--text-dim)', fontWeight: 600, cursor: 'pointer', fontSize: 13, transition: 'all 0.2s' }}
+            {/* Tab navigation（胶囊标签，无下划线） */}
+            <div className="pill-tabs" role="tablist" style={{ margin: '0 16px 4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={settingsTab === 'main'}
+                className={`pill-tab ${settingsTab === 'main' ? 'is-active' : ''}`}
+                style={{ flex: 1 }}
                 onClick={() => setSettingsTab('main')}
               >
                 常规设置
               </button>
-              <button 
-                style={{ flex: 1, padding: '12px', background: 'none', border: 'none', borderBottom: settingsTab === 'drive' ? '2.5px solid var(--brand-blue)' : '2.5px solid transparent', color: settingsTab === 'drive' ? 'var(--brand-blue)' : 'var(--text-dim)', fontWeight: 600, cursor: 'pointer', fontSize: 13, transition: 'all 0.2s' }}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={settingsTab === 'drive'}
+                className={`pill-tab ${settingsTab === 'drive' ? 'is-active' : ''}`}
+                style={{ flex: 1 }}
                 onClick={() => { setSettingsTab('drive'); setDriveFolderId(null); }}
               >
                 共享云盘
               </button>
-              <button 
-                style={{ flex: 1, padding: '12px', background: 'none', border: 'none', borderBottom: settingsTab === 'logs' ? '2.5px solid var(--brand-blue)' : '2.5px solid transparent', color: settingsTab === 'logs' ? 'var(--brand-blue)' : 'var(--text-dim)', fontWeight: 600, cursor: 'pointer', fontSize: 13, transition: 'all 0.2s' }}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={settingsTab === 'logs'}
+                className={`pill-tab ${settingsTab === 'logs' ? 'is-active' : ''}`}
+                style={{ flex: 1 }}
                 onClick={() => setSettingsTab('logs')}
               >
                 审计日志
@@ -3377,7 +2624,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {settingsTab === 'main' && (
                 <>
-                  <div className="cr-settings-section" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', borderBottom: '1px solid var(--border)', gap: 10 }}>
+                  <div className="cr-settings-section" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
                     <div 
                       onClick={() => {
                         if (groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) {
@@ -3414,11 +2661,11 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   <div className="cr-settings-section">
                     <div className="cr-settings-title">群公告</div>
                     {groupDetail.announcement ? (
-                      <div style={{ fontSize: '13px', color: 'var(--text)', background: 'var(--hover)', padding: '10px', borderRadius: '6px', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                      <div style={{ fontSize: '13px', color: 'var(--md-sys-color-on-surface)', background: 'var(--md-sys-color-surface-container-high)', padding: '10px', borderRadius: '6px', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
                         {groupDetail.announcement}
                       </div>
                     ) : (
-                      <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontStyle: 'italic' }}>暂无公告</div>
+                      <div style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)', fontStyle: 'italic' }}>暂无公告</div>
                     )}
                     {(groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) && (
                       <div style={{ display: 'flex', gap: '8px', marginTop: 8 }}>
@@ -3458,7 +2705,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   {/* Mute Control Panel */}
                   {(groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) && (
                     <div className="cr-settings-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>全体禁言</span>
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-sys-color-on-surface)' }}>全体禁言</span>
                       <input
                         type="checkbox"
                         checked={!!groupDetail.mute_all}
@@ -3466,7 +2713,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                           const ok = await muteAllGroup(chatId, e.target.checked);
                           if (ok) refreshGroupDetail();
                         }}
-                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--brand-blue)' }}
+                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--md-sys-color-primary)' }}
                       />
                     </div>
                   )}
@@ -3481,7 +2728,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                           setSelectedInviteFriends([]);
                           setShowInviteModal(true);
                         }}
-                        style={{ color: 'var(--brand-blue)', display: 'flex', alignItems: 'center' }}
+                        style={{ color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center' }}
                       >
                         <InviteIcon size={15} />
                       </button>
@@ -3598,14 +2845,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                           setAIPersonality('');
                           setShowAddAIModal(true);
                         }}
-                        style={{ color: 'var(--brand-blue)', display: 'flex', alignItems: 'center' }}
+                        style={{ color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center' }}
                       >
                         <InviteIcon size={15} />
                       </button>
                     </div>
                     <div className="cr-settings-member-list">
                       {aiMembers.length === 0 ? (
-                        <div style={{ textAlign: 'center', padding: '12px', color: 'var(--text-dim)', fontSize: '12px' }}>
+                        <div style={{ textAlign: 'center', padding: '12px', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '12px' }}>
                           暂无AI成员
                         </div>
                       ) : (
@@ -3615,7 +2862,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                               <Avatar name={ai.name} url={ai.avatar} size={28} />
                               <span className="member-name">{ai.name}</span>
                               {ai.personality && (
-                                <span style={{ fontSize: '10px', color: 'var(--text-dim)', marginLeft: '4px' }}>
+                                <span style={{ fontSize: '10px', color: 'var(--md-sys-color-on-surface-variant)', marginLeft: '4px' }}>
                                   ({ai.personality})
                                 </span>
                               )}
@@ -3631,7 +2878,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                                     setEditingAIPersonality(ai.personality || '');
                                     setEditingAIAvatar(ai.avatar || '');
                                   }}
-                                  style={{ display: 'flex', alignItems: 'center', color: 'var(--brand-blue)' }}
+                                  style={{ display: 'flex', alignItems: 'center', color: 'var(--md-sys-color-primary)' }}
                                 >
                                   <Edit3 size={14} />
                                 </button>
@@ -3653,7 +2900,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     </div>
                   </div>
 
-                  <div className="cr-settings-section" style={{ marginTop: 'auto', borderBottom: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div className="cr-settings-section" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {groupDetail.owner_id === currentUserId ? (
                       <button
                         className="btn btn-danger"
@@ -3685,16 +2932,16 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   {/* Breadcrumbs Navigation */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '13px' }}>
                     <span 
-                      style={{ cursor: 'pointer', color: 'var(--brand-blue)', fontWeight: 600 }}
+                      style={{ cursor: 'pointer', color: 'var(--md-sys-color-primary)', fontWeight: 600 }}
                       onClick={() => setDriveFolderId(null)}
                     >
                       根目录
                     </span>
                     {driveBreadcrumbs.map((crumb, idx) => (
                       <React.Fragment key={crumb.id}>
-                        <span style={{ color: 'var(--text-dim)' }}>/</span>
+                        <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>/</span>
                         <span 
-                          style={{ cursor: 'pointer', color: idx === driveBreadcrumbs.length - 1 ? 'var(--text)' : 'var(--brand-blue)' }}
+                          style={{ cursor: 'pointer', color: idx === driveBreadcrumbs.length - 1 ? 'var(--md-sys-color-on-surface)' : 'var(--md-sys-color-primary)' }}
                           onClick={() => setDriveFolderId(crumb.id)}
                         >
                           {crumb.name}
@@ -3703,7 +2950,9 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     ))}
                     {driveFolderId && (
                       <button 
-                        style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}
+                        type="button"
+                        className="btn btn-tonal btn-xs"
+                        style={{ marginLeft: 'auto' }}
                         onClick={() => {
                           if (driveBreadcrumbs.length <= 1) {
                             setDriveFolderId(null);
@@ -3743,28 +2992,28 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         placeholder="文件夹名称"
                         value={newDriveFolderName}
                         onChange={e => setNewDriveFolderName(e.target.value)}
-                        style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--border)', borderRadius: '16px', background: 'var(--bg)', color: 'var(--text)', fontSize: '13px' }}
+                        style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--md-sys-color-outline-variant)', borderRadius: '16px', background: 'var(--md-sys-color-surface)', color: 'var(--md-sys-color-on-surface)', fontSize: '13px' }}
                       />
                       <button type="submit" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>创建</button>
                     </form>
                   )}
 
                   {driveUploading && (
-                    <div style={{ background: 'var(--hover)', padding: '10px 14px', borderRadius: '16px', fontSize: '12px' }}>
+                    <div style={{ background: 'var(--md-sys-color-surface-container-high)', padding: '10px 14px', borderRadius: '16px', fontSize: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <span>文件上传中...</span>
                         <span>{driveUploadProgress}%</span>
                       </div>
-                      <div style={{ height: '4px', background: 'var(--border)', borderRadius: '2px', overflow: 'hidden' }}>
-                        <div style={{ width: `${driveUploadProgress}%`, height: '100%', background: 'var(--brand-blue)' }} />
+                      <div style={{ height: '4px', background: 'var(--md-sys-color-outline-variant)', borderRadius: '2px', overflow: 'hidden' }}>
+                        <div style={{ width: `${driveUploadProgress}%`, height: '100%', background: 'var(--md-sys-color-primary)' }} />
                       </div>
                     </div>
                   )}
 
                   {driveLoading ? (
-                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '13px' }}>加载中...</div>
+                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>加载中...</div>
                   ) : driveItems.length === 0 ? (
-                    <div style={{ padding: '36px 12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px', border: '1px dashed var(--border)', borderRadius: '16px' }}>
+                    <div style={{ padding: '36px 12px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '12px', background: 'var(--md-sys-color-surface-container-low)', borderRadius: '16px' }}>
                       暂无共享文件，点击上方按钮上传或新建。
                     </div>
                   ) : (
@@ -3774,16 +3023,16 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         return (
                           <div 
                             key={item.id} 
-                            style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', borderRadius: '16px', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-card)', gap: '10px', cursor: isFolder ? 'pointer' : 'default' }}
+                            style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', borderRadius: '16px', background: 'var(--md-sys-color-surface-container-lowest)', gap: '10px', cursor: isFolder ? 'pointer' : 'default' }}
                             onClick={() => { if (isFolder) setDriveFolderId(item.id); }}
                           >
-                            {isFolder ? <Folder size={20} style={{ color: 'var(--brand-yellow)' }} /> : <File size={20} style={{ color: 'var(--brand-blue)' }} />}
+                            {isFolder ? <Folder size={20} style={{ color: 'var(--md-sys-color-tertiary)' }} /> : <File size={20} style={{ color: 'var(--md-sys-color-primary)' }} />}
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {item.name}
                               </span>
                               {!isFolder && (
-                                <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
+                                <span style={{ fontSize: '10px', color: 'var(--md-sys-color-on-surface-variant)' }}>
                                   {Math.round(item.size / 1024 * 10) / 10} KB • {new Date(item.created_at).toLocaleDateString()}
                                 </span>
                               )}
@@ -3794,14 +3043,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                                   href={item.url} 
                                   target="_blank" 
                                   rel="noopener noreferrer" 
-                                  style={{ color: 'var(--brand-blue)', fontSize: '11px', textDecoration: 'none', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: '4px', background: 'var(--bg-paper)' }}
+                                  style={{ color: 'var(--md-sys-color-on-secondary-container)', fontSize: '11px', textDecoration: 'none', padding: '4px 10px', borderRadius: 'var(--md-sys-shape-corner-full)', background: 'var(--md-sys-color-secondary-container)' }}
                                 >
                                   下载
                                 </a>
                               )}
                               <button 
                                 onClick={() => handleDeleteDriveItem(item.id, item.type)}
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--badge-unread)', padding: '4px' }}
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--md-sys-color-error)', padding: '4px' }}
                               >
                                 <Trash2 size={15} />
                               </button>
@@ -3817,25 +3066,25 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               {settingsTab === 'logs' && (
                 <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {logsLoading ? (
-                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '13px' }}>加载中...</div>
+                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>加载中...</div>
                   ) : auditLogs.length === 0 ? (
-                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px' }}>暂无审计日志</div>
+                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '12px' }}>暂无审计日志</div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', borderLeft: '2px solid var(--border)', paddingLeft: '14px', marginLeft: '6px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {auditLogs.map((log: any) => (
                         <div key={log.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           {/* Dot indicator */}
-                          <div style={{ position: 'absolute', width: '8px', height: '8px', background: 'var(--brand-blue)', borderRadius: '50%', left: '-19px', top: '4px' }} />
+                          <div style={{ position: 'absolute', width: '8px', height: '8px', background: 'var(--md-sys-color-primary)', borderRadius: '50%', left: '-19px', top: '4px' }} />
                           
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text)' }}>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--md-sys-color-on-surface)' }}>
                               {log.operator_nickname || '系统'}
                             </span>
-                            <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
+                            <span style={{ fontSize: '10px', color: 'var(--md-sys-color-on-surface-variant)' }}>
                               {new Date(log.created_at).toLocaleString()}
                             </span>
                           </div>
-                          <div style={{ fontSize: '12px', color: 'var(--text)' }}>
+                          <div style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface)' }}>
                             {log.action_text || log.details}
                           </div>
                         </div>
@@ -3861,7 +3110,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div className="modal-body" style={{ maxHeight: '50vh' }}>
                 <div className="friends-select-list">
                   {friends.filter(f => !groupDetail?.members?.some((mb: any) => mb.id === f.id)).length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-dim)' }}>
+                    <div style={{ textAlign: 'center', padding: 20, color: 'var(--md-sys-color-on-surface-variant)' }}>
                       所有好友均已在群聊中。
                     </div>
                   ) : (
@@ -3914,12 +3163,12 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <button className="modal-close-btn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setShowForwardModal(false)}><CloseIcon size={20} /></button>
             </div>
             <div className="modal-body" style={{ maxHeight: '60vh' }}>
-              <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 8 }}>
+              <div style={{ fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)', marginBottom: 8 }}>
                 选择要转发到的会话或联系人：
               </div>
               <div className="friends-select-list" style={{ maxHeight: '40vh' }}>
                 {chats.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-dim)' }}>
+                  <div style={{ textAlign: 'center', padding: 20, color: 'var(--md-sys-color-on-surface-variant)' }}>
                     暂无可用会话
                   </div>
                 ) : (
@@ -3941,7 +3190,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         />
                         <Avatar name={name} url={avatar} size={32} />
                         <span style={{ fontSize: 13, fontWeight: 500, marginLeft: 8 }}>
-                          {name} {c.is_group && <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>(群组)</span>}
+                          {name} {c.is_group && <span style={{ fontSize: 10, color: 'var(--md-sys-color-on-surface-variant)' }}>(群组)</span>}
                         </span>
                       </div>
                     );
@@ -4037,8 +3286,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>
-                  AI名字 <span style={{ color: 'var(--badge-unread)' }}>*</span>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>
+                  AI名字 <span style={{ color: 'var(--md-sys-color-error)' }}>*</span>
                 </label>
                 <input
                   type="text"
@@ -4049,7 +3298,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 />
               </div>
               <div>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>
                   性格描述（可选）
                 </label>
                 <input
@@ -4085,7 +3334,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
                 <div 
                   onClick={() => editingAIAvatarInputRef.current?.click()}
-                  style={{ position: 'relative', cursor: 'pointer', borderRadius: '50%', overflow: 'hidden', width: '64px', height: '64px', border: '1px solid var(--border)' }}
+                  style={{ position: 'relative', cursor: 'pointer', borderRadius: '50%', overflow: 'hidden', width: '64px', height: '64px', boxShadow: 'var(--md-sys-elevation-1)' }}
                 >
                   <Avatar name={editingAIName || '?'} url={editingAIAvatar} size={64} fontSize={24} />
                   <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0, transition: 'opacity 0.2s', color: '#fff' }} onMouseEnter={e => e.currentTarget.style.opacity = '1'} onMouseLeave={e => e.currentTarget.style.opacity = '0'}>
@@ -4096,12 +3345,12 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   )}
                 </div>
                 <input type="file" ref={editingAIAvatarInputRef} style={{ display: 'none' }} accept="image/*" onChange={handleEditAIAvatarChange} />
-                <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>点击更换头像</span>
+                <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>点击更换头像</span>
               </div>
 
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>
-                  AI名字 <span style={{ color: 'var(--badge-unread)' }}>*</span>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>
+                  AI名字 <span style={{ color: 'var(--md-sys-color-error)' }}>*</span>
                 </label>
                 <input
                   type="text"
@@ -4112,7 +3361,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 />
               </div>
               <div>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>
                   性格描述
                 </label>
                 <input
@@ -4147,7 +3396,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           </div>
           <div className="modal-body">
             <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>
                 选择局数
               </label>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -4157,9 +3406,9 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     onClick={() => setGameBestOf(n)}
                     style={{
                       flex: 1, minWidth: '56px', padding: '8px 12px',
-                      borderRadius: '10px', border: gameBestOf === n ? '2px solid var(--brand-blue)' : '1px solid var(--border)',
+                      borderRadius: '10px', border: gameBestOf === n ? '2px solid var(--md-sys-color-primary)' : '1px solid var(--md-sys-color-outline-variant)',
                       background: gameBestOf === n ? 'rgba(0, 122, 255, 0.12)' : 'rgba(255,255,255,0.04)',
-                      color: gameBestOf === n ? 'var(--brand-blue)' : 'var(--text)',
+                      color: gameBestOf === n ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-on-surface)',
                       fontWeight: gameBestOf === n ? 700 : 500,
                       fontSize: '13px',
                       cursor: 'pointer',
@@ -4171,7 +3420,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   </button>
                 ))}
               </div>
-              <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
+              <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>
                 {gameBestOf === 1 ? '一局定胜负' : `先赢${Math.floor(gameBestOf / 2) + 1}局者胜`}
               </div>
             </div>
@@ -4185,7 +3434,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 />
                 <span style={{
                   position: 'absolute', inset: 0, borderRadius: '22px',
-                  background: gameDecisiveWin ? 'var(--brand-blue)' : 'rgba(255,255,255,0.15)',
+                  background: gameDecisiveWin ? 'var(--md-sys-color-primary)' : 'rgba(255,255,255,0.15)',
                   transition: 'background 0.2s',
                   cursor: 'pointer'
                 }}>
@@ -4197,8 +3446,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   }} />
                 </span>
               </label>
-              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)' }}>必须决出胜负</span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{gameDecisiveWin ? '（平局将加赛直到分出胜负）' : '（允许平局）'}</span>
+              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>必须决出胜负</span>
+              <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>{gameDecisiveWin ? '（平局将加赛直到分出胜负）' : '（允许平局）'}</span>
             </div>
           </div>
           <div className="modal-footer">

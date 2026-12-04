@@ -1,3 +1,4 @@
+import '../styles/disk.css';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { useToast } from '../components/shared/Toast';
@@ -1086,7 +1087,7 @@ export function DiskPage() {
   const getProgressColor = () => {
     if (usagePercent > 95) return '#E87A5E'; // Red/Warning
     if (usagePercent > 80) return '#E5C68A'; // Yellow/Warning
-    return 'var(--brand-blue)'; // Default Blue
+    return 'var(--md-sys-color-primary)'; // Default Blue
   };
 
   // File type icon selection helper
@@ -1176,874 +1177,6 @@ export function DiskPage() {
 
   return (
     <div className="disk-container">
-      <style>{`
-        .disk-container {
-          display: flex;
-          height: 100%;
-          width: 100%;
-          background: var(--md-sys-color-surface);
-          overflow: hidden;
-        }
-
-        .disk-sidebar {
-          width: 256px;
-          height: 100%;
-          border-right: 1px solid var(--md-sys-color-outline-variant);
-          padding: 24px 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-          flex-shrink: 0;
-          background: var(--md-sys-color-surface-container-low);
-        }
-
-        .disk-sidebar-title {
-          font: var(--md-sys-typescale-title-medium);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .usage-card {
-          background: var(--md-sys-color-surface-container-lowest);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-large);
-          padding: 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-        }
-
-        .usage-info {
-          display: flex;
-          justify-content: space-between;
-          font: var(--md-sys-typescale-body-small);
-          color: var(--md-sys-color-on-surface-variant);
-        }
-
-        .usage-percent {
-          font: var(--md-sys-typescale-label-large);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .progress-bar-container {
-          height: 8px;
-          width: 100%;
-          background: var(--md-sys-color-surface-container-high);
-          border-radius: var(--md-sys-shape-corner-full);
-          overflow: hidden;
-        }
-
-        .progress-bar-fill {
-          height: 100%;
-          transition: width var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-expressive-spatial);
-          border-radius: var(--md-sys-shape-corner-full);
-        }
-
-        .disk-actions {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .disk-main {
-          flex: 1;
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          background: var(--md-sys-color-surface);
-          position: relative;
-        }
-
-        .disk-header {
-          display: flex;
-          align-items: center;
-          height: 64px;
-          padding: 0 20px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          background: var(--md-sys-color-surface);
-          gap: 12px;
-        }
-
-        .disk-header .btn,
-        .disk-header .btn-secondary,
-        .disk-header .btn-danger {
-          min-height: 40px;
-          padding: 8px 16px;
-          gap: 6px;
-          white-space: nowrap;
-        }
-
-        /* Sidebar destinations behave like M3 navigation items, not buttons */
-        .disk-sidebar .btn {
-          background: transparent;
-          color: var(--md-sys-color-on-surface);
-          border: none;
-          min-height: 48px;
-          font: var(--md-sys-typescale-label-large);
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-        }
-
-        .disk-sidebar .btn.btn-secondary {
-          background: transparent;
-          color: var(--md-sys-color-on-surface-variant);
-        }
-
-        .disk-sidebar .btn.btn-secondary:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
-        }
-
-        .disk-sidebar .btn:not(.btn-secondary) {
-          background: var(--md-sys-color-secondary-container);
-          color: var(--md-sys-color-on-secondary-container);
-        }
-
-        .disk-header-left {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex: 1;
-          min-width: 0;
-        }
-
-        .breadcrumbs {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font: var(--md-sys-typescale-label-large);
-          color: var(--md-sys-color-on-surface-variant);
-          flex: 1;
-          overflow-x: auto;
-          white-space: nowrap;
-        }
-
-        .breadcrumb-item {
-          cursor: pointer;
-          padding: 6px 10px;
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: color var(--md-sys-motion-effects),
-            background-color var(--md-sys-motion-effects);
-        }
-
-        .breadcrumb-item:hover {
-          color: var(--md-sys-color-primary);
-          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
-          text-decoration: none;
-        }
-
-        .breadcrumb-separator {
-          color: var(--md-sys-color-outline);
-          user-select: none;
-        }
-
-        .disk-list-pane {
-          flex: 1;
-          overflow-y: auto;
-          padding: 12px 16px 32px;
-        }
-
-        .list-header {
-          display: grid;
-          grid-template-columns: 40px 2fr 1fr 1fr 120px;
-          padding: 8px 12px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          font: var(--md-sys-typescale-label-medium);
-          color: var(--md-sys-color-on-surface-variant);
-          letter-spacing: 0.4px;
-          user-select: none;
-        }
-
-        .item-row {
-          display: grid;
-          grid-template-columns: 40px 2fr 1fr 1fr 120px;
-          align-items: center;
-          min-height: 64px;
-          padding: 10px 12px;
-          border-bottom: none;
-          border-radius: var(--md-sys-shape-corner-medium);
-          transition: background-color var(--md-sys-motion-duration-short3)
-            var(--md-sys-motion-easing-standard);
-          cursor: pointer;
-          font: var(--md-sys-typescale-body-medium);
-        }
-
-        .item-row:hover {
-          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
-        }
-
-        .item-row.selected {
-          background-color: var(--md-sys-color-secondary-container);
-          color: var(--md-sys-color-on-secondary-container);
-        }
-
-        .item-row.selected .item-name-text,
-        .item-row.selected .item-size-col,
-        .item-row.selected .item-time-col {
-          color: var(--md-sys-color-on-secondary-container);
-        }
-
-        .item-name-col {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          font: var(--md-sys-typescale-title-small);
-          color: var(--md-sys-color-on-surface);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .item-icon {
-          color: var(--md-sys-color-primary);
-          flex-shrink: 0;
-        }
-
-        .item-icon.folder {
-          color: var(--md-sys-color-tertiary);
-        }
-
-        .item-size-col, .item-time-col {
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-body-small);
-        }
-
-        .item-actions-col {
-          display: flex;
-          justify-content: flex-end;
-          gap: 4px;
-          opacity: 0;
-          transition: opacity var(--md-sys-motion-effects);
-        }
-
-        .item-row:hover .item-actions-col,
-        .item-row.selected .item-actions-col {
-          opacity: 1;
-        }
-
-        .action-icon-btn {
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          color: var(--md-sys-color-on-surface-variant);
-          width: 36px;
-          height: 36px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-        }
-
-        .action-icon-btn:hover {
-          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .action-icon-btn.delete:hover {
-          background-color: color-mix(in srgb, var(--md-sys-color-error) 12%, transparent);
-          color: var(--md-sys-color-error);
-        }
-
-        .empty-pane {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 80%;
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-body-medium);
-          gap: 12px;
-        }
-
-        .empty-icon {
-          width: 72px;
-          height: 72px;
-          color: var(--md-sys-color-primary);
-          opacity: 0.35;
-        }
-
-        .modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
-          backdrop-filter: blur(6px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-          animation: fadeIn var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-standard);
-        }
-
-        .modal-content {
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          width: 420px;
-          max-width: calc(100vw - 40px);
-          max-height: 85vh;
-          overflow-y: auto;
-          padding: 24px;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-          box-shadow: var(--md-sys-elevation-3);
-          animation: slideUp var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-expressive-spatial);
-        }
-
-        .modal-title {
-          font: var(--md-sys-typescale-headline-small);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .modal-actions {
-          display: flex;
-          justify-content: flex-end;
-          gap: 8px;
-          margin-top: 8px;
-        }
-
-        .back-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          min-height: 40px;
-          padding: 8px 16px;
-          font: var(--md-sys-typescale-label-large);
-          border: 1px solid var(--md-sys-color-outline);
-          border-radius: var(--md-sys-shape-corner-full);
-          background: transparent;
-          color: var(--md-sys-color-primary);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects);
-        }
-
-        .back-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
-        }
-
-        .form-select {
-          width: 100%;
-          min-height: 48px;
-          padding: 12px 14px;
-          border: 1px solid var(--md-sys-color-outline);
-          border-radius: var(--md-sys-shape-corner-small);
-          background: var(--md-sys-color-surface-container-lowest);
-          color: var(--md-sys-color-on-surface);
-          font: var(--md-sys-typescale-body-medium);
-          outline: none;
-        }
-
-        .form-select:focus {
-          border-color: var(--md-sys-color-primary);
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
-          outline: none;
-        }
-
-        .checkbox-col {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .item-name-details {
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          min-width: 0;
-        }
-        .item-name-text {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .item-meta-mobile {
-          display: none;
-          font: var(--md-sys-typescale-body-small);
-          color: var(--md-sys-color-on-surface-variant);
-          margin-top: 2px;
-        }
-        .btn-text {
-          margin-left: 6px;
-        }
-
-        /* Top Space Capacity & Actions Header styling */
-        .top-usage-container {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin: 0 16px;
-          flex: 1;
-          justify-content: center;
-          max-width: 320px;
-        }
-
-        .top-usage-text {
-          font: var(--md-sys-typescale-label-medium);
-          color: var(--md-sys-color-on-surface-variant);
-          white-space: nowrap;
-        }
-
-        .top-progress-container {
-          height: 8px;
-          flex: 1;
-          background: var(--md-sys-color-surface-container-high);
-          border-radius: var(--md-sys-shape-corner-full);
-          overflow: hidden;
-          min-width: 80px;
-        }
-
-        .top-progress-fill {
-          height: 100%;
-          transition: width var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-expressive-spatial);
-          border-radius: var(--md-sys-shape-corner-full);
-        }
-
-        .header-actions {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        /* Floating upload queue panel styles */
-        .upload-queue-panel {
-          position: fixed;
-          bottom: 24px;
-          right: 24px;
-          width: 400px;
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          box-shadow: var(--md-sys-elevation-3);
-          z-index: 1000;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          transition: height var(--md-sys-motion-duration-medium2)
-              var(--md-sys-motion-easing-expressive-spatial),
-            border-radius var(--md-sys-motion-duration-medium2)
-              var(--md-sys-motion-easing-expressive-spatial);
-        }
-
-        .upload-queue-panel.minimized {
-          height: 56px;
-        }
-
-        .upload-queue-header {
-          height: 56px;
-          background: transparent;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          padding: 0 16px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          cursor: pointer;
-        }
-
-        .upload-queue-title {
-          font: var(--md-sys-typescale-title-small);
-          color: var(--md-sys-color-on-surface);
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .upload-queue-controls {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-
-        .upload-queue-btn {
-          background: transparent;
-          border: none;
-          color: var(--md-sys-color-on-surface-variant);
-          cursor: pointer;
-          width: 36px;
-          height: 36px;
-          border-radius: var(--md-sys-shape-corner-full);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-        }
-
-        .upload-queue-btn:hover {
-          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-          color: var(--md-sys-color-on-surface);
-        }
-
-        .upload-queue-body {
-          max-height: 320px;
-          overflow-y: auto;
-          background: transparent;
-        }
-
-        .upload-queue-item {
-          padding: 14px 16px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .upload-queue-item:last-child {
-          border-bottom: none;
-        }
-
-        .queue-item-info {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-        }
-
-        .queue-item-name {
-          font: var(--md-sys-typescale-body-medium);
-          font-weight: 500;
-          color: var(--md-sys-color-on-surface);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          flex: 1;
-        }
-
-        .queue-item-meta {
-          font: var(--md-sys-typescale-label-small);
-          color: var(--md-sys-color-on-surface-variant);
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .queue-item-progress-container {
-          height: 6px;
-          width: 100%;
-          background: var(--md-sys-color-surface-container-lowest);
-          border-radius: var(--md-sys-shape-corner-full);
-          overflow: hidden;
-        }
-
-        .queue-item-progress-fill {
-          height: 100%;
-          background: var(--md-sys-color-primary);
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: width var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-standard);
-        }
-
-        @keyframes indeterminate-progress {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(200%); }
-        }
-        .queue-item-progress-fill.indeterminate {
-          width: 50% !important;
-          background: linear-gradient(90deg, transparent,
-            var(--md-sys-color-primary), transparent);
-          animation: indeterminate-progress 1.5s infinite linear;
-          transform-origin: left;
-        }
-
-        .queue-item-progress-fill.completed {
-          background: var(--md-sys-color-tertiary);
-        }
-
-        .queue-item-progress-fill.error {
-          background: var(--md-sys-color-error);
-        }
-
-        .queue-item-progress-fill.cancelled {
-          background: var(--md-sys-color-outline);
-        }
-
-        .queue-item-status-icon {
-          flex-shrink: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        @keyframes spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        /* ===== Action Overflow Menu ===== */
-        .action-btn-group {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-        .action-more-btn {
-          display: none;
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          color: var(--md-sys-color-on-surface-variant);
-          width: 36px;
-          height: 36px;
-          padding: 0;
-          border-radius: var(--md-sys-shape-corner-full);
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-          line-height: 1;
-          align-items: center;
-          justify-content: center;
-        }
-        .action-more-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
-          color: var(--md-sys-color-on-surface);
-        }
-        .action-overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 950;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
-        }
-        /* M3E bottom sheet */
-        .action-sheet {
-          position: fixed;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          background: var(--md-sys-color-surface-container-high);
-          border-radius: var(--md-sys-shape-corner-extra-large)
-            var(--md-sys-shape-corner-extra-large) 0 0;
-          box-shadow: var(--md-sys-elevation-3);
-          max-height: 70vh;
-          overflow-y: auto;
-          animation: sheet-up var(--md-sys-motion-duration-medium3)
-            var(--md-sys-motion-easing-expressive-spatial);
-        }
-        @keyframes sheet-up {
-          from { transform: translateY(100%); }
-          to { transform: translateY(0); }
-        }
-        .action-sheet-arrow {
-          width: 32px; height: 4px;
-          background: var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-full);
-          margin: 12px auto 6px;
-        }
-        .action-sheet-body {
-          padding: 8px 16px 28px;
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-        .action-sheet-item-name {
-          font: var(--md-sys-typescale-label-large);
-          color: var(--md-sys-color-on-surface-variant);
-          padding: 8px 12px 12px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          margin-bottom: 6px;
-        }
-        .action-sheet-btn {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          min-height: 52px;
-          padding: 12px 14px;
-          border-radius: var(--md-sys-shape-corner-full);
-          border: none;
-          background: transparent;
-          color: var(--md-sys-color-on-surface);
-          font: var(--md-sys-typescale-body-large);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-duration-short2)
-            var(--md-sys-motion-easing-standard);
-          text-decoration: none;
-          width: 100%;
-          text-align: left;
-        }
-        .action-sheet-btn:hover { background: var(--md-sys-color-surface-container-highest); }
-        .action-sheet-btn-danger { color: var(--md-sys-color-error); }
-        .action-sheet-btn svg { flex-shrink: 0; }
-
-        /* ===== Tablet Responsive (768px - 1023px) ===== */
-        @media (min-width: 768px) and (max-width: 1023px) {
-          .disk-sidebar {
-            width: 60px;
-            padding: 20px 8px;
-            align-items: center;
-          }
-          .disk-sidebar-title { display: none; }
-          .disk-sidebar .btn span { display: none; }
-          .disk-sidebar .btn {
-            justify-content: center !important;
-            padding: 10px 0 !important;
-            font-size: 20px !important;
-          }
-          .usage-card { display: none; }
-          .checkbox-col { display: none; }
-          .list-header { grid-template-columns: 1fr auto !important; }
-          .item-row { grid-template-columns: 1fr auto !important; }
-          .item-size-col, .item-time-col { display: none; }
-          .item-actions-col { opacity: 1; gap: 4px; }
-          .action-btn-group { gap: 4px; }
-          .action-icon-btn { padding: 5px; }
-          .top-usage-container { max-width: 160px; gap: 6px; }
-          .disk-list-pane { padding: 12px 20px; }
-          .disk-header { gap: 8px; padding: 0 16px; }
-          .back-btn { padding: 6px 8px; }
-          .back-btn span { display: none; }
-          .header-actions .btn,
-          .header-actions .btn-secondary {
-            background: transparent;
-            border: none;
-            padding: 6px;
-            gap: 0;
-            min-width: 0;
-          }
-          .header-actions .btn-danger {
-            background: transparent;
-            border: none;
-            padding: 6px;
-            gap: 0;
-            min-width: 0;
-            color: var(--badge-unread);
-          }
-        }
-
-        /* ===== Mobile Responsive (< 768px) ===== */
-        @media (max-width: 768px) {
-          .disk-sidebar { display: none; }
-          .btn-text { display: none; }
-          .checkbox-col { display: none !important; }
-          .disk-header {
-            height: auto !important;
-            min-height: 48px;
-            padding: 10px 12px !important;
-            flex-wrap: wrap;
-            gap: 8px !important;
-          }
-          .back-btn {
-            padding: 4px 6px;
-            border: none;
-            background: transparent;
-          }
-          .back-btn span { display: none; }
-          .disk-header-left {
-            width: 100%;
-            flex: 0 0 100%;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-          }
-          .breadcrumbs { order: 1; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; }
-          .top-usage-container {
-            order: 3;
-            flex: 1;
-            max-width: 100% !important;
-            padding: 4px 0 0 0 !important;
-            margin: 0 !important;
-            border: none !important;
-            background: transparent !important;
-          }
-          .header-actions { order: 2; gap: 2px; flex-shrink: 0; }
-          .header-actions .btn,
-          .header-actions .btn-secondary,
-          .header-actions .btn-danger {
-            background: transparent !important;
-            border: none !important;
-            padding: 0 !important;
-            gap: 0 !important;
-            width: 40px;
-            height: 40px;
-            border-radius: var(--md-sys-shape-corner-full) !important;
-            box-shadow: none !important;
-            color: var(--md-sys-color-on-surface-variant);
-          }
-          .header-actions .btn:hover,
-          .header-actions .btn-secondary:hover,
-          .header-actions .btn-danger:hover {
-            background: var(--hover) !important;
-            color: var(--text-primary) !important;
-          }
-          .header-actions .btn-danger { color: var(--badge-unread); }
-          .header-actions svg { width: 18px; height: 18px; }
-          .list-header { display: none !important; }
-          .item-row {
-            grid-template-columns: 1fr auto !important;
-            padding: 10px 12px !important;
-            gap: 10px !important;
-          }
-          .item-name-col { gap: 8px; min-width: 0; }
-          .item-size-col, .item-time-col { display: none !important; }
-          .item-actions-col {
-            opacity: 1 !important;
-            display: flex;
-            gap: 2px;
-            align-items: center;
-          }
-          .action-btn-group { display: none !important; }
-          .action-more-btn { display: flex !important; }
-          .disk-list-pane { padding: 6px 12px !important; }
-          .item-meta-mobile { display: inline !important; }
-          .top-usage-container {
-            max-width: none !important;
-            width: 100% !important;
-            order: 3;
-            margin: 2px 0 !important;
-          }
-          .upload-queue-panel {
-            width: calc(100% - 32px) !important;
-            left: 16px !important;
-            right: 16px !important;
-            bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-          }
-          .floating-select-toolbar {
-            left: 50% !important;
-            transform: translateX(-50%) !important;
-            width: calc(100% - 32px) !important;
-            padding: 10px 16px !important;
-            gap: 12px !important;
-            flex-wrap: wrap;
-            justify-content: center;
-          }
-          .floating-select-toolbar > span { width: 100%; text-align: center; }
-          .floating-select-toolbar .btn-sm { font-size: 12px !important; padding: 6px 10px !important; }
-          .modal-content { width: calc(100% - 32px) !important; max-width: 400px; }
-        }
-
-        /* VIP 徽章 (DiskPage 顶部) - 极小卡片: 仅背景 + VIP 字样 */
-        .disk-vip-badge {
-          display: inline-flex;
-          align-items: center;
-          background: var(--md-sys-color-tertiary-container);
-          color: var(--md-sys-color-on-tertiary-container);
-          border-radius: var(--md-sys-shape-corner-full);
-          padding: 2px 8px;
-          font: var(--md-sys-typescale-label-small);
-          line-height: 1.4;
-          flex-shrink: 0;
-        }
-
-        /* 超支 banner */
-        .quota-over-banner {
-          margin-top: 6px;
-          padding: 8px 12px;
-          border-radius: var(--md-sys-shape-corner-small);
-          background: var(--md-sys-color-error-container);
-          color: var(--md-sys-color-on-error-container);
-          font: var(--md-sys-typescale-label-medium);
-          border: none;
-        }
-
-        /* trash 列表 剩余天数列 */
-        .item-remaining-col { font: var(--md-sys-typescale-body-small); }
-      `}</style>
 
       {/* Sidebar for Navigation & Tabs */}
       <div className="disk-sidebar">
@@ -2072,8 +1205,8 @@ export function DiskPage() {
         </div>
 
         {activeTab === 'drive' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dim)', paddingLeft: '14px', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>分类检索</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '12px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--md-sys-color-on-surface-variant)', paddingLeft: '14px', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>分类检索</span>
             {[
               { code: 'all', name: '全部文件', icon: <List size={16} /> },
               { code: 'document', name: '文档', icon: <FileText size={16} /> },
@@ -2111,7 +1244,7 @@ export function DiskPage() {
               }}
             />
           </div>
-          <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+          <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>
             {formatBytes(usedSpace)} / {formatBytes(limitSpace)}
           </span>
         </div>
@@ -2124,8 +1257,8 @@ export function DiskPage() {
         onDrop={handleDrop}
       >
         {isDragging && (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(51, 144, 236, 0.12)', border: '2.5px dashed var(--brand-blue)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, pointerEvents: 'none' }}>
-            <div style={{ background: 'var(--bg-card)', padding: '16px 24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--brand-blue)', fontWeight: 600 }}>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(51, 144, 236, 0.12)', border: '2.5px dashed var(--md-sys-color-primary)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, pointerEvents: 'none' }}>
+            <div style={{ background: 'var(--md-sys-color-surface-container-lowest)', padding: '16px 24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--md-sys-color-primary)', fontWeight: 600 }}>
               <CloudUpload size={24} /> 释放文件以上传到当前目录
             </div>
           </div>
@@ -2170,7 +1303,7 @@ export function DiskPage() {
                 ))}
               </div>
             ) : (
-              <div style={{ flex: 1, fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}>
+              <div style={{ flex: 1, fontWeight: 700, fontSize: '15px', color: 'var(--md-sys-color-on-surface)' }}>
                 回收站
               </div>
             )}
@@ -2220,7 +1353,7 @@ export function DiskPage() {
               <>
                 <button className="btn" onClick={() => fileInputRef.current?.click()}>
                   <Upload size={16} />
-                  <span className="btn-text">上传文件</span>
+                  <span className="dk-btn-label">上传文件</span>
                 </button>
                 <input
                   type="file"
@@ -2232,29 +1365,29 @@ export function DiskPage() {
 
                 <button className="btn btn-secondary" onClick={() => setShowNewFolderModal(true)}>
                   <FolderPlus size={16} />
-                  <span className="btn-text">新建文件夹</span>
+                  <span className="dk-btn-label">新建文件夹</span>
                 </button>
 
                 <button className="btn btn-secondary" onClick={() => setShowUrlTransferModal(true)}>
                   <Link size={16} />
-                  <span className="btn-text">URL转存</span>
+                  <span className="dk-btn-label">URL转存</span>
                 </button>
 
                 <button className="btn btn-secondary" onClick={openMyShares}>
                   <Share2 size={16} />
-                  <span className="btn-text">我的分享</span>
+                  <span className="dk-btn-label">我的分享</span>
                 </button>
               </>
             ) : (
               <button className="btn btn-danger" onClick={handleClearTrash} disabled={trashItems.length === 0}>
                 <Trash2 size={16} />
-                <span className="btn-text">清空回收站</span>
+                <span className="dk-btn-label">清空回收站</span>
               </button>
             )}
 
             <button className="btn btn-secondary" onClick={() => setShowUploadList(prev => !prev)}>
               <List size={16} />
-              <span className="btn-text">
+              <span className="dk-btn-label">
                 传输列表 {uploadTasks.filter(t => t.status === 'uploading' || t.status === 'pending').length > 0 ? `(${uploadTasks.filter(t => t.status === 'uploading' || t.status === 'pending').length})` : ''}
               </span>
             </button>
@@ -2301,7 +1434,7 @@ export function DiskPage() {
                           return n;
                         });
                       }}
-                      style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: 'var(--brand-blue)' }}
+                      style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: 'var(--md-sys-color-primary)' }}
                     />
                   </div>
                 )}
@@ -2335,7 +1468,7 @@ export function DiskPage() {
                             return n;
                           });
                         }}
-                        style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: 'var(--brand-blue)' }}
+                        style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: 'var(--md-sys-color-primary)' }}
                       />
                     </div>
                   )}
@@ -2389,7 +1522,7 @@ export function DiskPage() {
                         if (remain <= 7) {
                           return <span style={{ color: '#d97706' }}>还剩 {remain} 天</span>;
                         }
-                        return <span style={{ color: 'var(--text-dim)' }}>还剩 {remain} 天</span>;
+                        return <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>还剩 {remain} 天</span>;
                       })()}
                     </div>
                   )}
@@ -2461,7 +1594,7 @@ export function DiskPage() {
                     ) : (
                       <>
                         {/* Restore */}
-                        <button className="action-icon-btn" title="还原" onClick={() => handleRestore(item.id)} style={{ color: 'var(--brand-blue)' }}>
+                        <button className="action-icon-btn" title="还原" onClick={() => handleRestore(item.id)} style={{ color: 'var(--md-sys-color-primary)' }}>
                           <RotateCcw size={16} />
                         </button>
 
@@ -2526,7 +1659,7 @@ export function DiskPage() {
           {!isUploadListMinimized && (
             <div className="upload-queue-body">
               {uploadTasks.length === 0 ? (
-                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13px' }}>
+                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>
                   暂无上传任务
                 </div>
               ) : (
@@ -2541,7 +1674,7 @@ export function DiskPage() {
                           <Loader size={16} className="spinner" style={{ animation: 'spin 1s linear infinite' }} />
                         )}
                         {task.status === 'pending' && (
-                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>排队中</span>
+                          <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>排队中</span>
                         )}
                         {task.status === 'completed' && (
                           <CheckCircle size={16} color="var(--brand-green, #4CAF50)" />
@@ -2552,7 +1685,7 @@ export function DiskPage() {
                           </span>
                         )}
                         {task.status === 'cancelled' && (
-                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>已取消</span>
+                          <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>已取消</span>
                         )}
                         {task.status === 'uploading' && task.cancelFn && (
                           <button
@@ -2581,7 +1714,7 @@ export function DiskPage() {
                     <div className="queue-item-meta">
                       <span>{formatBytes(task.loaded)} / {formatBytes(task.size)}</span>
                       {task.status === 'uploading' && task.speed > 0 && (
-                        <span style={{ color: 'var(--brand-blue)', marginLeft: '8px' }}>
+                        <span style={{ color: 'var(--md-sys-color-primary)', marginLeft: '8px' }}>
                           速度: {formatBytes(task.speed)}/s
                         </span>
                       )}
@@ -2605,7 +1738,7 @@ export function DiskPage() {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title">URL 链接转存</h3>
             <form onSubmit={handleUrlTransfer} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+              <div style={{ fontSize: '13px', color: 'var(--md-sys-color-on-surface-variant)', lineHeight: '1.5' }}>
                 输入 HTTP/HTTPS 文件直链，系统会自动下载该文件并保存至当前文件夹目录（大小限制 30GB 以内）。
               </div>
               <textarea
@@ -2616,10 +1749,10 @@ export function DiskPage() {
                 style={{
                   width: '100%',
                   padding: '10px 12px',
-                  borderRadius: 'var(--radius)',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                  color: 'var(--text)',
+                  borderRadius: 'var(--md-sys-shape-corner-medium)',
+                  border: '1px solid var(--md-sys-color-outline-variant)',
+                  background: 'var(--md-sys-color-surface)',
+                  color: 'var(--md-sys-color-on-surface)',
                   fontSize: '13px',
                   resize: 'none',
                   outline: 'none',
@@ -2703,7 +1836,7 @@ export function DiskPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* 目标条目信息 */}
               {shareTarget && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--hover)', borderRadius: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--md-sys-color-surface-container-high)', borderRadius: 12 }}>
                   {shareTarget.type === 'folder' ? (
                     <Folder size={24} className="item-icon folder" />
                   ) : (
@@ -2713,7 +1846,7 @@ export function DiskPage() {
                     <div style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {shareTarget.name}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)', marginTop: 2 }}>
                       {shareTarget.type === 'folder' ? '文件夹' : formatBytes(shareTarget.size)}
                     </div>
                   </div>
@@ -2722,10 +1855,10 @@ export function DiskPage() {
 
               {/* 对外分享链接 Section */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>对外分享链接：</span>
+                <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>对外分享链接：</span>
 
                 {shareLinkLoading ? (
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', padding: '4px 0' }}>正在检查已有分享链接…</div>
+                  <div style={{ fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)', padding: '4px 0' }}>正在检查已有分享链接…</div>
                 ) : shareLink ? (
                   <>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -2733,7 +1866,7 @@ export function DiskPage() {
                         type="text"
                         readOnly
                         value={buildShareUrl(shareLink.code)}
-                        style={{ flex: 1, minWidth: 180, fontSize: '12px', background: 'var(--hover)' }}
+                        style={{ flex: 1, minWidth: 180, fontSize: '12px', background: 'var(--md-sys-color-surface-container-high)' }}
                       />
                       <button className="btn btn-sm" onClick={() => handleCopyLink(buildShareUrl(shareLink.code))}>复制</button>
                       <button className="btn btn-sm btn-secondary" onClick={() => setShowShareQr(v => !v)}>二维码</button>
@@ -2751,7 +1884,7 @@ export function DiskPage() {
                       >
                         取消分享
                       </button>
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>拥有此链接的任何人可浏览或转存，链接可随时失效</span>
+                      <span style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)' }}>拥有此链接的任何人可浏览或转存，链接可随时失效</span>
                     </div>
                   </>
                 ) : (
@@ -2759,7 +1892,7 @@ export function DiskPage() {
                     <button className="btn btn-sm" disabled={creatingShare} onClick={() => void createShareLink()}>
                       {creatingShare ? '生成中…' : '创建分享链接'}
                     </button>
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)' }}>
                       {shareTarget?.type === 'folder' ? '分享整个文件夹' : '分享此文件'}给任何人，随时可取消
                     </span>
                   </div>
@@ -2768,8 +1901,8 @@ export function DiskPage() {
 
               {/* Share to friend section */}
               {friends.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '14px', borderRadius: 'var(--md-sys-shape-corner-large)', background: 'var(--md-sys-color-surface-container)' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--md-sys-color-on-surface-variant)' }}>
                     发给好友（{shareTarget?.type === 'folder' ? '对方可完整转存整个文件夹' : '对方可直接转存'}）：
                   </span>
                   <div style={{ display: 'flex', gap: '8px' }}>
@@ -2788,12 +1921,12 @@ export function DiskPage() {
                   </div>
                 </div>
               ) : (
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', fontSize: '13px', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                <div style={{ padding: '14px', borderRadius: 'var(--md-sys-shape-corner-large)', background: 'var(--md-sys-color-surface-container)', fontSize: '13px', color: 'var(--md-sys-color-on-surface-variant)', textAlign: 'center' }}>
                   您还没有好友，添加好友后即可快捷分享。
                 </div>
               )}
 
-              <div className="modal-actions" style={{ borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '0' }}>
+              <div className="modal-actions" style={{ marginTop: '0' }}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShareTarget(null)}>关闭</button>
               </div>
             </div>
@@ -2808,16 +1941,16 @@ export function DiskPage() {
             <h3 className="modal-title">我的分享</h3>
             <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
               {mySharesLoading ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13, padding: '28px 0' }}>加载中…</div>
+                <div style={{ textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: 13, padding: '28px 0' }}>加载中…</div>
               ) : myShares.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13, padding: '28px 0', lineHeight: 1.8 }}>
+                <div style={{ textAlign: 'center', color: 'var(--md-sys-color-on-surface-variant)', fontSize: 13, padding: '28px 0', lineHeight: 1.8 }}>
                   <FolderOpen size={36} style={{ opacity: 0.5 }} />
                   <div style={{ marginTop: 8 }}>还没有创建任何分享</div>
                   <div style={{ fontSize: 12 }}>在云盘中对文件或文件夹点「分享」按钮即可创建链接</div>
                 </div>
               ) : (
                 myShares.map(share => (
-                  <div key={share.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12 }}>
+                  <div key={share.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--md-sys-color-outline-variant)', borderRadius: 12 }}>
                     {share.type === 'folder' ? (
                       <Folder size={20} className="item-icon folder" />
                     ) : (
@@ -2827,7 +1960,7 @@ export function DiskPage() {
                       <div style={{ fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {share.name}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)', marginTop: 2 }}>
                         {share.type === 'folder' ? '文件夹' : formatBytes(share.size)} · {new Date(share.created_at).toLocaleString()}
                       </div>
                     </div>
@@ -2847,7 +1980,7 @@ export function DiskPage() {
                 ))
               )}
             </div>
-            <div className="modal-actions" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 4 }}>
+            <div className="modal-actions" style={{ marginTop: 4 }}>
               <button className="btn btn-secondary btn-sm" onClick={() => setSharesOpen(false)}>关闭</button>
             </div>
           </div>
@@ -2951,12 +2084,12 @@ export function DiskPage() {
       <AnimatedPortal isOpen={!!showFolderSelector}>
         <div className="modal-overlay" onClick={() => { setShowFolderSelector(null); setSingleActionItem(null); }}>
           <div className="modal-content" style={{ width: '460px', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px', margin: 0 }}>
+            <h3 className="modal-title" style={{ margin: 0 }}>
               {showFolderSelector === 'move' ? '选择移动目标目录' : '选择复制目标目录'}
             </h3>
-            
+
             {/* Modal breadcrumbs */}
-            <div className="breadcrumbs" style={{ padding: '12px 0', borderBottom: '1px solid var(--border-light)', overflowX: 'auto', flexShrink: 0 }}>
+            <div className="breadcrumbs" style={{ padding: '10px 12px', borderRadius: 'var(--md-sys-shape-corner-medium)', background: 'var(--md-sys-color-surface-container)', overflowX: 'auto', flexShrink: 0 }}>
               <span
                 className="breadcrumb-item"
                 style={{ fontSize: '13px' }}
@@ -2980,7 +2113,7 @@ export function DiskPage() {
             {/* Folder list block */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '12px 0', minHeight: '180px', maxHeight: '300px' }}>
               {selectorItems.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--text-secondary)', fontSize: '13px' }}>
+                <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '13px' }}>
                   此目录下暂无可用子文件夹
                 </div>
               ) : (
@@ -2998,18 +2131,18 @@ export function DiskPage() {
                       fontSize: '13.5px',
                       transition: 'background 0.2s'
                     }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
+                    onMouseEnter={e => e.currentTarget.style.background = 'var(--md-sys-color-surface-container-high)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    <Folder size={20} className="item-icon folder" style={{ color: 'var(--brand-yellow)' }} />
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{folder.name}</span>
+                    <Folder size={20} className="item-icon folder" style={{ color: 'var(--md-sys-color-tertiary)' }} />
+                    <span style={{ fontWeight: 500, color: 'var(--md-sys-color-on-surface)' }}>{folder.name}</span>
                   </div>
                 ))
               )}
             </div>
 
             {/* Modal actions */}
-            <div className="modal-actions" style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', margin: 0, flexShrink: 0 }}>
+            <div className="modal-actions" style={{ margin: 0, flexShrink: 0 }}>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setShowFolderSelector(null); setSingleActionItem(null); }}>
                 取消
               </button>

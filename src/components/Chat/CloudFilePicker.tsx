@@ -138,170 +138,127 @@ export default function CloudFilePicker({ isOpen, onClose, onSelect }: CloudFile
 
   return (
     <AnimatedPortal isOpen={isOpen}>
-    <div className="modal-overlay" onClick={onClose} style={{
-      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-      backdropFilter: 'blur(4px)', display: 'flex',
-      alignItems: 'center', justifyContent: 'center', zIndex: 2000,
-      animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div className="modal-card" onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg-card)', border: '1px solid var(--border)',
-        borderRadius: 'var(--radius)', width: '520px', maxWidth: '90%',
-        maxHeight: '80vh', display: 'flex', flexDirection: 'column',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-        animation: 'slideUp 0.2s ease-out'
-      }}>
-        <div className="modal-header" style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px', borderBottom: '1px solid var(--border)'
-        }}>
-          <span className="modal-title" style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text)' }}>
-            从云盘选择文件
-          </span>
-          <button className="modal-close-btn" onClick={onClose} style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'var(--text-dim)', padding: '4px'
-          }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
+      <div className="dialog-overlay" onClick={onClose}>
+        <div
+          className="dialog cfp-dialog"
+          onClick={e => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-label="从云盘选择文件"
+        >
+          <div className="dialog__header">
+            <span className="dialog__title">从云盘选择文件</span>
+            <button type="button" className="icon-btn" aria-label="关闭" onClick={onClose}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
 
-        <div style={{
-          padding: '10px 18px', display: 'flex', alignItems: 'center', gap: '6px',
-          fontSize: '13px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)',
-          flexShrink: 0, overflowX: 'auto'
-        }}>
-          <span
-            onClick={() => handleBreadcrumb(-1)}
-            style={{ cursor: 'pointer', fontWeight: currentFolderId === null ? 600 : 400, color: 'var(--text)', whiteSpace: 'nowrap' }}
-          >
-            根目录
-          </span>
-          {breadcrumbs.map((crumb, i) => (
-            <span key={crumb.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
-              <span style={{ color: 'var(--text-dim)' }}>/</span>
-              <span
-                onClick={() => handleBreadcrumb(i)}
-                style={{ cursor: 'pointer', fontWeight: currentFolderId === crumb.id ? 600 : 400, color: 'var(--text)' }}
-              >
-                {crumb.name}
-              </span>
-            </span>
-          ))}
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', minHeight: '200px' }}>
-          {loading ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '200px', color: 'var(--text-dim)', fontSize: '13px' }}>
-              加载中...
-            </div>
-          ) : items.length === 0 ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '200px', color: 'var(--text-dim)', fontSize: '13px' }}>
-              暂无文件
-            </div>
-          ) : (
-            <div style={{ padding: '4px 0' }}>
-              {items.map(item => (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    if (item.type === 'folder') {
-                      handleNavigate(item.id);
-                    } else {
-                      toggleSelect(item.id);
-                    }
-                  }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '10px',
-                    padding: '10px 18px', cursor: 'pointer',
-                    background: selectedIds.has(item.id) ? 'var(--hover)' : 'transparent',
-                    borderLeft: selectedIds.has(item.id) ? '2px solid var(--brand-blue)' : '2px solid transparent',
-                    transition: 'background 0.15s',
-                    fontSize: '13px'
-                  }}
-                  onMouseEnter={e => { if (!selectedIds.has(item.id)) e.currentTarget.style.background = 'var(--hover)'; }}
-                  onMouseLeave={e => { if (!selectedIds.has(item.id)) e.currentTarget.style.background = 'transparent'; }}
+          <div className="cfp-crumbs">
+            <button
+              type="button"
+              className={`cfp-crumb ${currentFolderId === null ? 'is-current' : ''}`}
+              onClick={() => handleBreadcrumb(-1)}
+            >
+              根目录
+            </button>
+            {breadcrumbs.map((crumb, i) => (
+              <span key={crumb.id} className="cfp-crumb-wrap">
+                <span className="cfp-crumb-sep">/</span>
+                <button
+                  type="button"
+                  className={`cfp-crumb ${currentFolderId === crumb.id ? 'is-current' : ''}`}
+                  onClick={() => handleBreadcrumb(i)}
                 >
-                  <div style={{ flexShrink: 0, color: item.type === 'folder' ? 'var(--brand-yellow)' : 'var(--brand-blue)', display: 'flex' }}>
-                    {item.type === 'folder' ? (
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-                      </svg>
-                    ) : getFileIcon(item.name)}
-                  </div>
-                  <div style={{ flex: 1, overflow: 'hidden' }}>
-                    <div style={{ fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.name}
-                    </div>
-                    {item.type === 'file' && (
-                      <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '1px' }}>
-                        {formatBytes(item.size)}
-                      </div>
-                    )}
-                  </div>
-                  {item.type === 'file' && (
-                    <div
-                      onClick={e => { e.stopPropagation(); toggleSelect(item.id); }}
-                      style={{
-                        width: '18px', height: '18px', borderRadius: '3px', border: '1.5px solid var(--border)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                        background: selectedIds.has(item.id) ? 'var(--brand-blue)' : 'transparent',
-                        borderColor: selectedIds.has(item.id) ? 'var(--brand-blue)' : 'var(--border)',
-                        transition: 'all 0.15s', cursor: 'pointer'
-                      }}
+                  {crumb.name}
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <div className="dialog__body cfp-body">
+            {loading ? (
+              <div className="cfp-hint">加载中…</div>
+            ) : items.length === 0 ? (
+              <div className="cfp-hint">暂无文件</div>
+            ) : (
+              items.map(item => {
+                const selected = selectedIds.has(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`list-item ${selected ? 'list-item--selected' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (item.type === 'folder') {
+                        handleNavigate(item.id);
+                      } else {
+                        toggleSelect(item.id);
+                      }
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (item.type === 'folder') {
+                          handleNavigate(item.id);
+                        } else {
+                          toggleSelect(item.id);
+                        }
+                      }
+                    }}
+                  >
+                    <span
+                      className={`list-item__leading ${item.type === 'folder' ? 'cfp-icon-folder' : 'cfp-icon-file'}`}
                     >
-                      {selectedIds.has(item.id) && (
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-                          <polyline points="20 6 9 17 4 12"/>
+                      {item.type === 'folder' ? (
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
                         </svg>
+                      ) : getFileIcon(item.name)}
+                    </span>
+                    <div className="list-item__body">
+                      <span className="list-item__title truncate">{item.name}</span>
+                      {item.type === 'file' && (
+                        <span className="list-item__subtitle tabular">{formatBytes(item.size)}</span>
                       )}
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                    {item.type === 'file' && (
+                      <span
+                        className={`cfp-check ${selected ? 'is-on' : ''}`}
+                        role="checkbox"
+                        aria-checked={selected}
+                        onClick={e => { e.stopPropagation(); toggleSelect(item.id); }}
+                      >
+                        {selected && (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                            <polyline points="20 6 9 17 4 12"/>
+                          </svg>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
 
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '12px 18px', borderTop: '1px solid var(--border)',
-          flexShrink: 0
-        }}>
-          <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-            {selectedIds.size > 0 ? `已选 ${selectedIds.size} 个文件` : '请选择文件'}
-          </span>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              onClick={onClose}
-              style={{
-                padding: '7px 16px', borderRadius: '6px', border: '1px solid var(--border)',
-                background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer',
-                fontSize: '13px', fontWeight: 500
-              }}
-            >
-              取消
-            </button>
-            <button
-              onClick={handleConfirm}
-              disabled={selectedIds.size === 0}
-              style={{
-                padding: '7px 16px', borderRadius: '6px', border: 'none',
-                background: selectedIds.size > 0 ? 'var(--brand-blue)' : 'var(--border)',
-                color: selectedIds.size > 0 ? '#fff' : 'var(--text-dim)',
-                cursor: selectedIds.size > 0 ? 'pointer' : 'not-allowed',
-                fontSize: '13px', fontWeight: 600
-              }}
-            >
-              确定
-            </button>
+          <div className="dialog__actions cfp-actions">
+            <span className="cfp-count tabular">
+              {selectedIds.size > 0 ? `已选 ${selectedIds.size} 个文件` : '请选择文件'}
+            </span>
+            <div className="row row--end">
+              <button type="button" className="btn btn-text" onClick={onClose}>
+                取消
+              </button>
+              <button type="button" className="btn" onClick={handleConfirm} disabled={selectedIds.size === 0}>
+                确定
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
     </AnimatedPortal>
   );
 }

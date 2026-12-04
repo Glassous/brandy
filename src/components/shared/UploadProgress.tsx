@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import '../../styles/auth.css';
 
 interface UploadProgressProps {
   fileName: string;
@@ -38,7 +39,7 @@ export function UploadProgress({
     switch (status) {
       case 'completed': return 'var(--brand-green, #4CAF50)';
       case 'error': return 'var(--badge-unread, #E87A5E)';
-      default: return 'var(--brand-blue)';
+      default: return 'var(--md-sys-color-primary)';
     }
   };
 
@@ -64,117 +65,6 @@ export function UploadProgress({
 
   return (
     <div className="upload-progress-container">
-      <style>{`
-        .upload-progress-container {
-          background: var(--md-sys-color-surface-container-low);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-large);
-          padding: 14px;
-          margin-top: 12px;
-          animation: slideIn var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-emphasized-decelerate);
-        }
-
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .upload-progress-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 8px;
-        }
-
-        .upload-file-icon {
-          color: var(--brand-blue);
-          flex-shrink: 0;
-        }
-
-        .upload-file-name {
-          flex: 1;
-          font-size: 13px;
-          font-weight: 500;
-          color: var(--text-primary);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .upload-status-icon {
-          flex-shrink: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 20px;
-          height: 20px;
-        }
-
-        .upload-progress-bar-container {
-          height: 8px;
-          width: 100%;
-          background: var(--md-sys-color-surface-container-high);
-          border-radius: var(--md-sys-shape-corner-full);
-          overflow: hidden;
-          margin-bottom: 8px;
-        }
-
-        .upload-progress-bar-fill {
-          height: 100%;
-          transition: width var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-standard);
-          border-radius: var(--md-sys-shape-corner-full);
-          background: var(--md-sys-color-primary);
-        }
-
-        .upload-progress-bar-fill.completed {
-          background: var(--brand-green, #4CAF50);
-        }
-
-        .upload-progress-bar-fill.error {
-          background: var(--badge-unread, #E87A5E);
-        }
-
-        .upload-progress-footer {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-
-        .upload-progress-text {
-          font-size: 12px;
-          color: var(--text-secondary);
-        }
-
-        .upload-cancel-btn {
-          background: none;
-          border: none;
-          cursor: pointer;
-          font-size: 12px;
-          color: var(--text-secondary);
-          padding: 2px 6px;
-          border-radius: 4px;
-          transition: all 0.2s;
-        }
-
-        .upload-cancel-btn:hover {
-          background: var(--hover);
-          color: var(--text-primary);
-        }
-
-        .upload-error-message {
-          font-size: 12px;
-          color: var(--badge-unread, #E87A5E);
-          margin-top: 4px;
-        }
-      `}</style>
 
       <div className="upload-progress-header">
         <svg className="upload-file-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

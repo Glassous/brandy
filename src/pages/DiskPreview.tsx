@@ -1,3 +1,4 @@
+import '../styles/disk.css';
 import { useEffect, useMemo, useCallback, useState } from 'react';
 import type { DiskItem } from './DiskPage';
 import {
@@ -84,242 +85,6 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
 
   return (
     <div className="disk-preview-root">
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .disk-preview-root {
-          display: flex;
-          flex-direction: column;
-          height: 100%;
-          width: 100%;
-          background: var(--bg-paper);
-        }
-        .dp-bar {
-          display: flex;
-          align-items: center;
-          height: 64px;
-          padding: 0 16px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          gap: 12px;
-          flex-shrink: 0;
-          background: var(--md-sys-color-surface);
-        }
-        .dp-bar-back {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          min-height: 40px;
-          padding: 8px 16px;
-          font: var(--md-sys-typescale-label-large);
-          border: 1px solid var(--md-sys-color-outline);
-          border-radius: var(--md-sys-shape-corner-full);
-          background: transparent;
-          color: var(--md-sys-color-primary);
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects);
-          white-space: nowrap;
-        }
-        .dp-bar-back:hover {
-          background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
-        }
-        .dp-bar-info {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex: 1;
-          min-width: 0;
-          color: var(--md-sys-color-on-surface-variant);
-        }
-        .dp-bar-name {
-          color: var(--md-sys-color-on-surface);
-          font: var(--md-sys-typescale-title-medium);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .dp-bar-sep {
-          color: var(--md-sys-color-outline);
-          font-size: 12px;
-        }
-        .dp-bar-size {
-          font: var(--md-sys-typescale-label-medium);
-          white-space: nowrap;
-          flex-shrink: 0;
-        }
-        .dp-bar-actions {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-shrink: 0;
-        }
-        .dp-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          min-height: 40px;
-          padding: 8px 16px;
-          border-radius: var(--md-sys-shape-corner-full);
-          font: var(--md-sys-typescale-label-large);
-          cursor: pointer;
-          border: none;
-          background: var(--md-sys-color-surface-container-high);
-          color: var(--md-sys-color-on-surface);
-          transition: background-color var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
-          white-space: nowrap;
-          text-decoration: none;
-          line-height: 1;
-        }
-        .dp-btn:hover { background: var(--md-sys-color-surface-container-highest); }
-        .dp-btn:active { transform: scale(0.97); }
-        .dp-btn-close {
-          width: 40px; height: 40px;
-          border-radius: var(--md-sys-shape-corner-full);
-          border: none;
-          background: var(--md-sys-color-surface-container-high);
-          color: var(--md-sys-color-on-surface-variant);
-          display: flex; align-items: center; justify-content: center;
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects);
-        }
-        .dp-btn-close:hover { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
-        .dp-stage {
-          flex: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-          overflow: hidden;
-          padding: 24px 80px;
-          background: var(--md-sys-color-surface-container-low);
-        }
-        .dp-media-wrap {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          max-width: 100%;
-          max-height: 100%;
-        }
-        .dp-img {
-          max-width: 100%;
-          max-height: calc(100vh - 250px);
-          border-radius: var(--md-sys-shape-corner-medium);
-          display: block;
-          object-fit: contain;
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .dp-video {
-          max-width: 100%;
-          max-height: calc(100vh - 250px);
-          border-radius: var(--md-sys-shape-corner-medium);
-          display: block;
-          box-shadow: var(--md-sys-elevation-2);
-        }
-        .dp-audio-card {
-          background: var(--md-sys-color-surface-container-lowest);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          padding: 36px 48px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
-          min-width: 320px;
-          max-width: 440px;
-        }
-        .dp-audio-icon {
-          width: 72px; height: 72px;
-          border-radius: var(--md-sys-shape-corner-large);
-          background: var(--md-sys-color-primary-container);
-          display: flex; align-items: center; justify-content: center;
-          color: var(--md-sys-color-on-primary-container);
-        }
-        .dp-card-name {
-          font: var(--md-sys-typescale-title-medium);
-          color: var(--md-sys-color-on-surface);
-          text-align: center;
-          word-break: break-all;
-          max-width: 100%;
-        }
-        .dp-card-size {
-          font: var(--md-sys-typescale-body-small);
-          color: var(--md-sys-color-on-surface-variant);
-        }
-        .dp-audio-player {
-          width: 100%;
-          margin-top: 4px;
-        }
-        .dp-other-card {
-          background: var(--md-sys-color-surface-container-lowest);
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          padding: 40px 52px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 14px;
-          min-width: 300px;
-          max-width: 440px;
-        }
-        .dp-other-icon {
-          width: 72px; height: 72px;
-          border-radius: var(--md-sys-shape-corner-large);
-          background: var(--md-sys-color-primary-container);
-          display: flex; align-items: center; justify-content: center;
-          color: var(--md-sys-color-on-primary-container);
-        }
-        .dp-nav {
-          position: absolute;
-          top: 50%;
-          transform: translateY(-50%);
-          width: 48px; height: 48px;
-          border-radius: var(--md-sys-shape-corner-full);
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          color: var(--md-sys-color-on-surface);
-          font-size: 20px;
-          display: flex; align-items: center; justify-content: center;
-          cursor: pointer;
-          transition: background-color var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-expressive-spatial-fast);
-          user-select: none;
-          box-shadow: var(--md-sys-elevation-1);
-        }
-        .dp-nav:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
-        .dp-nav:active:not(:disabled) { transform: translateY(-50%) scale(0.92); }
-        .dp-nav:disabled { opacity: 0.2; cursor: default; pointer-events: none; }
-        .dp-nav-prev { left: 16px; }
-        .dp-nav-next { right: 16px; }
-        .dp-footer {
-          height: 48px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          border-top: 1px solid var(--md-sys-color-outline-variant);
-          background: var(--md-sys-color-surface);
-        }
-        .dp-counter {
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-label-medium);
-          font-variant-numeric: tabular-nums;
-        }
-        @media (max-width: 1023px) {
-          .dp-bar-back span { display: none; }
-          .dp-btn span { display: none; }
-        }
-        @media (max-width: 768px) {
-          .dp-stage { padding: 12px 44px; }
-          .dp-bar { padding: 0 12px; gap: 8px; }
-          .dp-bar-back { padding: 6px 8px; }
-          .dp-nav { width: 32px; height: 32px; font-size: 16px; }
-          .dp-nav-prev { left: 8px; }
-          .dp-nav-next { right: 8px; }
-          .dp-audio-card { padding: 24px 20px; min-width: 260px; }
-          .dp-other-card { padding: 24px 20px; min-width: 240px; }
-          .dp-bar-name { font-size: 13px; }
-        }
-      `}</style>
 
       {/* Top Bar */}
       <div className="dp-bar">
@@ -382,7 +147,7 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
           {fileType === 'other' && isText && (
             <div style={{ width: '90vw', height: 'calc(100vh - 160px)', maxWidth: '1000px', display: 'flex', flexDirection: 'column' }}>
               {loadingText && (
-                <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '10px' }}>
+                <div style={{ color: 'var(--md-sys-color-on-surface-variant)', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '10px' }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
                     <circle cx="12" cy="12" r="10" strokeDasharray="30 30" />
                   </svg>
@@ -403,14 +168,14 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
                         <button
                           className={`dp-btn ${htmlMode === 'preview' ? 'active' : ''}`}
                           onClick={() => setHtmlMode('preview')}
-                          style={{ padding: '4px 10px', fontSize: '11px', background: htmlMode === 'preview' ? 'var(--hover)' : 'var(--bg-card)' }}
+                          style={{ padding: '4px 10px', fontSize: '11px', background: htmlMode === 'preview' ? 'var(--md-sys-color-surface-container-high)' : 'var(--md-sys-color-surface-container-lowest)' }}
                         >
                           网页预览
                         </button>
                         <button
                           className={`dp-btn ${htmlMode === 'code' ? 'active' : ''}`}
                           onClick={() => setHtmlMode('code')}
-                          style={{ padding: '4px 10px', fontSize: '11px', background: htmlMode === 'code' ? 'var(--hover)' : 'var(--bg-card)' }}
+                          style={{ padding: '4px 10px', fontSize: '11px', background: htmlMode === 'code' ? 'var(--md-sys-color-surface-container-high)' : 'var(--md-sys-color-surface-container-lowest)' }}
                         >
                           HTML 源码
                         </button>
@@ -435,7 +200,7 @@ export default function DiskPreview({ file, fileList, currentIndex, onClose, onC
                     </div>
                   )}
                   {(ext === 'md' || ext === 'markdown') && (
-                    <div style={{ height: '100%', width: '100%', overflow: 'auto', background: 'var(--bg-card)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                    <div style={{ height: '100%', width: '100%', overflow: 'auto', background: 'var(--md-sys-color-surface-container-lowest)', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)' }}>
                       <MarkdownPreview content={textContent} />
                     </div>
                   )}

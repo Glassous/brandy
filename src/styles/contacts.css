@@ -1,0 +1,199 @@
+/* ==========================================================================
+   联系人 / 添加好友 —— 页面级视觉层（MD3E · 无框色阶层次）
+   依赖 src/index.css 的 token 与原语（.pane/.page__inner/.list/.card/.btn/...）
+   约定：无分割线；只用 --md-sys-* token 与 color-mix() 状态层；类名 ct- 前缀
+   ========================================================================== */
+
+/* ---------- 页面外壳（画布 = surface） ---------- */
+.ct-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--md-sys-color-surface);
+}
+
+/* ---------- 顶栏左侧：返回 + 标题 ---------- */
+.ct-head-start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ct-head-start a { text-decoration: none; }
+
+/* ---------- 滚动区（A-Z 索引的定位上下文） ---------- */
+.ct-scroll { position: relative; }
+.ct-scroll--index .page__inner { padding-right: 36px; }
+
+/* ---------- 联系人字母分组（组内无线，靠整组一个底） ---------- */
+.ct-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scroll-margin-top: 8px;
+}
+.ct-group__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 12px;
+  background: var(--md-sys-color-surface);
+}
+.ct-group__head .section-header__title { color: var(--md-sys-color-primary); }
+
+/* ---------- 底部计数 ---------- */
+.ct-footer {
+  padding: 8px 16px 4px;
+  text-align: center;
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---------- A-Z 索引 ---------- */
+.ct-az {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 2px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container) 82%, transparent);
+  backdrop-filter: blur(8px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ct-az__letter {
+  width: 18px;
+  padding: 1px 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  font: var(--md-sys-typescale-label-small);
+  line-height: 1.4;
+  text-align: center;
+  color: var(--md-sys-color-primary);
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short2)
+    var(--md-sys-motion-easing-standard);
+}
+.ct-az__letter:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+.ct-az__letter:active {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.ct-az__letter.is-disabled {
+  color: var(--md-sys-color-outline-variant);
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ---------- 带尾部操作的列表（好友申请 / 搜索结果） ---------- */
+.ct-list--actions .list-item { cursor: default; }
+.ct-list--actions .list-item__trailing { gap: 8px; }
+
+/* ---------- 资料详情 ---------- */
+.ct-inner--narrow {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.ct-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.ct-profile__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ct-status {
+  margin: 0;
+  max-width: 320px;
+  padding: 12px 18px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-medium);
+  line-height: 1.45;
+  text-align: center;
+  word-break: break-word;
+}
+.ct-profile .kv-card { background: var(--md-sys-color-surface-container-high); }
+.ct-link {
+  color: var(--md-sys-color-primary);
+  word-break: break-all;
+}
+.ct-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+}
+.ct-danger-ghost { color: var(--md-sys-color-error); }
+.ct-danger-ghost:hover:not(:disabled) { color: var(--md-sys-color-error); }
+
+/* ---------- 加载态 ---------- */
+.ct-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+/* ---------- 添加好友 ---------- */
+.ct-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.ct-intro__title {
+  font: var(--md-sys-typescale-headline-small-emphasized);
+  color: var(--md-sys-color-on-surface);
+}
+.ct-intro__desc {
+  margin: 0;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.ct-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ct-search .search-field { flex: 1; min-width: 0; }
+
+.ct-rise { animation: md-dialog-in var(--md-sys-motion-spatial) both; }
+.ct-result .list-item { align-items: center; }
+.ct-result .list-item__body { gap: 4px; }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 768px) {
+  .ct-scroll--index .page__inner { padding-right: 28px; }
+  .ct-az { right: 2px; }
+  .ct-az__letter { width: 16px; }
+  .ct-list--actions .list-item { flex-wrap: wrap; row-gap: 8px; }
+  .ct-list--actions .list-item__trailing {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .ct-actions { max-width: none; }
+  .ct-search { flex-wrap: wrap; }
+  .ct-search .btn { flex: 1 1 auto; }
+}

@@ -140,28 +140,27 @@ export function MarkdownPreview({ content }: { content: string }) {
           height: 100%;
           overflow-y: auto;
           text-align: left;
-          color: var(--text-primary, #ffffff);
+          color: var(--md-sys-color-on-surface);
           line-height: 1.6;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+          font-family: var(--md-sys-typeface-plain);
         }
-        .markdown-body h1, .markdown-body h2, .markdown-body h3, 
+        .markdown-body h1, .markdown-body h2, .markdown-body h3,
         .markdown-preview-container h1, .markdown-preview-container h2, .markdown-preview-container h3 {
-          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
           padding-bottom: 0.3em;
           margin-top: 24px;
           margin-bottom: 16px;
           font-weight: 600;
-          color: var(--text-primary, #ffffff);
+          color: var(--md-sys-color-on-surface);
         }
         .markdown-preview-container h1 { font-size: 1.8em; }
         .markdown-preview-container h2 { font-size: 1.4em; }
         .markdown-preview-container h3 { font-size: 1.2em; }
-        .markdown-preview-container p { margin-top: 0; margin-bottom: 16px; color: var(--text-secondary, rgba(255,255,255,0.7)); }
+        .markdown-preview-container p { margin-top: 0; margin-bottom: 16px; color: var(--md-sys-color-on-surface); }
         .markdown-preview-container code {
           padding: 0.2em 0.4em;
           margin: 0;
           font-size: 85%;
-          background-color: rgba(255, 255, 255, 0.1);
+          background-color: var(--md-sys-color-surface-container-high);
           border-radius: 6px;
           font-family: monospace;
         }
@@ -170,9 +169,8 @@ export function MarkdownPreview({ content }: { content: string }) {
           overflow: auto;
           font-size: 85%;
           line-height: 1.45;
-          background-color: rgba(0, 0, 0, 0.3);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 6px;
+          background-color: var(--md-sys-color-surface-container);
+          border-radius: var(--md-sys-shape-corner-medium);
           margin-bottom: 16px;
         }
         .markdown-preview-container pre code {
@@ -184,14 +182,14 @@ export function MarkdownPreview({ content }: { content: string }) {
           padding-left: 2em;
           margin-top: 0;
           margin-bottom: 16px;
-          color: var(--text-secondary, rgba(255,255,255,0.7));
+          color: var(--md-sys-color-on-surface);
         }
         .markdown-preview-container blockquote {
-          padding: 0 1em;
-          color: var(--text-secondary, rgba(255,255,255,0.6));
-          border-left: 0.25em solid #3182ce;
+          padding: 10px 16px;
+          color: var(--md-sys-color-on-surface-variant);
+          border-radius: var(--md-sys-shape-corner-medium);
           margin: 0 0 16px 0;
-          background: rgba(255, 255, 255, 0.02);
+          background: var(--md-sys-color-surface-container-low);
         }
         .markdown-preview-container table {
           border-spacing: 0;
@@ -200,17 +198,17 @@ export function MarkdownPreview({ content }: { content: string }) {
           margin-bottom: 16px;
           width: 100%;
           overflow: auto;
+          border-radius: var(--md-sys-shape-corner-medium);
         }
         .markdown-preview-container table th {
           font-weight: 600;
-          background-color: rgba(255, 255, 255, 0.08);
+          background-color: var(--md-sys-color-surface-container);
         }
         .markdown-preview-container table th, .markdown-preview-container table td {
-          border: 1px solid rgba(255, 255, 255, 0.15);
-          padding: 6px 13px;
+          padding: 8px 13px;
         }
         .markdown-preview-container table tr:nth-child(2n) {
-          background-color: rgba(255, 255, 255, 0.03);
+          background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, transparent);
         }
       `}</style>
       <div dangerouslySetInnerHTML={{ __html: html }} />
@@ -223,7 +221,7 @@ export function CSVPreview({ content }: { content: string }) {
   const data = useMemo(() => parseCSV(content), [content]);
 
   if (data.length === 0) {
-    return <div style={{ color: 'var(--text-secondary)', padding: '20px' }}>空 CSV 文件</div>;
+    return <div style={{ color: 'var(--md-sys-color-on-surface-variant)', padding: '20px' }}>空 CSV 文件</div>;
   }
 
   const headers = data[0];
@@ -237,40 +235,38 @@ export function CSVPreview({ content }: { content: string }) {
           height: 100%;
           overflow: auto;
           padding: 16px;
-          background: var(--bg-card, #121212);
-          border-radius: 8px;
+          background: var(--md-sys-color-surface);
+          border-radius: var(--md-sys-shape-corner-medium);
         }
         .csv-table {
           width: 100%;
           border-collapse: collapse;
           font-size: 13px;
-          color: var(--text-primary, #ffffff);
+          color: var(--md-sys-color-on-surface);
           text-align: left;
         }
         .csv-table th {
-          background: var(--hover, rgba(255, 255, 255, 0.08));
-          color: var(--text-primary, #ffffff);
+          background: var(--md-sys-color-surface-container);
+          color: var(--md-sys-color-on-surface);
           font-weight: 600;
           padding: 10px 14px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
           position: sticky;
           top: 0;
           z-index: 1;
         }
         .csv-table td {
           padding: 8px 14px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+          color: var(--md-sys-color-on-surface-variant);
           white-space: nowrap;
           max-width: 300px;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .csv-table tr:nth-child(even) {
-          background: rgba(255, 255, 255, 0.02);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, transparent);
         }
         .csv-table tr:hover {
-          background: rgba(255, 255, 255, 0.05);
+          background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
         }
       `}</style>
       <table className="csv-table">

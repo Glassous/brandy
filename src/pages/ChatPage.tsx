@@ -1,4 +1,5 @@
 import { useMemo, useCallback, useState, useEffect } from 'react';
+import { Search, UserPlus, MessageSquareDashed } from 'lucide-react';
 import { useApp, type ChatSession } from '../contexts/AppContext';
 import { ChatList } from '../components/Chat/ChatList';
 import { ChatRoom } from '../components/Chat/ChatRoom';
@@ -6,6 +7,7 @@ import { Avatar } from '../components/shared/Avatar';
 import { CloseIcon } from '../components/shared/Icons';
 import { AnimatedPortal } from '../components/shared/AnimatedPortal';
 import { API_BASE } from '../config';
+
 export function ChatPage() {
   const {
     chats,
@@ -194,293 +196,54 @@ export function ChatPage() {
   };
 
   return (
-    <div className={`chat-page-container ${activeChatFriendId ? 'has-active-chat' : ''}`}>
-      <style>{`
-        .chat-page-container {
-          display: flex;
-          height: 100%;
-          width: 100%;
-          background: var(--md-sys-color-surface);
-          overflow: hidden;
-        }
-        .chat-sidebar {
-          width: 348px;
-          height: 100%;
-          border-right: 1px solid var(--md-sys-color-outline-variant);
-          display: flex;
-          flex-direction: column;
-          flex-shrink: 0;
-          background: var(--md-sys-color-surface);
-        }
-        .chat-header {
-          display: flex;
-          align-items: center;
-          height: 56px;
-          padding: 0 12px 0 16px;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          flex-shrink: 0;
-          background: var(--md-sys-color-surface);
-        }
-        .chat-header-title {
-          font: var(--md-sys-typescale-title-large);
-          color: var(--md-sys-color-on-surface);
-        }
-        .create-group-btn {
-          background: none;
-          border: none;
-          color: var(--md-sys-color-on-surface-variant);
-          padding: 8px;
-          border-radius: var(--md-sys-shape-corner-full);
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color var(--md-sys-motion-effects),
-            color var(--md-sys-motion-effects),
-            transform var(--md-sys-motion-duration-short3)
-              var(--md-sys-motion-easing-expressive-spatial-fast);
-        }
-        .create-group-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-          color: var(--md-sys-color-primary);
-        }
-        .create-group-btn:active { transform: scale(0.9); }
-        .chat-sidebar-list {
-          flex: 1;
-          overflow-y: auto;
-        }
-        .chat-content-pane {
-          flex: 1;
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          background: var(--md-sys-color-surface-container-low);
-        }
-        
-        @media (max-width: 768px) {
-          .chat-sidebar {
-            width: 100% !important;
-          }
-          .chat-page-container.has-active-chat .chat-sidebar {
-            display: none !important;
-          }
-          .chat-page-container:not(.has-active-chat) .chat-content-pane {
-            display: none !important;
-          }
-        }
-
-        .chat-placeholder {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          color: var(--md-sys-color-on-surface-variant);
-          text-align: center;
-          padding: 32px;
-          gap: 12px;
-          background: var(--md-sys-color-surface-container-low);
-          user-select: none;
-        }
-        .chat-placeholder-icon {
-          width: 72px;
-          height: 72px;
-          padding: 18px;
-          box-sizing: content-box;
-          border-radius: var(--md-sys-shape-corner-full);
-          background: var(--md-sys-color-primary-container);
-          color: var(--md-sys-color-on-primary-container);
-          animation: floatAnimation 3.6s var(--md-sys-motion-easing-emphasized) infinite;
-        }
-        @keyframes floatAnimation {
-          0%, 100% { transform: translateY(0) rotate(-2deg); }
-          50% { transform: translateY(-10px) rotate(2deg); }
-        }
-        .chat-placeholder-title {
-          font: var(--md-sys-typescale-title-medium);
-          color: var(--md-sys-color-on-surface);
-        }
-        .chat-placeholder-desc {
-          font: var(--md-sys-typescale-body-medium);
-          max-width: 320px;
-          line-height: 1.5;
-        }
-
-        /* M3E dialog */
-        .modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
-          backdrop-filter: blur(6px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 2000;
-          animation: fadeIn var(--md-sys-motion-duration-short4)
-            var(--md-sys-motion-easing-standard);
-        }
-        .modal-card {
-          background: var(--md-sys-color-surface-container-high);
-          border: none;
-          border-radius: var(--md-sys-shape-corner-extra-large);
-          width: 420px;
-          max-width: 90%;
-          max-height: 85vh;
-          display: flex;
-          flex-direction: column;
-          box-shadow: var(--md-sys-elevation-3);
-          animation: slideUp var(--md-sys-motion-duration-medium2)
-            var(--md-sys-motion-easing-expressive-spatial);
-          overflow: hidden;
-        }
-        .modal-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 24px 16px 8px 24px;
-          border-bottom: none;
-          gap: 12px;
-        }
-        .modal-title {
-          font: var(--md-sys-typescale-headline-small);
-          color: var(--md-sys-color-on-surface);
-        }
-        .modal-close-btn {
-          background: none;
-          border: none;
-          color: var(--md-sys-color-on-surface-variant);
-          width: 40px;
-          height: 40px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: var(--md-sys-shape-corner-full);
-          font-size: 24px;
-          cursor: pointer;
-          line-height: 1;
-          transition: background-color var(--md-sys-motion-effects);
-        }
-        .modal-close-btn:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-        }
-        .modal-body {
-          padding: 8px 24px 24px;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-          overflow-y: auto;
-          max-height: 55vh;
-          color: var(--md-sys-color-on-surface-variant);
-          font: var(--md-sys-typescale-body-medium);
-        }
-        .form-group {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-        .form-group label {
-          font: var(--md-sys-typescale-label-large);
-          color: var(--md-sys-color-on-surface-variant);
-        }
-        .form-group input[type="text"] {
-          border-radius: var(--md-sys-shape-corner-small);
-          border: 1px solid var(--md-sys-color-outline);
-          background: var(--md-sys-color-surface-container-lowest);
-          padding: 12px 14px;
-          font: var(--md-sys-typescale-body-medium);
-          color: var(--md-sys-color-on-surface);
-        }
-        .friends-select-list {
-          border: 1px solid var(--md-sys-color-outline-variant);
-          border-radius: var(--md-sys-shape-corner-medium);
-          max-height: 240px;
-          overflow-y: auto;
-          background: var(--md-sys-color-surface-container-lowest);
-        }
-        .friend-select-item {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          min-height: 56px;
-          padding: 10px 14px;
-          cursor: pointer;
-          border-bottom: 1px solid var(--md-sys-color-outline-variant);
-          transition: background-color var(--md-sys-motion-duration-short3)
-            var(--md-sys-motion-easing-standard);
-          color: var(--md-sys-color-on-surface);
-        }
-        .friend-select-item:last-child { border-bottom: none; }
-        .friend-select-item:hover {
-          background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
-        }
-        .friend-select-item.selected {
-          background: var(--md-sys-color-secondary-container);
-          color: var(--md-sys-color-on-secondary-container);
-        }
-        .modal-footer {
-          display: flex;
-          justify-content: flex-end;
-          gap: 8px;
-          padding: 0 24px 24px;
-          border-top: none;
-          background: transparent;
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes slideUp {
-          from { transform: translateY(16px) scale(0.96); opacity: 0; }
-          to { transform: translateY(0) scale(1); opacity: 1; }
-        }
-      `}</style>
-
-      {/* Left Pane: Chat List */}
-      <div className="chat-sidebar">
-        <div className="chat-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-          <span className="chat-header-title">聊天</span>
-          <button className="create-group-btn" onClick={() => setShowCreateGroupModal(true)} title="发起群聊">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-          </button>
+    <div className={`chat-page ${activeChatFriendId ? 'has-active-chat' : ''}`}>
+      {/* 左：会话列表面板（靠色阶差与右侧分离，不画分割线） */}
+      <section className="pane pane--list chat-page__list">
+        <div className="pane__header">
+          <span className="pane__title">聊天</span>
+          <div className="pane__toolbar">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="发起群聊"
+              onClick={() => setShowCreateGroupModal(true)}
+            >
+              <UserPlus />
+            </button>
+          </div>
         </div>
-        
-        {/* Global message search bar */}
-        <div onClick={e => e.stopPropagation()} style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', background: 'var(--bg)', position: 'relative' }}>
-          <input 
-            placeholder="搜索全局消息..." 
-            value={searchQuery}
-            onChange={e => {
-              const val = e.target.value;
-              setSearchQuery(val);
-              handleSearch(val);
-              setShowSearchDropdown(true);
-            }}
-            onFocus={() => setShowSearchDropdown(true)}
-            style={{ width: '100%', padding: '10px 16px', borderRadius: '999px', border: '1px solid transparent', background: 'var(--md-sys-color-surface-container-high)', color: 'var(--md-sys-color-on-surface)', fontSize: '13px', outline: 'none' }}
-          />
-          
+
+        <div className="pane__search" onClick={e => e.stopPropagation()}>
+          <div className="search-field">
+            <Search size={18} />
+            <input
+              placeholder="搜索全局消息…"
+              value={searchQuery}
+              aria-label="搜索全局消息"
+              onChange={e => {
+                const val = e.target.value;
+                setSearchQuery(val);
+                handleSearch(val);
+                setShowSearchDropdown(true);
+              }}
+              onFocus={() => setShowSearchDropdown(true)}
+            />
+          </div>
+
           {showSearchDropdown && searchQuery.trim() && (
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--md-sys-color-surface-container)', border: 'none', borderRadius: '16px', boxShadow: 'var(--md-sys-elevation-2)', zIndex: 1000, maxHeight: '320px', overflowY: 'auto', margin: '6px 12px 0 12px', padding: '4px' }}>
+            <div className="search-dropdown">
               {isSearching ? (
-                <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px' }}>搜索中...</div>
+                <div className="search-dropdown__hint">搜索中…</div>
               ) : searchResults.length === 0 ? (
-                <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '12px' }}>无匹配结果</div>
+                <div className="search-dropdown__hint">无匹配结果</div>
               ) : (
                 searchResults.map((res: any) => {
                   const name = res.is_group ? (res.group_name ?? '未知') : (res.sender_name ?? '未知');
                   const avatar = res.is_group ? (res.group_avatar ?? '') : (res.sender_avatar ?? '');
                   return (
-                    <div 
-                      key={res.id} 
+                    <div
+                      key={res.id}
+                      className="search-result"
                       onClick={() => {
                         const targetId = res.is_group ? res.group_id : (res.sender_id === user?.id ? res.friend_id : res.sender_id);
                         startChat(targetId, res.is_group ? res.group_name : res.sender_name, res.is_group);
@@ -488,18 +251,17 @@ export function ChatPage() {
                         setShowSearchDropdown(false);
                         setSearchQuery('');
                       }}
-                      style={{ display: 'flex', gap: '8px', padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid var(--border-light)', transition: 'background 0.2s' }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--hover)'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
-                      <Avatar name={name} url={avatar} size={28} />
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
-                          <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>{new Date(res.created_at).toLocaleDateString()}</span>
+                      <Avatar name={name} url={avatar} size={32} />
+                      <div className="search-result__body">
+                        <div className="chat-item__top">
+                          <span className="search-result__name truncate">{name}</span>
+                          <span className="search-result__time tabular">
+                            {new Date(res.created_at).toLocaleDateString()}
+                          </span>
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <strong>{res.sender_name ?? '未知'}</strong>: {formatSearchContent(res.content ?? '')}
+                        <div className="search-result__text">
+                          <strong>{res.sender_name ?? '未知'}</strong>：{formatSearchContent(res.content ?? '')}
                         </div>
                       </div>
                     </div>
@@ -510,7 +272,7 @@ export function ChatPage() {
           )}
         </div>
 
-        <div className="chat-sidebar-list">
+        <div className="pane__body">
           <ChatList
             chats={displayedChats}
             remarks={remarks}
@@ -522,10 +284,10 @@ export function ChatPage() {
             onAvatarClick={handleAvatarClick}
           />
         </div>
-      </div>
+      </section>
 
-      {/* Right Pane: Chat Room or Empty State */}
-      <div className="chat-content-pane">
+      {/* 右：聊天窗口或空态 */}
+      <section className="pane pane--plain chat-page__room">
         {activeChat && user ? (
           <ChatRoom
             currentUserId={user.id}
@@ -541,126 +303,169 @@ export function ChatPage() {
             onClearHighlight={() => setHighlightedMessageId(null)}
           />
         ) : (
-          <div className="chat-placeholder">
-            <svg className="chat-placeholder-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a.75.75 0 01-1.074-.765 6 6 0 011.236-4.57 8.249 8.249 0 01-1.122-3.385C4.453 7.444 8.483 3.75 13.5 3.75S21 7.444 21 12z" />
-            </svg>
-            <div className="chat-placeholder-title">
+          <div className="pane-empty">
+            <span className="icon-badge icon-badge--lg">
+              <MessageSquareDashed />
+            </span>
+            <span className="pane-empty__title">
               欢迎回来，{user?.nickname || 'Brandy 用户'}
-            </div>
-            <div className="chat-placeholder-desc">
-              在左侧会话列表中选择一个联系人或群组开始聊天，或者点击侧栏进入“联系人”页面添加好友。
-            </div>
+            </span>
+            <span className="pane-empty__desc">
+              在左侧会话列表中选择一个联系人或群组开始聊天，或者前往「联系人」页面添加好友。
+            </span>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Create Group Modal */}
+      {/* 发起群聊 */}
       <AnimatedPortal isOpen={showCreateGroupModal}>
-        <div className="modal-overlay" onClick={() => setShowCreateGroupModal(false)}>
-          <div className="modal-card" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <span className="modal-title">发起群聊</span>
-              <button className="modal-close-btn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setShowCreateGroupModal(false)}><CloseIcon size={20} /></button>
+        <div className="dialog-overlay" onClick={() => setShowCreateGroupModal(false)}>
+          <div className="dialog" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="发起群聊">
+            <div className="dialog__header">
+              <span className="dialog__title">发起群聊</span>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="关闭"
+                onClick={() => setShowCreateGroupModal(false)}
+              >
+                <CloseIcon size={18} />
+              </button>
             </div>
-            <form onSubmit={handleCreateGroupSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label>群聊名称 (选填)</label>
+
+            <form onSubmit={handleCreateGroupSubmit} style={{ display: 'contents' }}>
+              <div className="dialog__body">
+                <div className="field">
+                  <label className="field-label" htmlFor="group-name">群聊名称（选填）</label>
                   <input
+                    id="group-name"
                     type="text"
                     placeholder="不填则自动使用成员昵称生成"
                     value={groupName}
                     onChange={e => setGroupName(e.target.value)}
                   />
                 </div>
-                <div className="form-group" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  <label>选择成员 ({selectedFriends.length})</label>
-                  <div className="friends-select-list">
+
+                <div className="field">
+                  <span className="field-label">选择成员（{selectedFriends.length}）</span>
+                  <div className="pick-list">
                     {friends.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-dim)' }}>
-                        暂无可选择的好友，请先添加好友。
-                      </div>
+                      <div className="search-dropdown__hint">暂无可选择的好友，请先添加好友。</div>
                     ) : (
-                      friends.map(f => (
-                        <div
-                          key={f.id}
-                          className={`friend-select-item ${selectedFriends.includes(f.id) ? 'selected' : ''}`}
-                          onClick={() => toggleFriendSelection(f.id)}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedFriends.includes(f.id)}
-                            onChange={() => {}} // handled by container click
-                            style={{ pointerEvents: 'none', marginRight: 8 }}
-                          />
-                          <Avatar name={remarks[f.id] || f.nickname} url={f.avatar} size={32} />
-                          <span style={{ fontSize: 13, fontWeight: 500, marginLeft: 8 }}>
-                            {remarks[f.id] || f.nickname} (@{f.username})
-                          </span>
-                        </div>
-                      ))
+                      friends.map(f => {
+                        const selected = selectedFriends.includes(f.id);
+                        return (
+                          <div
+                            key={f.id}
+                            className={`pick-item ${selected ? 'is-selected' : ''}`}
+                            role="checkbox"
+                            aria-checked={selected}
+                            tabIndex={0}
+                            onClick={() => toggleFriendSelection(f.id)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                toggleFriendSelection(f.id);
+                              }
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={() => {}}
+                              tabIndex={-1}
+                              style={{ pointerEvents: 'none' }}
+                            />
+                            <Avatar name={remarks[f.id] || f.nickname} url={f.avatar} size={32} />
+                            <span className="pick-item__name">
+                              {remarks[f.id] || f.nickname}
+                              <span className="pick-item__sub"> @{f.username}</span>
+                            </span>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowCreateGroupModal(false)}>
+
+              <div className="dialog__actions">
+                <button
+                  type="button"
+                  className="btn btn-text"
+                  onClick={() => setShowCreateGroupModal(false)}
+                >
                   取消
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={selectedFriends.length === 0}>
+                <button type="submit" className="btn" disabled={selectedFriends.length === 0}>
                   确定
                 </button>
               </div>
             </form>
           </div>
         </div>
-        </AnimatedPortal>
+      </AnimatedPortal>
 
-      {/* Details Profile / Group Info Modal */}
+      {/* 详细资料 / 群聊资料 */}
       <AnimatedPortal isOpen={!!detailModalSession}>
-        <div className="modal-overlay" onClick={() => setDetailModalSession(null)}>
-          <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '380px' }}>
-            <div className="modal-header">
-              <span className="modal-title">
+        <div className="dialog-overlay" onClick={() => setDetailModalSession(null)}>
+          <div
+            className="dialog dialog--narrow"
+            onClick={e => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={detailModalSession?.is_group ? '群聊资料' : '详细资料'}
+          >
+            <div className="dialog__header">
+              <span className="dialog__title">
                 {detailModalSession?.is_group ? '群聊资料' : '详细资料'}
               </span>
-              <button 
-                className="modal-close-btn" 
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="关闭"
                 onClick={() => setDetailModalSession(null)}
               >
-                <CloseIcon size={20} />
+                <CloseIcon size={18} />
               </button>
             </div>
-            <div className="modal-body" style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center', textAlign: 'center' }}>
+
+            <div className="dialog__body">
               {loadingDetail ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '32px 0' }}>
-                  <div className="spinner" style={{ width: '28px', height: '28px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--brand-blue)', animation: 'spin 0.8s linear infinite' }}></div>
-                  <style>{`
-                    @keyframes spin {
-                      to { transform: rotate(360deg); }
-                    }
-                  `}</style>
-                  <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>正在加载详情...</span>
+                <div className="col" style={{ alignItems: 'center', gap: 12, padding: '32px 0' }}>
+                  <div className="spinner" />
+                  <span className="t-body-small t-on-surface-variant">正在加载详情…</span>
                 </div>
               ) : detailModalSession && detailModalSession.is_group && detailModalGroup ? (
                 <>
-                  <Avatar name={detailModalGroup.name} url={detailModalGroup.avatar} size={72} fontSize={28} />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text)' }}>{detailModalGroup.name}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                      群成员: {detailModalGroup.members?.length || 0} 人
+                  <div className="profile-head">
+                    <Avatar name={detailModalGroup.name} url={detailModalGroup.avatar} size={72} fontSize={28} />
+                    <div className="col" style={{ gap: 4, alignItems: 'center' }}>
+                      <span className="profile-head__name">{detailModalGroup.name}</span>
+                      <span className="profile-head__sub tabular">
+                        群成员 {detailModalGroup.members?.length || 0} 人
+                      </span>
                     </div>
                   </div>
-                  <div style={{ width: '100%', height: '1px', background: 'var(--border)' }} />
-                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', textAlign: 'left', background: 'var(--hover)', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                    <div><strong>群公告：</strong><span style={{ color: detailModalGroup.announcement ? 'var(--text)' : 'var(--text-dim)' }}>{detailModalGroup.announcement || '暂无公告'}</span></div>
-                    <div><strong>创建时间：</strong>{new Date(detailModalGroup.created_at).toLocaleDateString()}</div>
+
+                  <div className="kv-card">
+                    <div className="kv-row">
+                      <span className="kv-row__key">群公告</span>
+                      <span className="kv-row__val">
+                        {detailModalGroup.announcement || '暂无公告'}
+                      </span>
+                    </div>
+                    <div className="kv-row">
+                      <span className="kv-row__key">创建时间</span>
+                      <span className="kv-row__val tabular">
+                        {new Date(detailModalGroup.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
                   </div>
-                  <button 
-                    className="btn btn-primary" 
-                    style={{ width: '100%', borderRadius: '20px', padding: '10px', fontWeight: 'bold', fontSize: '13px', marginTop: '8px' }}
+
+                  <button
+                    type="button"
+                    className="btn btn-block"
                     onClick={() => {
                       startChat(detailModalGroup.id, detailModalGroup.name, true);
                       setDetailModalSession(null);
@@ -671,42 +476,72 @@ export function ChatPage() {
                 </>
               ) : detailModalSession && !detailModalSession.is_group && detailModalUser ? (
                 <>
-                  <Avatar name={remarks[detailModalUser.id] || detailModalUser.nickname || detailModalUser.username} url={detailModalUser.avatar} size={72} fontSize={28} />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text)' }}>
-                      {remarks[detailModalUser.id] || detailModalUser.nickname}
+                  <div className="profile-head">
+                    <Avatar
+                      name={remarks[detailModalUser.id] || detailModalUser.nickname || detailModalUser.username}
+                      url={detailModalUser.avatar}
+                      size={72}
+                      fontSize={28}
+                    />
+                    <div className="col" style={{ gap: 2, alignItems: 'center' }}>
+                      <span className="profile-head__name">
+                        {remarks[detailModalUser.id] || detailModalUser.nickname}
+                      </span>
+                      {remarks[detailModalUser.id] && (
+                        <span className="profile-head__sub">昵称：{detailModalUser.nickname}</span>
+                      )}
+                      <span className="profile-head__sub">@{detailModalUser.username}</span>
                     </div>
-                    {remarks[detailModalUser.id] && (
-                      <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>昵称: {detailModalUser.nickname}</div>
-                    )}
-                    <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>@{detailModalUser.username}</div>
                   </div>
-                  <div style={{ width: '100%', height: '1px', background: 'var(--border)' }} />
-                  <div 
-                    style={{ 
-                      width: '100%', 
-                      fontSize: '13px', 
-                      color: 'var(--text)', 
-                      fontStyle: 'italic', 
-                      background: 'var(--hover)', 
-                      padding: '10px 14px', 
-                      borderRadius: '12px', 
-                      border: '1px solid var(--border)',
-                      wordBreak: 'break-word'
-                    }}
-                  >
-                    {detailModalUser.bio || '开启新的一天！🌟'}
+
+                  <div className="kv-card">
+                    <div className="kv-row">
+                      <span className="kv-row__key">个性签名</span>
+                      <span className="kv-row__val">{detailModalUser.bio || '开启新的一天！🌟'}</span>
+                    </div>
                   </div>
-                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', textAlign: 'left', background: 'var(--hover)', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                    <div><strong>性别：</strong>{detailModalUser.gender || '（保密）'}</div>
-                    <div><strong>生日：</strong>{detailModalUser.birthday || '（未设置）'}</div>
-                    <div><strong>地区：</strong>{[detailModalUser.country, detailModalUser.city].filter(Boolean).join(' - ') || '（未知）'}</div>
-                    <div><strong>网站：</strong>{detailModalUser.website ? <a href={detailModalUser.website} target="_blank" rel="noreferrer" style={{color: 'var(--brand-blue)', wordBreak: 'break-all'}}>{detailModalUser.website}</a> : '（无）'}</div>
-                    <div><strong>职业：</strong>{detailModalUser.job || '（未设置）'}</div>
+
+                  <div className="kv-card">
+                    <div className="kv-row">
+                      <span className="kv-row__key">性别</span>
+                      <span className="kv-row__val">{detailModalUser.gender || '（保密）'}</span>
+                    </div>
+                    <div className="kv-row">
+                      <span className="kv-row__key">生日</span>
+                      <span className="kv-row__val tabular">{detailModalUser.birthday || '（未设置）'}</span>
+                    </div>
+                    <div className="kv-row">
+                      <span className="kv-row__key">地区</span>
+                      <span className="kv-row__val">
+                        {[detailModalUser.country, detailModalUser.city].filter(Boolean).join(' - ') || '（未知）'}
+                      </span>
+                    </div>
+                    <div className="kv-row">
+                      <span className="kv-row__key">网站</span>
+                      <span className="kv-row__val">
+                        {detailModalUser.website ? (
+                          <a
+                            href={detailModalUser.website}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: 'var(--md-sys-color-primary)', wordBreak: 'break-all' }}
+                          >
+                            {detailModalUser.website}
+                          </a>
+                        ) : (
+                          '（无）'
+                        )}
+                      </span>
+                    </div>
+                    <div className="kv-row">
+                      <span className="kv-row__key">职业</span>
+                      <span className="kv-row__val">{detailModalUser.job || '（未设置）'}</span>
+                    </div>
                   </div>
-                  <button 
-                    className="btn btn-primary" 
-                    style={{ width: '100%', borderRadius: '20px', padding: '10px', fontWeight: 'bold', fontSize: '13px', marginTop: '8px' }}
+
+                  <button
+                    type="button"
+                    className="btn btn-block"
                     onClick={() => {
                       startChat(detailModalUser.id, remarks[detailModalUser.id] || detailModalUser.nickname);
                       setDetailModalSession(null);
@@ -716,12 +551,12 @@ export function ChatPage() {
                   </button>
                 </>
               ) : (
-                <div style={{ padding: '20px', color: 'var(--text-dim)', fontSize: '13px' }}>加载失败</div>
+                <div className="search-dropdown__hint">加载失败</div>
               )}
             </div>
           </div>
         </div>
-        </AnimatedPortal>
+      </AnimatedPortal>
     </div>
   );
 }

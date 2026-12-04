@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react';
+import '../../styles/chat-extras.css';
 
 export interface PendingFile {
   id: string;
@@ -47,92 +48,56 @@ export default function PendingFilesBar({ files, sendMode, onRemove, onModeChang
   if (files.length === 0) return null;
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column',
-      borderTop: '1px solid var(--border)',
-      background: 'var(--bg)',
-      padding: '8px 16px 4px 16px',
-      gap: '6px'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div className="pf-bar">
+      <div className="pf-top">
         {files.length > 1 ? (
-          <div style={{ display: 'flex', background: 'var(--hover)', borderRadius: '6px', padding: '2px', gap: '2px' }}>
+          <div className="pill-tabs pf-modes" role="tablist" aria-label="发送方式">
             <button
+              type="button"
+              role="tab"
+              aria-selected={sendMode === 'independent'}
+              className={`pill-tab ${sendMode === 'independent' ? 'is-active' : ''}`}
               onClick={() => onModeChange('independent')}
               disabled={isSending}
-              style={{
-                padding: '4px 10px', borderRadius: '5px', border: 'none', cursor: isSending ? 'not-allowed' : 'pointer',
-                fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap',
-                background: sendMode === 'independent' ? 'var(--bg-card)' : 'transparent',
-                color: sendMode === 'independent' ? 'var(--text)' : 'var(--text-dim)',
-                boxShadow: sendMode === 'independent' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                transition: 'all 0.15s'
-              }}
             >
               分开发送
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={sendMode === 'combined'}
+              className={`pill-tab ${sendMode === 'combined' ? 'is-active' : ''}`}
               onClick={() => onModeChange('combined')}
               disabled={isSending}
-              style={{
-                padding: '4px 10px', borderRadius: '5px', border: 'none', cursor: isSending ? 'not-allowed' : 'pointer',
-                fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap',
-                background: sendMode === 'combined' ? 'var(--bg-card)' : 'transparent',
-                color: sendMode === 'combined' ? 'var(--text)' : 'var(--text-dim)',
-                boxShadow: sendMode === 'combined' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                transition: 'all 0.15s'
-              }}
             >
               合并发送
             </button>
           </div>
         ) : <div />}
-        <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 500 }}>
-          {files.length} 个文件
-        </span>
+        <span className="pf-count tabular">{files.length} 个文件</span>
       </div>
 
-      <div ref={scrollRef} style={{
-        display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px',
-        scrollbarWidth: 'thin'
-      }}>
+      <div ref={scrollRef} className="pf-scroll">
         {files.map(f => (
-          <div key={f.id} style={{
-            position: 'relative', flexShrink: 0, width: '72px', height: '72px',
-            borderRadius: '8px', overflow: 'hidden',
-            border: '1px solid var(--border)', background: 'var(--bg-card)',
-            opacity: isSending && f.uploadStatus === 'done' ? 0.5 : 1,
-            transition: 'opacity 0.2s'
-          }}>
+          <div
+            key={f.id}
+            className={`pf-item ${isSending && f.uploadStatus === 'done' ? 'is-dimmed' : ''}`}
+          >
             {f.fileType === 'image' || f.fileType === 'video' ? (
               <img
                 src={f.previewUrl}
                 alt={f.fileName}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                className="pf-item__media"
               />
             ) : (
-              <div style={{
-                width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center', gap: '2px',
-                color: 'var(--brand-blue)', padding: '4px'
-              }}>
+              <div className="pf-item__file">
                 {getFileIcon(f.fileName)}
-                <span style={{
-                  fontSize: '9px', color: 'var(--text)', lineHeight: 1.2,
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  maxWidth: '64px', textAlign: 'center'
-                }}>
-                  {f.fileName}
-                </span>
+                <span className="pf-item__name">{f.fileName}</span>
               </div>
             )}
 
             {f.fileType === 'video' && (
-              <div style={{
-                position: 'absolute', inset: 0, display: 'flex',
-                alignItems: 'center', justifyContent: 'center',
-                background: 'rgba(0,0,0,0.15)', pointerEvents: 'none'
-              }}>
+              <div className="pf-item__veil" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
                   <polygon points="8,5 19,12 8,19" />
                 </svg>
@@ -140,25 +105,17 @@ export default function PendingFilesBar({ files, sendMode, onRemove, onModeChang
             )}
 
             {(f.uploadStatus === 'uploading' || f.uploadStatus === 'pending') && isSending && (
-              <div style={{
-                position: 'absolute', bottom: 0, left: 0, right: 0, height: '3px',
-                background: 'rgba(0,0,0,0.1)'
-              }}>
-                <div style={{
-                  height: '100%', width: `${f.uploadProgress || 0}%`,
-                  background: 'var(--brand-blue)', transition: 'width 0.3s',
-                  borderRadius: '0 2px 2px 0'
-                }} />
+              <div className="pf-item__progress">
+                <div
+                  className="pf-item__progress-bar"
+                  style={{ width: `${f.uploadProgress || 0}%` }}
+                />
               </div>
             )}
 
             {f.uploadStatus === 'done' && isSending && (
-              <div style={{
-                position: 'absolute', inset: 0, display: 'flex',
-                alignItems: 'center', justifyContent: 'center',
-                background: 'rgba(0,0,0,0.2)'
-              }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4caf50" strokeWidth="3">
+              <div className="pf-item__veil pf-item__veil--done" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
               </div>
@@ -166,17 +123,10 @@ export default function PendingFilesBar({ files, sendMode, onRemove, onModeChang
 
             {!isSending && (
               <button
+                type="button"
+                className="pf-item__remove"
+                aria-label={`移除 ${f.fileName}`}
                 onClick={() => onRemove(f.id)}
-                style={{
-                  position: 'absolute', top: '2px', right: '2px',
-                  width: '18px', height: '18px', borderRadius: '50%',
-                  background: 'rgba(0,0,0,0.5)', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  padding: 0, color: '#fff', opacity: 0.85,
-                  transition: 'opacity 0.15s'
-                }}
-                onMouseEnter={e => e.currentTarget.style.opacity = '1'}
-                onMouseLeave={e => e.currentTarget.style.opacity = '0.85'}
               >
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
