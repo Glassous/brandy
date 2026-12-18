@@ -459,13 +459,13 @@ fun FriendProfileContent(
             }
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingRow(Icons.Outlined.Edit, "备注", friend.remark.ifBlank { "未设置" }) {
+                    SettingRow(Icons.Outlined.Edit, "备注", friend.remark.ifBlank { "未设置" }, onClick = {
                         remark = friend.remark; editingRemark = true
-                    }
+                    })
                     if (showMessageButton) {
-                        SettingRow(Icons.AutoMirrored.Filled.Message, "发消息") {
+                        SettingRow(Icons.AutoMirrored.Filled.Message, "发消息", onClick = {
                             vm.prepareChat(friend) { onOpenChat("friend", userId) }
-                        }
+                        })
                     }
                 }
             }

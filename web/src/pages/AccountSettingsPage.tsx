@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { Avatar } from '../components/shared/Avatar';
 import { AvatarCropper } from '../components/shared/AvatarCropper';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { API_BASE } from '../config';
 import '../styles/settings.css';
 
@@ -45,6 +45,7 @@ const ArrowBackIcon = () => (
 
 export function AccountSettingsPage() {
   const { user, token, updateProfile, logout, uploadAvatar, deleteAllLocalChatHistories, vipStatus, redeemInviteCode, refreshVipStatus } = useApp();
+  const location = useLocation();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'app' | 'vip'>('profile');
 
@@ -100,14 +101,14 @@ export function AccountSettingsPage() {
 
   // 若从 Profile 进入 ?tab=vip, 触发弹窗
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search);
     if (params.get('tab') === 'vip') {
       setActiveTab('vip');
       if (params.get('action') === 'redeem') {
         setShowVipModal(true);
       }
     }
-  }, []);
+  }, [location.search]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);

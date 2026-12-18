@@ -973,7 +973,7 @@ export function DiskPage() {
   };
 
   // Build public share page URL for a share code
-  const buildShareUrl = (shareCode: string) => `${window.location.origin}/s/${shareCode}`;
+  const buildShareUrl = (shareCode: string) => `${window.location.origin}/#/s/${shareCode}`;
 
   // 查询某条目当前 active 的分享记录
   const fetchMyShareForTarget = async (itemId: string) => {
