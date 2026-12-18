@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Glassous/GlesCompose
-          path: ../GlesCompose
+          path: .external/GlesCompose
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -68,4 +68,4 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0"
       - name: Build and test Android
         working-directory: android
-        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon -PglesComposeDir="$GITHUB_WORKSPACE/../GlesCompose/gles-ui"
+        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon -PglesComposeDir="$GITHUB_WORKSPACE/.external/GlesCompose/gles-ui"
