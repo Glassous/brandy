@@ -3,6 +3,7 @@ package com.glassous.brandy
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.glassous.brandy.core.network.ApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -24,7 +25,7 @@ internal object CosUpload {
     private val client = OkHttpClient.Builder().writeTimeout(120, TimeUnit.SECONDS).build()
     data class Uploaded(val name: String, val size: Long, val mime: String, val url: String, val key: String)
 
-    suspend fun upload(context: Context, uri: Uri, token: String, parentId: String, chat: Boolean = false): Uploaded {
+    suspend fun upload(context: Context, uri: Uri, api: ApiClient, parentId: String, chat: Boolean = false): Uploaded {
         val resolver = context.contentResolver
         val (name, size) = withContext(Dispatchers.IO) {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -38,7 +39,7 @@ internal object CosUpload {
         }
         val maxSize = if (chat) 100L * 1024 * 1024 else 5_368_709_120L
         require(size in 1..maxSize) { if (chat) "聊天文件须非空且不超过 100 MiB" else "当前仅支持上传大小已知且不超过 5 GiB 的非空文件" }
-        val credential = JSONObject(BrandyApi.request(if (chat) "/api/chat/upload-credential" else "/api/disk/upload-credential", token,
+        val credential = JSONObject(api.text(if (chat) "/api/chat/upload-credential" else "/api/disk/upload-credential", "POST",
             JSONObject().put("filename", name).put("size", size).put("parent_id", parentId)))
         val bucket = credential.getString("bucket")
         val region = credential.getString("region")
@@ -64,10 +65,10 @@ internal object CosUpload {
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url("https://$host/$key").header("Authorization", auth)
                 .header("x-cos-security-token", session).put(body).build()
-            client.newCall(request).execute().use { response -> check(response.isSuccessful) { "上传失败 (${response.code})" } }
+            client.newCall(request).execute().use { response -> if (!response.isSuccessful) throw com.glassous.brandy.core.network.ApiException(response.code, "上传失败 (${response.code})") }
         }
         val url = credential.getString("url")
-        if (!chat) BrandyApi.request("/api/disk/upload-complete", token, JSONObject().put("filename", name).put("size", size)
+        if (!chat) api.text("/api/disk/upload-complete", "POST", JSONObject().put("filename", name).put("size", size)
             .put("parent_id", parentId).put("cos_key", key).put("url", url))
         return Uploaded(name, size, mimeString, url, key)
     }

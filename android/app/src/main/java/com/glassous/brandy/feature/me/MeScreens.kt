@@ -1,0 +1,403 @@
+package com.glassous.brandy.feature.me
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.glassous.brandy.AppContainer
+import com.glassous.brandy.BuildConfig
+import com.glassous.brandy.core.network.ApiException
+import com.glassous.brandy.data.model.User
+import com.glassous.brandy.data.repository.SessionState
+import com.glassous.brandy.ui.appViewModel
+import com.glassous.brandy.ui.components.AppAvatar
+import com.glassous.brandy.ui.components.ConfirmDialog
+import com.glassous.brandy.ui.components.DetailPage
+import com.glassous.brandy.ui.components.FormTextField
+import com.glassous.brandy.ui.components.InlineNotice
+import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.brandy.ui.components.SettingRow
+import com.glassous.brandy.ui.formatFileSize
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MeScreen(
+    container: AppContainer, bottomPadding: Dp,
+    onEdit: () -> Unit, onSecurity: () -> Unit, onVip: () -> Unit, onAppearance: () -> Unit, onAbout: () -> Unit,
+) {
+    val state by container.session.state.collectAsStateWithLifecycle()
+    val user = (state as? SessionState.LoggedIn)?.user
+    var confirmLogout by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("我的", fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            if (user != null) {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onEdit)) {
+                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppAvatar(user.avatar, user.displayName, 64.dp)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(user.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("@" + user.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                            if (user.bio.isNotBlank()) Text(user.bio, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                        }
+                        Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+            }
+            if (user?.isVip == true) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.WorkspacePremium, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Brandy 会员已开通", color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column {
+                    SettingRow(Icons.Outlined.Edit, "编辑资料", onClick = onEdit)
+                    SettingRow(Icons.Outlined.Lock, "账号安全", onClick = onSecurity)
+                    SettingRow(Icons.Outlined.WorkspacePremium, "会员兑换", onClick = onVip)
+                    SettingRow(Icons.Outlined.Palette, "外观", onClick = onAppearance)
+                    SettingRow(Icons.Outlined.Info, "关于与更新", onClick = onAbout)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                SettingRow(Icons.AutoMirrored.Filled.Logout, "退出登录", onClick = { confirmLogout = true }, danger = true)
+            }
+            Spacer(Modifier.height(bottomPadding + 24.dp))
+        }
+    }
+    if (confirmLogout) ConfirmDialog("退出登录", "本机上保存的聊天记录、草稿和缓存会被清除，重新登录后可从服务器恢复历史消息。", "退出登录", { confirmLogout = false; container.session.logout() }, { confirmLogout = false }, danger = true)
+}
+
+private data class ProfileForm(
+    val nickname: String = "", val bio: String = "", val gender: String = "", val birthday: String = "",
+    val country: String = "", val city: String = "", val website: String = "", val job: String = "",
+    val customTransferPath: String = "",
+)
+
+private class EditProfileViewModel(private val container: AppContainer) : ViewModel() {
+    private val current: User? get() = (container.session.state.value as? SessionState.LoggedIn)?.user
+    var form by mutableStateOf(ProfileForm())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var uploading by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var notice by mutableStateOf("")
+        private set
+    private var loaded = false
+
+    init { loadFrom(current) }
+    private fun loadFrom(user: User?) {
+        if (user != null && !loaded) {
+            form = ProfileForm(user.nickname, user.bio, user.gender, user.birthday, user.country, user.city, user.website, user.job, user.customTransferPath)
+            loaded = true
+        }
+    }
+    fun update(value: ProfileForm) { form = value }
+    fun save(onSaved: () -> Unit) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                val updated = container.service.updateProfile(mapOf(
+                    "nickname" to form.nickname.trim(), "bio" to form.bio.trim(), "gender" to form.gender.trim(),
+                    "birthday" to form.birthday.trim(), "country" to form.country.trim(), "city" to form.city.trim(),
+                    "website" to form.website.trim(), "job" to form.job.trim(), "custom_transfer_path" to form.customTransferPath.trim(),
+                ))
+                container.session.updateUser(updated)
+                error = null
+                notice = "资料已保存"
+                onSaved()
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "保存失败" }
+            finally { busy = false }
+        }
+    }
+    fun uploadAvatar(context: android.content.Context, uri: Uri) {
+        if (uploading) return
+        viewModelScope.launch {
+            uploading = true
+            try {
+                val updated = container.service.uploadAvatar(context, uri)
+                container.session.updateUser(updated)
+                error = null
+                notice = "头像已更新"
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "头像上传失败" }
+            catch (e: Exception) { error = e.message ?: "头像上传失败" }
+            finally { uploading = false }
+        }
+    }
+}
+
+@Composable
+fun MeEditScreen(container: AppContainer, onBack: () -> Unit) {
+    val vm = appViewModel { EditProfileViewModel(it) }
+    val state by container.session.state.collectAsStateWithLifecycle()
+    val user = (state as? SessionState.LoggedIn)?.user
+    val context = LocalContext.current
+    val form = vm.form
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) vm.uploadAvatar(context, uri) }
+    DetailPage(title = "编辑资料", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            vm.error?.let { InlineNotice(it, isError = true) }
+            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.BottomEnd) {
+                    AppAvatar(user?.avatar.orEmpty(), user?.displayName.orEmpty(), 84.dp)
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, onClick = { picker.launch("image/*") }) {
+                        Icon(Icons.Outlined.PhotoCamera, "更换头像", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(8.dp).size(18.dp))
+                    }
+                }
+            }
+            if (vm.uploading) Text("正在上传头像…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormTextField(form.nickname, { vm.update(form.copy(nickname = it)) }, "昵称")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.bio, { vm.update(form.copy(bio = it)) }, "简介", singleLine = false, minLines = 2)
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.gender, { vm.update(form.copy(gender = it)) }, "性别")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.birthday, { vm.update(form.copy(birthday = it)) }, "生日（如 2000-01-01）")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.country, { vm.update(form.copy(country = it)) }, "国家")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.city, { vm.update(form.copy(city = it)) }, "城市")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.website, { vm.update(form.copy(website = it)) }, "网站", keyboardType = KeyboardType.Uri)
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.job, { vm.update(form.copy(job = it)) }, "职业")
+            Spacer(Modifier.height(10.dp))
+            FormTextField(form.customTransferPath, { vm.update(form.copy(customTransferPath = it)) }, "自定义传输路径")
+            Spacer(Modifier.height(18.dp))
+            PrimaryActionButton("保存资料", { vm.save(onBack) }, enabled = form.nickname.trim().isNotEmpty(), loading = vm.busy)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+private class SecurityViewModel(private val container: AppContainer) : ViewModel() {
+    var old by mutableStateOf("")
+    var new by mutableStateOf("")
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var notice by mutableStateOf("")
+        private set
+    fun submit() {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                container.service.changePassword(old, new)
+                old = ""; new = ""; notice = "密码已修改"; error = null
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "修改失败" }
+            finally { busy = false }
+        }
+    }
+}
+
+@Composable
+fun MeSecurityScreen(container: AppContainer, onBack: () -> Unit) {
+    val vm = appViewModel { SecurityViewModel(it) }
+    DetailPage(title = "账号安全", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+            vm.error?.let { InlineNotice(it, isError = true) }
+            FormTextField(vm.old, { vm.old = it }, "当前密码", password = true, keyboardType = KeyboardType.Password)
+            Spacer(Modifier.height(12.dp))
+            FormTextField(vm.new, { vm.new = it }, "新密码", password = true, keyboardType = KeyboardType.Password)
+            Spacer(Modifier.height(18.dp))
+            PrimaryActionButton("修改密码", vm::submit, enabled = vm.old.isNotBlank() && vm.new.isNotBlank(), loading = vm.busy)
+        }
+    }
+}
+
+private class VipViewModel(private val container: AppContainer) : ViewModel() {
+    var code by mutableStateOf("")
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var notice by mutableStateOf("")
+        private set
+    fun submit() {
+        if (code.isBlank() || busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                container.service.redeemVip(code.trim())
+                code = ""; notice = "兑换成功"; error = null
+                viewModelScope.launch {
+                    try { container.session.updateUser(container.service.profile()) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: ApiException) {}
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "兑换失败" }
+            finally { busy = false }
+        }
+    }
+}
+
+@Composable
+fun MeVipScreen(container: AppContainer, onBack: () -> Unit) {
+    val vm = appViewModel { VipViewModel(it) }
+    val state by container.session.state.collectAsStateWithLifecycle()
+    val user = (state as? SessionState.LoggedIn)?.user
+    DetailPage(title = "会员兑换", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Text(if (user?.isVip == true) "会员已开通" else "开通 Brandy 会员", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    Spacer(Modifier.height(4.dp))
+                    Text("使用邀请码兑换会员时长与更大的云盘额度。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    if (user?.diskLimit != null && user.diskUsed != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("云盘已用 ${formatFileSize(user.diskUsed)} / ${formatFileSize(user.diskLimit)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+            vm.error?.let { InlineNotice(it, isError = true) }
+            FormTextField(vm.code, { vm.code = it }, "邀请码")
+            Spacer(Modifier.height(18.dp))
+            PrimaryActionButton("兑换会员", vm::submit, enabled = vm.code.isNotBlank(), loading = vm.busy)
+        }
+    }
+}
+
+@Composable
+fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
+    val mode by container.prefs.themeMode.collectAsStateWithLifecycle()
+    val dynamic by container.prefs.dynamicColor.collectAsStateWithLifecycle()
+    DetailPage(title = "外观", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            Text("主题", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column {
+                    listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (value, label) ->
+                        SettingRow(null, label, onClick = { container.prefs.setTheme(value) }, trailing = { RadioButton(selected = mode == value, onClick = { container.prefs.setTheme(value) }) })
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                SettingRow(Icons.Outlined.Palette, "动态取色", "使用系统壁纸生成的配色（Android 12 及以上）", trailing = { Switch(checked = dynamic, onCheckedChange = { container.prefs.setDynamicColor(it) }) })
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("主题和取色会立即应用到全部页面，并保存在本机。", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun MeAboutScreen(container: AppContainer, onBack: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var url by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    DetailPage(title = "关于与更新", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Text("Brandy", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(22.dp))
+            if (result.isNotBlank()) InlineNotice(result)
+            error?.let { InlineNotice(it, isError = true) }
+            if (url.startsWith("http")) {
+                TextButton(onClick = { runCatching { uriHandler.openUri(url) }.onFailure { error = "没有可打开链接的应用" } }) { Text("打开下载页面") }
+            }
+            Spacer(Modifier.height(8.dp))
+            PrimaryActionButton(if (checking) "检查中…" else "检查更新", {
+                if (!checking) {
+                    checking = true; error = null; result = ""
+                    scope.launch {
+                        try {
+                            val version = container.service.version()
+                            if (version.versionCode > BuildConfig.VERSION_CODE) {
+                                result = "发现新版本 ${version.versionName}（${version.versionCode}）\n${version.description}"
+                                url = version.downloadUrl
+                            } else result = "当前已是最新版本"
+                        } catch (e: ApiException) { error = e.message ?: "检查更新失败" }
+                        finally { checking = false }
+                    }
+                }
+            }, loading = false, enabled = !checking)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}

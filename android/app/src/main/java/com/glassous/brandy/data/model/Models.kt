@@ -1,0 +1,180 @@
+package com.glassous.brandy.data.model
+
+import com.google.gson.annotations.SerializedName
+import java.time.Instant
+import java.time.OffsetDateTime
+
+internal object Times {
+    fun parse(value: String?): Long {
+        if (value.isNullOrBlank()) return 0L
+        return runCatching { Instant.parse(value).toEpochMilli() }
+            .recoverCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
+            .getOrDefault(0L)
+    }
+}
+
+data class User(
+    val id: String = "",
+    val username: String = "",
+    val nickname: String = "",
+    val avatar: String = "",
+    val email: String = "",
+    val bio: String = "",
+    val gender: String = "",
+    val birthday: String = "",
+    val country: String = "",
+    val city: String = "",
+    val website: String = "",
+    val job: String = "",
+    @SerializedName("custom_transfer_path") val customTransferPath: String = "",
+    @SerializedName("is_vip") val isVip: Boolean = false,
+    @SerializedName("vip_expires_at") val vipExpiresAt: String? = null,
+    @SerializedName("disk_used") val diskUsed: Long? = null,
+    @SerializedName("disk_limit") val diskLimit: Long? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+) {
+    val displayName: String get() = nickname.ifBlank { username }
+}
+
+data class ChatSessionDto(
+    @SerializedName("friend_id") val friendId: String = "",
+    @SerializedName("friend_name") val friendName: String = "",
+    @SerializedName("friend_remark") val friendRemark: String = "",
+    @SerializedName("friend_avatar") val friendAvatar: String = "",
+    @SerializedName("group_id") val groupId: String = "",
+    @SerializedName("group_name") val groupName: String = "",
+    @SerializedName("group_avatar") val groupAvatar: String = "",
+    @SerializedName("is_group") val isGroup: Boolean = false,
+    @SerializedName("last_message") val lastMessage: String = "",
+    @SerializedName("last_msg_time") val lastMsgTime: String = "",
+    @SerializedName("unread_count") val unreadCount: Long = 0,
+)
+
+data class FriendDto(
+    val id: String = "",
+    val username: String = "",
+    val nickname: String = "",
+    val remark: String = "",
+    val avatar: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+) {
+    val displayName: String get() = remark.ifBlank { nickname.ifBlank { username } }
+}
+
+data class FriendRequestDto(
+    @SerializedName("request_id") val requestId: String = "",
+    @SerializedName("sender_id") val senderId: String = "",
+    @SerializedName("sender_username") val senderUsername: String = "",
+    @SerializedName("sender_nickname") val senderNickname: String = "",
+    @SerializedName("sender_avatar") val senderAvatar: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class MessageDto(
+    val id: String = "",
+    @SerializedName("sender_id") val senderId: String = "",
+    @SerializedName("receiver_id") val receiverId: String = "",
+    @SerializedName("group_id") val groupId: String = "",
+    val content: String = "",
+    @SerializedName("sender_name") val senderName: String = "",
+    @SerializedName("sender_avatar") val senderAvatar: String = "",
+    @SerializedName("is_recalled") val isRecalled: Boolean = false,
+    @SerializedName("is_edited") val isEdited: Boolean = false,
+    @SerializedName("quote_id") val quoteId: String = "",
+    @SerializedName("quote_sender_name") val quoteSenderName: String = "",
+    @SerializedName("quote_content") val quoteContent: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class GroupDto(
+    val id: String = "",
+    val name: String = "",
+    @SerializedName("owner_id") val ownerId: String = "",
+    val admins: List<String> = emptyList(),
+    val members: List<User> = emptyList(),
+    @SerializedName("ai_members") val aiMembers: List<AiMemberDto> = emptyList(),
+    val announcement: String = "",
+    @SerializedName("mute_all") val muteAll: Boolean = false,
+    @SerializedName("muted_members") val mutedMembers: Map<String, MuteInfoDto> = emptyMap(),
+    @SerializedName("created_at") val createdAt: String = "",
+    val avatar: String = "",
+) {
+    val title: String get() = name.ifBlank { members.take(3).joinToString("、") { it.displayName }.ifBlank { "群聊" } }
+}
+
+data class MuteInfoDto(val muted_by: String = "", val muted_at: String = "")
+
+data class AiMemberDto(
+    val id: String = "",
+    val name: String = "",
+    val personality: String = "",
+    val avatar: String = "",
+    @SerializedName("user_id") val userId: String = "",
+)
+
+data class GroupLogDto(
+    val id: String = "",
+    val action: String = "",
+    val details: String = "",
+    @SerializedName("operator_name") val operatorName: String = "",
+    @SerializedName("operator_nickname") val operatorNickname: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class DiskItemDto(
+    val id: String = "",
+    val name: String = "",
+    val type: String = "",
+    val size: Long = 0,
+    val url: String = "",
+    @SerializedName("cos_key") val cosKey: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("updated_at") val updatedAt: String = "",
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class TrashResponse(
+    val items: List<DiskItemDto> = emptyList(),
+    val total: Int = 0,
+)
+
+data class ShareDto(
+    val id: String = "",
+    val code: String = "",
+    val name: String = "",
+    val type: String = "",
+    val size: Long = 0,
+    val status: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class ShareCreateResponse(val share: ShareDto? = null)
+
+data class VersionDto(
+    @SerializedName("version_code") val versionCode: Int = 0,
+    @SerializedName("version_name") val versionName: String = "",
+    @SerializedName("download_url") val downloadUrl: String = "",
+    val description: String = "",
+)
+
+data class UrlTransferTask(
+    @SerializedName("task_id") val taskId: String = "",
+    val status: String = "",
+    val progress: Int = 0,
+    @SerializedName("error_message") val errorMessage: String = "",
+)
+
+data class TokenResponse(val token: String = "")
+data class MessageResponse(val message: String = "")
+
+data class SearchResultDto(
+    val id: String = "",
+    @SerializedName("sender_id") val senderId: String = "",
+    val content: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("sender_name") val senderName: String = "",
+    @SerializedName("chat_id") val chatId: String = "",
+    @SerializedName("chat_name") val chatName: String = "",
+    @SerializedName("chat_avatar") val chatAvatar: String = "",
+    @SerializedName("is_group") val isGroup: Boolean = false,
+)
