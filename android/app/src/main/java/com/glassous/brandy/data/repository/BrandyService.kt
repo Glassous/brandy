@@ -158,6 +158,17 @@ class BrandyService(val api: ApiClient) {
         api.post("/api/disk/url-transfer", mapOf("url" to url, "parent_id" to target))
     suspend fun urlTransferStatus(id: String): UrlTransferTask = api.get("/api/disk/url-transfer/status/$id")
 
+    // Stickers & games
+    suspend fun stickers(): List<com.glassous.brandy.data.model.StickerDto> = api.getList("/api/stickers")
+    suspend fun addSticker(url: String): com.glassous.brandy.data.model.StickerDto =
+        api.post("/api/stickers", mapOf("url" to url))
+    suspend fun deleteSticker(id: String) { api.text("/api/stickers/$id", "DELETE") }
+    suspend fun game(id: String): com.glassous.brandy.data.model.GameDto = api.get("/api/games/$id")
+    suspend fun joinGame(id: String): com.glassous.brandy.data.model.GameDto =
+        api.post("/api/games/$id/join", mapOf<String, Any>())
+    suspend fun makeMove(id: String, move: Any): com.glassous.brandy.data.model.GameDto =
+        api.post("/api/games/$id/move", mapOf("move" to move))
+
     // Misc
     suspend fun version(): VersionDto = api.get("/api/app/version")
     suspend fun redeemVip(code: String) { api.text("/api/vip/redeem", "POST", mapOf("code" to code)) }

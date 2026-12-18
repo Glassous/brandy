@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +29,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -39,11 +45,15 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +94,11 @@ import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.core.realtime.ConnectionState
 import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.data.local.MessageStatus
+import com.glassous.brandy.data.model.GameDto
 import com.glassous.brandy.data.model.GroupDto
+import com.glassous.brandy.data.model.StickerDto
+import com.glassous.brandy.ui.MessageBody
+import com.glassous.brandy.ui.MessageFile
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.DetailPage
@@ -106,6 +120,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import kotlin.random.Random
 
 private class ChatViewModel(
     private val container: AppContainer,
@@ -130,6 +145,12 @@ private class ChatViewModel(
     var groupTitle by mutableStateOf<String?>(null)
         private set
     var groupMembers by mutableStateOf(0)
+        private set
+    var stickers by mutableStateOf<List<StickerDto>?>(null)
+        private set
+    var stickerUploading by mutableStateOf(false)
+        private set
+    var stickerNotice by mutableStateOf("")
         private set
 
     private var draftLoaded = false
@@ -231,6 +252,58 @@ private class ChatViewModel(
         }
     }
 
+    fun loadStickers() {
+        viewModelScope.launch {
+            try {
+                stickers = container.service.stickers()
+                stickerNotice = ""
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { stickerNotice = e.message ?: "加载表情包失败" }
+        }
+    }
+
+    fun sendSticker(url: String) {
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            val content = JSONObject().put("type", "sticker").put("url", url).toString()
+            val ok = container.chat.sendMessage(account, conversationId, kind, targetId, content)
+            if (!ok) { error = "连接不可用，表情未发送，点击失败消息可重试"; notice = "" } else { error = null; notice = "" }
+        }
+    }
+
+    fun uploadSticker(context: Context, uri: Uri) {
+        if (stickerUploading) return
+        viewModelScope.launch {
+            stickerUploading = true
+            stickerNotice = "正在上传表情…"
+            try {
+                val uploaded = CosUpload.upload(context, uri, container.api, "root", chat = true)
+                val ext = uploaded.name.substringAfterLast('.', "").lowercase()
+                val looksImage = uploaded.mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+                if (!looksImage) {
+                    stickerNotice = "只能添加图片作为表情"
+                } else {
+                    container.service.addSticker(uploaded.url)
+                    stickers = container.service.stickers()
+                    stickerNotice = "已添加到表情包"
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { stickerNotice = e.message ?: "上传表情失败" }
+            finally { stickerUploading = false }
+        }
+    }
+
+    fun deleteSticker(id: String) {
+        viewModelScope.launch {
+            try {
+                container.service.deleteSticker(id)
+                stickers = container.service.stickers()
+                stickerNotice = "已删除表情"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { stickerNotice = e.message ?: "删除表情失败" }
+        }
+    }
+
     fun recall(item: MessageEntity) {
         val serverId = item.serverId ?: return
         viewModelScope.launch {
@@ -269,7 +342,7 @@ private class ChatViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ChatScreen(
     container: AppContainer,
@@ -293,8 +366,16 @@ fun ChatScreen(
     var editing by remember { mutableStateOf<MessageEntity?>(null) }
     var editText by remember { mutableStateOf("") }
     var showNew by remember { mutableStateOf(false) }
+    var showStickers by remember { mutableStateOf(false) }
+    var stickerDeleteTarget by remember { mutableStateOf<StickerDto?>(null) }
+    var gameDialogId by remember { mutableStateOf<String?>(null) }
+    var initialScrolled by remember { mutableStateOf(false) }
+    val orderedMessages = remember(messages) { messages.asReversed() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.upload(context, uri)
+    }
+    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.uploadSticker(context, uri)
     }
     DisposableEffect(vm.conversationId) {
         container.chat.setActive(vm.conversationId)
@@ -307,19 +388,28 @@ fun ChatScreen(
         if (container.chat.foreground.value) vm.sync()
     }
 
-    LaunchedEffect(messages.firstOrNull()?.localId) {
-        if (messages.isNotEmpty()) {
-            if (listState.firstVisibleItemIndex <= 1) {
-                listState.animateScrollToItem(0)
-                showNew = false
-            } else {
-                showNew = true
-            }
+    LaunchedEffect(showStickers) {
+        if (showStickers) vm.loadStickers()
+    }
+    LaunchedEffect(orderedMessages.lastOrNull()?.localId) {
+        if (orderedMessages.isEmpty()) return@LaunchedEffect
+        val total = listState.layoutInfo.totalItemsCount
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        val wasNearBottom = total == 0 || lastVisible >= total - 3
+        if (!initialScrolled) {
+            listState.scrollToItem(orderedMessages.lastIndex)
+            initialScrolled = true
+            showNew = false
+        } else if (wasNearBottom) {
+            listState.animateScrollToItem(orderedMessages.lastIndex)
+            showNew = false
+        } else {
+            showNew = true
         }
     }
     LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
-            if (last >= messages.size - 4 && messages.isNotEmpty()) vm.loadMore()
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { first ->
+            if (initialScrolled && first <= 2 && messages.isNotEmpty()) vm.loadMore()
         }
     }
 
@@ -337,7 +427,7 @@ fun ChatScreen(
         subtitle = subtitle,
         onBack = onBack,
         actions = { IconButton(onClick = onOpenInfo) { Icon(Icons.Default.MoreVert, "聊天信息") } },
-        bottomBar = { ChatInputBar(vm, quote, onClearQuote = { quote = null }, onPickFile = { picker.launch(arrayOf("*/*")) }) },
+        bottomBar = { ChatInputBar(vm, quote, onClearQuote = { quote = null }, onPickFile = { picker.launch(arrayOf("*/*")) }, onOpenStickers = { showStickers = true }) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
@@ -348,26 +438,38 @@ fun ChatScreen(
                     }
                 } else {
                     LazyColumn(
-                        state = listState, reverseLayout = true, modifier = Modifier.fillMaxSize(),
+                        state = listState, modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(messages, key = { _, item -> item.localId }) { index, item ->
-                            val older = messages.getOrNull(index + 1)
-                            val showTime = older == null || item.createdAt - older.createdAt > 5 * 60_000L
-                            MessageItem(
-                                item = item, own = item.senderId == account, kind = kind, showTime = showTime, showSender = kind == "group",
-                                onLongClick = { actionMessage = item },
-                                onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
-                                onRetry = { vm.retry(item) },
-                            )
+                        itemsIndexed(orderedMessages, key = { _, item -> item.localId }) { index, item ->
+                            val previous = orderedMessages.getOrNull(index - 1)
+                            val showTime = previous == null || item.createdAt - previous.createdAt > 5 * 60_000L
+                            Column(Modifier.fillMaxWidth()) {
+                                if (showTime && item.createdAt > 0) {
+                                    Text(
+                                        formatMessageTime(item.createdAt),
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
+                                MessageItem(
+                                    item = item, own = item.senderId == account, kind = kind, showSender = kind == "group",
+                                    onLongClick = { actionMessage = item },
+                                    onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
+                                    onOpenGame = { id -> if (id.isNotBlank()) gameDialogId = id },
+                                    onRetry = { vm.retry(item) },
+                                )
+                            }
                         }
                     }
                 }
             }
             if (showNew) {
                 Surface(
-                    onClick = { showNew = false; screenScope.launch { listState.animateScrollToItem(0) } },
+                    onClick = { showNew = false; screenScope.launch { listState.animateScrollToItem(orderedMessages.lastIndex.coerceAtLeast(0)) } },
                     shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                 ) { Text("有新消息", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) }
@@ -411,10 +513,71 @@ fun ChatScreen(
             dismissButton = { TextButton(onClick = { editing = null }) { Text("取消") } },
         )
     }
+    if (showStickers) {
+        ModalBottomSheet(onDismissRequest = { showStickers = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("表情包", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (vm.stickerUploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    IconButton(onClick = { stickerPicker.launch(arrayOf("image/*")) }, enabled = !vm.stickerUploading) { Icon(Icons.Default.Add, "添加表情") }
+                }
+                if (vm.stickerNotice.isNotBlank()) {
+                    Text(vm.stickerNotice, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if ((vm.stickers?.isNotEmpty() == true)) {
+                    Text("点击发送 · 长按删除", Modifier.padding(horizontal = 20.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                }
+                when (val list = vm.stickers) {
+                    null -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    else -> if (list.isEmpty()) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("还没有自定义表情", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(12.dp))
+                            FilledTonalButton(onClick = { stickerPicker.launch(arrayOf("image/*")) }, enabled = !vm.stickerUploading) { Text("添加表情") }
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                            contentPadding = PaddingValues(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            gridItems(list, key = { it.id }) { sticker ->
+                                Box(
+                                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .combinedClickable(
+                                            onClick = { showStickers = false; vm.sendSticker(sticker.url) },
+                                            onLongClick = { stickerDeleteTarget = sticker },
+                                        ),
+                                ) {
+                                    AsyncImage(
+                                        model = sticker.url, contentDescription = "表情", contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize().padding(6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    stickerDeleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { stickerDeleteTarget = null },
+            title = { Text("删除表情") },
+            text = { Text("确定要从表情包中删除这个表情吗？") },
+            confirmButton = { TextButton(onClick = { stickerDeleteTarget = null; vm.deleteSticker(target.id) }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { stickerDeleteTarget = null }) { Text("取消") } },
+        )
+    }
+    gameDialogId?.let { id -> GameRoomDialog(container, id, account) { gameDialogId = null } }
 }
 
 @Composable
-private fun ChatInputBar(vm: ChatViewModel, quote: MessageEntity?, onClearQuote: () -> Unit, onPickFile: () -> Unit) {
+private fun ChatInputBar(vm: ChatViewModel, quote: MessageEntity?, onClearQuote: () -> Unit, onPickFile: () -> Unit, onOpenStickers: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             if (vm.notice.isNotBlank()) Text(vm.notice, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -430,6 +593,7 @@ private fun ChatInputBar(vm: ChatViewModel, quote: MessageEntity?, onClearQuote:
                 }
             }
             Row(verticalAlignment = Alignment.Bottom) {
+                IconButton(onClick = onOpenStickers) { Icon(Icons.Outlined.EmojiEmotions, "表情包") }
                 IconButton(onClick = onPickFile, enabled = !vm.uploading) {
                     if (vm.uploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Default.AttachFile, "发送文件")
@@ -460,16 +624,9 @@ private fun ChatInputBar(vm: ChatViewModel, quote: MessageEntity?, onClearQuote:
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageItem(
-    item: MessageEntity, own: Boolean, kind: String, showTime: Boolean, showSender: Boolean,
-    onLongClick: () -> Unit, onOpenUrl: (String) -> Unit, onRetry: () -> Unit,
+    item: MessageEntity, own: Boolean, kind: String, showSender: Boolean,
+    onLongClick: () -> Unit, onOpenUrl: (String) -> Unit, onOpenGame: (String) -> Unit, onRetry: () -> Unit,
 ) {
-    if (showTime) {
-        Text(
-            formatMessageTime(item.createdAt), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-    }
     if (item.recalled) {
         Text(
             "${if (own) "你" else if (kind == "group") item.senderName.ifBlank { "成员" } else "对方"}撤回了一条消息",
@@ -479,9 +636,10 @@ private fun MessageItem(
         return
     }
     val body = parseMessage(item.content)
+    val isSticker = body.kind == "sticker"
     Box(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.align(if (own) Alignment.CenterEnd else Alignment.CenterStart).widthIn(max = 300.dp),
+            modifier = Modifier.align(if (own) Alignment.CenterEnd else Alignment.CenterStart).widthIn(max = if (isSticker) 220.dp else 300.dp),
             verticalAlignment = Alignment.Top,
         ) {
             if (!own && kind == "group") {
@@ -492,34 +650,51 @@ private fun MessageItem(
                 if (!own && kind == "group" && showSender) {
                     Text(item.senderName.ifBlank { "成员" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 }
-                Surface(
-                    shape = if (own) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
-                    color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.combinedClickable(onClick = { if (body.url.isNotBlank()) onOpenUrl(body.url) }, onLongClick = onLongClick),
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                        if (item.quoteContent.isNotBlank()) {
-                            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                                Text(
-                                    (item.quoteSenderName.ifBlank { "引用" } + "：" + item.quoteContent), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                if (isSticker) {
+                    Column(modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick)) {
+                        if (item.quoteContent.isNotBlank()) QuoteBlock(item)
+                        if (body.url.isNotBlank()) {
+                            AsyncImage(
+                                model = body.url, contentDescription = "表情", contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(120.dp),
+                            )
+                        } else {
+                            FileCard(Icons.Outlined.Image, "表情", "图片地址无效")
                         }
-                        when (body.kind) {
-                            "image" -> {
-                                AsyncImage(
-                                    model = body.url, contentDescription = body.title, contentScale = ContentScale.Crop,
-                                    modifier = Modifier.width(220.dp).heightIn(min = 120.dp, max = 280.dp).clip(RoundedCornerShape(12.dp)),
+                    }
+                } else {
+                    Surface(
+                        shape = if (own) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
+                        color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.combinedClickable(onClick = { if (body.url.isNotBlank()) onOpenUrl(body.url) }, onLongClick = onLongClick),
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            if (item.quoteContent.isNotBlank()) QuoteBlock(item)
+                            when (body.kind) {
+                                "image" -> {
+                                    if (body.url.isNotBlank()) {
+                                        AsyncImage(
+                                            model = body.url, contentDescription = body.title, contentScale = ContentScale.Crop,
+                                            modifier = Modifier.width(220.dp).heightIn(min = 120.dp, max = 280.dp).clip(RoundedCornerShape(12.dp)),
+                                        )
+                                        if (body.uploading) Text("正在发送 ${body.progress}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                                    } else {
+                                        FileCard(Icons.Outlined.Image, body.title.ifBlank { "图片" }, formatFileSize(body.fileSize))
+                                    }
+                                }
+                                "video" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "视频" }, formatFileSize(body.fileSize))
+                                "audio" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "语音" }, formatFileSize(body.fileSize))
+                                "file" -> FileCard(Icons.Outlined.Description, body.title.ifBlank { "文件" }, formatFileSize(body.fileSize))
+                                "share" -> FileCard(
+                                    if (body.isFolder) Icons.Outlined.Folder else Icons.Outlined.Description,
+                                    body.title.ifBlank { if (body.isFolder) "文件夹" else "文件分享" },
+                                    listOf(if (body.isFolder) "文件夹" else "文件", formatFileSize(body.fileSize)).filter { it.isNotBlank() }.joinToString(" · "),
                                 )
+                                "bundle" -> BundleCard(body, onOpenUrl)
+                                "game" -> GameCard(body, own, onOpenGame)
+                                "unsupported" -> Text("暂不支持的消息类型", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else -> Text(body.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                             }
-                            "video" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "视频" }, formatFileSize(body.fileSize))
-                            "audio" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "语音" }, formatFileSize(body.fileSize))
-                            "file" -> FileCard(Icons.Outlined.Description, body.title.ifBlank { "文件" }, formatFileSize(body.fileSize))
-                            "share" -> FileCard(Icons.Outlined.Description, body.title.ifBlank { "文件分享" }, "文件分享 · " + formatFileSize(body.fileSize))
-                            "bundle" -> FileCard(Icons.Outlined.Description, "文件合集", if (body.fileCount > 0) "${body.fileCount} 个文件" else "")
-                            else -> Text(item.content, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -541,6 +716,17 @@ private fun MessageItem(
 }
 
 @Composable
+private fun QuoteBlock(item: MessageEntity) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text(
+            (item.quoteSenderName.ifBlank { "引用" } + "：" + previewOf(item.quoteContent)), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
     Row(Modifier.widthIn(min = 160.dp, max = 240.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
@@ -550,4 +736,206 @@ private fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private fun bundleFileIcon(file: MessageFile) = when (file.fileType) {
+    "image" -> Icons.Outlined.Image
+    "video", "audio" -> Icons.Outlined.PlayCircleOutline
+    else -> Icons.Outlined.Description
+}
+
+@Composable
+private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
+    Column(Modifier.widthIn(min = 200.dp, max = 276.dp)) {
+        if (body.bundleText.isNotBlank()) {
+            Text(body.bundleText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        body.files.take(4).forEach { file ->
+            Row(
+                Modifier.fillMaxWidth().then(if (file.url.startsWith("http")) Modifier.clickable { onOpenUrl(file.url) } else Modifier).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(bundleFileIcon(file), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(file.name.ifBlank { "文件" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val meta = if (file.uploading) "上传中 ${file.progress}%" else formatFileSize(file.size)
+                    if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (body.files.size > 4) {
+            Text("还有 ${body.files.size - 4} 个文件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+        if (body.files.isEmpty() && body.fileCount > 0) {
+            FileCard(Icons.Outlined.Description, "文件合集", "${body.fileCount} 个文件")
+        }
+    }
+}
+
+@Composable
+private fun GameCard(body: MessageBody, own: Boolean, onOpenGame: (String) -> Unit) {
+    val statusText = when (body.gameStatus) {
+        "pending" -> "等待加入"
+        "active" -> "进行中"
+        "finished" -> "已结束"
+        else -> body.gameStatus.ifBlank { "未知" }
+    }
+    val (containerColor, contentColor) = when (body.gameStatus) {
+        "pending" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        "active" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(Modifier.widthIn(min = 210.dp, max = 276.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                (if (body.gameType == "dice") "🎲 " else "✊✌️✋ ") + body.title,
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Surface(shape = RoundedCornerShape(999.dp), color = containerColor) {
+                Text(statusText, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = contentColor)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        val description = when (body.gameStatus) {
+            "pending" -> if (own) "你发起了对战邀请，等待对手加入…" else "${body.creatorName.ifBlank { "对方" }} 发起了对战邀请，快来加入吧！"
+            "active" -> "对战正在火热进行中…"
+            "finished" -> when {
+                body.winnerName == "平局" -> "比赛结束，双方握手言和（平局）！"
+                body.winnerName.isNotBlank() -> "比赛结束，获胜者是：${body.winnerName}"
+                else -> "比赛已结束"
+            }
+            else -> "点击查看对战详情"
+        }
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (body.gameId.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(onClick = { onOpenGame(body.gameId) }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
+                Text(if (body.gameStatus == "pending" && !own) "加入对战" else "查看详情")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PlayerColumn(player: com.glassous.brandy.data.model.GamePlayerDto?) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (player != null) {
+            AppAvatar(player.avatar, player.nickname.ifBlank { "玩家" }, 44.dp)
+            Text(player.nickname.ifBlank { "玩家" }, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text("${player.score} 分", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        } else {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text("?", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Text("等待加入", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun GameRoomDialog(container: AppContainer, gameId: String, account: String, onDismiss: () -> Unit) {
+    var game by remember(gameId) { mutableStateOf<GameDto?>(null) }
+    var error by remember(gameId) { mutableStateOf<String?>(null) }
+    var loading by remember(gameId) { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(gameId) {
+        loading = true
+        try {
+            game = container.service.game(gameId)
+            error = null
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = e.message ?: "加载游戏失败" }
+        finally { loading = false }
+    }
+    val join: () -> Unit = {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                try { game = container.service.joinGame(gameId); error = null }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { error = e.message ?: "加入失败" }
+                finally { busy = false }
+            }
+        }
+    }
+    val submitMove: (Any) -> Unit = { value ->
+        if (!busy) {
+            busy = true
+            scope.launch {
+                try { game = container.service.makeMove(gameId, value); error = null }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { error = e.message ?: "出招失败" }
+                finally { busy = false }
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(when (game?.type) { "rps" -> "猜拳对战室"; "dice" -> "骰子点数室"; else -> "游戏" }) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                error?.let { InlineNotice(it, isError = true) }
+                val current = game
+                when {
+                    loading && current == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    current == null -> if (error == null) Text("游戏房间不存在", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            PlayerColumn(current.players.getOrNull(0))
+                            Text("VS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            PlayerColumn(current.players.getOrNull(1))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        val me = current.players.firstOrNull { it.userId == account }
+                        when (current.status) {
+                            "pending" -> {
+                                Text("游戏正在等待挑战者加入。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (me == null && current.players.size < 2) {
+                                    Spacer(Modifier.height(12.dp))
+                                    Button(onClick = join, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "加入中…" else "加入对战") }
+                                } else if (me != null) {
+                                    Text("等待另一位玩家加入后开始对战…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                                }
+                            }
+                            "active" -> {
+                                Text("第 ${current.currentRound} / ${current.maxRounds} 轮", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.height(8.dp))
+                                val round = current.rounds.firstOrNull { it.roundNum == current.currentRound }
+                                val hasMoved = round?.moves?.containsKey(account) == true
+                                if (me == null) {
+                                    Text("正在观战，等待玩家出招…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (hasMoved) {
+                                    Text("你已出招，等待对手行动…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (current.type == "rps") {
+                                    Text("请选择：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FilledTonalButton(onClick = { submitMove("rock") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✊ 石头") }
+                                        FilledTonalButton(onClick = { submitMove("scissors") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✌️ 剪刀") }
+                                        FilledTonalButton(onClick = { submitMove("paper") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✋ 布") }
+                                    }
+                                } else {
+                                    Button(onClick = { submitMove(Random.nextInt(1, 7)) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "摇骰子中…" else "🎲 摇骰子") }
+                                }
+                            }
+                            "finished" -> {
+                                val result = when {
+                                    current.winnerName == "平局" -> "比赛结束，双方握手言和（平局）！"
+                                    current.winnerName.isNotBlank() -> "比赛结束，获胜者：${current.winnerName}"
+                                    else -> "比赛已结束"
+                                }
+                                Text(result, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            else -> Text("未知状态", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
 }

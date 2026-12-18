@@ -113,7 +113,7 @@ class CacheStore(private val db: BrandyDatabase) {
         val raw = db.cache().get(account, key)?.json ?: return null
         return try {
             com.google.gson.Gson().fromJson<T>(raw, type.type)
-        } catch (e: JsonParseException) {
+        } catch (e: Exception) {
             null
         }
     }

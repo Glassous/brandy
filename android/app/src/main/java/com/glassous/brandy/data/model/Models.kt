@@ -164,6 +164,42 @@ data class UrlTransferTask(
     @SerializedName("error_message") val errorMessage: String = "",
 )
 
+data class StickerDto(
+    val id: String = "",
+    val url: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class GamePlayerDto(
+    @SerializedName("user_id") val userId: String = "",
+    val nickname: String = "",
+    val avatar: String = "",
+    val score: Int = 0,
+)
+
+data class GameRoundDto(
+    @SerializedName("round_num") val roundNum: Int = 0,
+    val moves: Map<String, Any?> = emptyMap(),
+    @SerializedName("winner_id") val winnerId: String = "",
+)
+
+data class GameDto(
+    val id: String = "",
+    val type: String = "",
+    @SerializedName("chat_id") val chatId: String = "",
+    @SerializedName("is_group") val isGroup: Boolean = false,
+    @SerializedName("creator_id") val creatorId: String = "",
+    @SerializedName("creator_name") val creatorName: String = "",
+    val status: String = "",
+    val players: List<GamePlayerDto> = emptyList(),
+    val rounds: List<GameRoundDto> = emptyList(),
+    @SerializedName("max_rounds") val maxRounds: Int = 0,
+    @SerializedName("current_round") val currentRound: Int = 0,
+    @SerializedName("winner_id") val winnerId: String = "",
+    @SerializedName("winner_name") val winnerName: String = "",
+    @SerializedName("require_decisive_win") val requireDecisiveWin: Boolean = false,
+)
+
 data class TokenResponse(val token: String = "")
 data class MessageResponse(val message: String = "")
 

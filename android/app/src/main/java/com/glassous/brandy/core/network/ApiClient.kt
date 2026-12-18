@@ -98,17 +98,22 @@ class ApiClient(
 
     suspend fun deleteText(path: String): String = text(path, "DELETE")
 
-    suspend inline fun <reified T> getList(path: String): List<T> = decodeList(text(path), object : TypeToken<List<T>>() {}.type)
+    suspend inline fun <reified T> getList(path: String): List<T> =
+        decodeList(text(path), TypeToken.getParameterized(List::class.java, T::class.java).type)
 
     fun <T> decode(json: String, type: Class<T>): T = try {
         gson.fromJson(json, type) ?: throw ApiException(-1, "响应内容为空")
     } catch (e: JsonParseException) {
+        throw ApiException(-1, "响应格式无效", e)
+    } catch (e: RuntimeException) {
         throw ApiException(-1, "响应格式无效", e)
     }
 
     fun <T> decodeList(json: String, type: Type): List<T> = try {
         gson.fromJson<List<T>>(json, type) ?: emptyList()
     } catch (e: JsonParseException) {
+        throw ApiException(-1, "响应格式无效", e)
+    } catch (e: RuntimeException) {
         throw ApiException(-1, "响应格式无效", e)
     }
 

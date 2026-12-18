@@ -48,7 +48,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -116,28 +115,35 @@ private class DriveViewModel(private val container: AppContainer, private val fo
 
     init {
         viewModelScope.launch {
-            container.cache.get(account, cacheKey, object : TypeToken<List<DiskItemDto>>() {})?.let { items = it }
-            if (folderId != null) folderName = container.cache.get(account, "drive-folder-$folderId", object : TypeToken<String>() {}) ?: ""
-            refresh()
+            val cached = runCatching {
+                container.cache.get(account, cacheKey, object : TypeToken<List<DiskItemDto>>() {})?.filter { it.id.isNotBlank() }?.distinctBy { it.id }
+            }.getOrNull()
+            if (cached != null) items = cached
+            if (folderId != null) {
+                folderName = runCatching {
+                    container.cache.get(account, "drive-folder-$folderId", object : TypeToken<String>() {})
+                }.getOrNull().orEmpty()
+            }
         }
-        loadFriends()
     }
 
     fun loadFriends() {
         viewModelScope.launch {
-            try { friends = container.service.friends() } catch (_: ApiException) {}
+            try { friends = container.service.friends() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) {}
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
             try {
-                val list = container.service.diskItems(folderId)
+                val list = container.service.diskItems(folderId).filter { it.id.isNotBlank() }.distinctBy { it.id }
                 items = list
                 error = null
-                container.cache.put(account, cacheKey, container.api.gson.toJson(list))
+                runCatching { container.cache.put(account, cacheKey, container.api.gson.toJson(list)) }
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "加载云盘失败" }
+            catch (e: Exception) { error = e.message ?: "加载云盘失败" }
         }
     }
 
@@ -186,7 +192,7 @@ private class DriveViewModel(private val container: AppContainer, private val fo
                 notice = "分享链接已复制"
                 error = null
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "分享失败" }
+            catch (e: Exception) { error = e.message ?: "分享失败" }
             finally { busy = false }
         }
     }
@@ -200,7 +206,7 @@ private class DriveViewModel(private val container: AppContainer, private val fo
                 notice = "已发送给 ${friend.displayName}"
                 error = null
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "发送失败" }
+            catch (e: Exception) { error = e.message ?: "发送失败" }
             finally { busy = false }
         }
     }
@@ -220,7 +226,7 @@ private class DriveViewModel(private val container: AppContainer, private val fo
                 error = null
                 refresh()
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "操作失败" }
+            catch (e: Exception) { error = e.message ?: "操作失败" }
             finally { busy = false }
         }
     }
@@ -244,6 +250,7 @@ fun DriveListScreen(
 ) {
     val vm = appViewModel(key = "drive-${folderId ?: "root"}") { DriveViewModel(it, folderId) }
     val currentItems = vm.items
+    val currentFolderName = vm.folderName
     val context = androidx.compose.ui.platform.LocalContext.current
     var showFabSheet by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
@@ -261,13 +268,13 @@ fun DriveListScreen(
     Scaffold(
         topBar = {
             if (onBack == null) {
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text("云盘", fontWeight = FontWeight.SemiBold) },
-                    colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
             } else {
                 TopAppBar(
-                    title = { Text(vm.folderName.ifBlank { "文件夹" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = { Text(currentFolderName.ifBlank { "文件夹" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
