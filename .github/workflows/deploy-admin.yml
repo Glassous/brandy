@@ -1,0 +1,39 @@
+name: Build and deploy admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_path:
+        description: Existing admin static site directory on the server
+        required: true
+        type: string
+
+concurrency:
+  group: brandy-admin-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - name: Build admin on runner
+        working-directory: admin
+        run: |
+          npm ci
+          npm run build
+      - name: Upload static files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: 'admin/dist/*'
+          target: ${{ inputs.deploy_path }}
+          strip_components: 2

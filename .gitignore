@@ -25,8 +25,16 @@ dist-ssr
 
 # Environment variables
 .env
-brandybackend/.env
+backend/.env
 
 # Go build output
-brandybackend/brandybackend.exe
-brandybackend/server.exe
+backend/brandybackend.exe
+backend/server.exe
+
+# Android build and local SDK configuration
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.jks
+*.keystore

@@ -20,9 +20,7 @@ services:
     restart: always
 
   backend:
-    build:
-      context: ./brandybackend
-      dockerfile: Dockerfile
+    image: brandy-backend:deploy
     container_name: brandy-backend
     ports:
       - "8181:8081"

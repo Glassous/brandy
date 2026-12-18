@@ -1,39 +1,70 @@
-name: Deploy Brandy Backend
+name: Build and deploy backend
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - 'brandybackend/**'
-      - 'docker-compose.yml'
+    branches: [main]
+    paths: ['backend/**', 'docker-compose.yml', '.github/workflows/deploy-backend.yml']
   workflow_dispatch:
+
+concurrency:
+  group: brandy-backend-deploy
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Deploy Backend & Compose via SCP
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Check backend
+        working-directory: backend
+        run: go test ./...
+      - name: Build backend image on runner
+        run: |
+          docker build --platform linux/amd64 -t brandy-backend:deploy ./backend
+          docker save brandy-backend:deploy | gzip > backend-image.tar.gz
+      - name: Upload image and compose configuration
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: "docker-compose.yml,brandybackend/**"
+          source: "docker-compose.yml,backend-image.tar.gz"
           target: ${{ secrets.BACKEND_DEPLOY_PATH }}
           rm: false
-
-      - name: Restart Backend Service via SSH
+      - name: Load image and restart backend
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
+          script_stop: true
           script: |
-            cd ${{ secrets.BACKEND_DEPLOY_PATH }}
-            docker compose up -d --build backend
+            set -eu
+            cd '${{ secrets.BACKEND_DEPLOY_PATH }}'
+            case "$(uname -m)" in x86_64|amd64) ;; *) echo 'Backend image requires amd64; aborting deployment.' >&2; exit 1 ;; esac
+            previous=$(docker inspect --format '{{.Image}}' brandy-backend 2>/dev/null || true)
+            if [ -n "$previous" ]; then docker tag "$previous" brandy-backend:previous; fi
+            gzip -dc backend-image.tar.gz | docker load
+            rollback() {
+              if [ -n "$previous" ]; then
+                docker tag brandy-backend:previous brandy-backend:deploy
+                docker compose up -d --no-build --no-deps backend
+              fi
+            }
+            if ! docker compose up -d --no-build --no-deps backend; then
+              rollback
+              exit 1
+            fi
+            for attempt in $(seq 1 30); do
+              if docker exec brandy-backend wget -q -O /dev/null http://127.0.0.1:8081/healthz; then exit 0; fi
+              sleep 2
+            done
+            echo 'Backend failed readiness check; rolling back.' >&2
+            rollback
+            exit 1

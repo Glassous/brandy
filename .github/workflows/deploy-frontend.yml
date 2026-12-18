@@ -5,16 +5,8 @@ on:
     branches:
       - main
     paths:
-      - 'src/**'
-      - 'public/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.ts'
-      - 'tsconfig.json'
-      - 'tsconfig.app.json'
-      - 'tsconfig.node.json'
-      - 'eslint.config.js'
+      - 'web/**'
+      - '.github/workflows/deploy-frontend.yml'
   workflow_dispatch:
     inputs:
       force:
@@ -33,14 +25,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
+          cache-dependency-path: web/package-lock.json
 
       - name: Install Frontend Dependencies
+        working-directory: web
         run: npm ci
 
       - name: Build Frontend
+        working-directory: web
         run: npm run build
+
+      - name: Check COS XML compatibility
+        working-directory: web
+        run: npm run test:cos-xml
 
       - name: Deploy Frontend via SCP
         uses: appleboy/scp-action@v0.1.7
@@ -49,6 +48,6 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: "dist/*"
+          source: "web/dist/*"
           target: ${{ secrets.FRONTEND_DEPLOY_PATH }}
-          strip_components: 1
+          strip_components: 2
