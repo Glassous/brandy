@@ -7,4 +7,8 @@ dependencyResolutionManagement {
 rootProject.name = "Brandy"
 include(":app")
 include(":gles-ui")
-project(":gles-ui").projectDir = file("third_party/GlesCompose/gles-ui")
+val glesUiDir = providers.gradleProperty("glesComposeDir")
+    .map { file(it) }
+    .orElse(file("D:/.Resource/Project/UI/GlesCompose/gles-ui"))
+    .get()
+project(":gles-ui").projectDir = glesUiDir

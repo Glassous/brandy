@@ -45,8 +45,10 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          submodules: true
+          repository: Glassous/GlesCompose
+          path: ../GlesCompose
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -66,4 +68,4 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0"
       - name: Build and test Android
         working-directory: android
-        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon -PglesComposeDir="$GITHUB_WORKSPACE/../GlesCompose/gles-ui"
