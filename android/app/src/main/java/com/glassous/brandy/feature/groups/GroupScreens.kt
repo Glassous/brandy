@@ -72,6 +72,7 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.components.SettingRow
+import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.brandy.ui.formatFullTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -140,6 +141,35 @@ fun GroupOverviewScreen(
     onEdit: () -> Unit, onAnnouncement: () -> Unit, onMembers: () -> Unit,
     onInvite: () -> Unit, onAi: () -> Unit, onLogs: () -> Unit, onExit: () -> Unit,
 ) {
+    DetailPage(title = "群聊信息", onBack = onBack) { padding ->
+        GroupOverviewContent(
+            container = container,
+            groupId = groupId,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            onEdit = onEdit,
+            onAnnouncement = onAnnouncement,
+            onMembers = onMembers,
+            onInvite = onInvite,
+            onAi = onAi,
+            onLogs = onLogs,
+            onExit = onExit,
+        )
+    }
+}
+
+@Composable
+fun GroupOverviewContent(
+    container: AppContainer,
+    groupId: String,
+    modifier: Modifier = Modifier,
+    onEdit: () -> Unit,
+    onAnnouncement: () -> Unit,
+    onMembers: () -> Unit,
+    onInvite: () -> Unit,
+    onAi: () -> Unit,
+    onLogs: () -> Unit,
+    onExit: () -> Unit,
+) {
     val vm = appViewModel(key = "group-$groupId") { GroupOverviewViewModel(it, groupId) }
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmDissolve by remember { mutableStateOf(false) }
@@ -149,54 +179,52 @@ fun GroupOverviewScreen(
     val admin = vm.isAdmin(group)
     LaunchedEffect(Unit) { vm.reload() }
 
-    DetailPage(title = "群聊信息", onBack = onBack) { padding ->
-        when {
-            group == null && error == null && vm.loading -> LoadingView(Modifier.padding(padding))
-            group == null && error != null -> ErrorView(error, vm::reload, Modifier.padding(padding))
-            group != null -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-                if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-                if (error != null) InlineNotice(error, isError = true)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppAvatar(group.avatar, group.title, 56.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(group.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+    when {
+        group == null && error == null && vm.loading -> LoadingView(modifier)
+        group == null && error != null -> ErrorView(error, vm::reload, modifier)
+        group != null -> Column(modifier.verticalScroll(rememberScrollState())) {
+            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+            if (error != null) InlineNotice(error, isError = true)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppAvatar(group.avatar, group.title, 56.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(group.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Column {
-                        SettingRow(Icons.Outlined.Edit, "群名称", group.name.ifBlank { group.title }, onClick = if (admin) onEdit else null, trailing = { Arrow() })
-                        SettingRow(Icons.Outlined.Campaign, "群公告", group.announcement.ifBlank { "未设置" }, onClick = onAnnouncement, trailing = { Arrow() })
-                        SettingRow(Icons.Outlined.Group, "群成员", "${group.members.size} 人", onClick = onMembers, trailing = { Arrow() })
-                        SettingRow(Icons.Outlined.PersonAdd, "邀请好友", onClick = onInvite, trailing = { Arrow() })
-                        if (admin) SettingRow(Icons.Outlined.SmartToy, "AI 成员", "${group.aiMembers.size} 个", onClick = onAi, trailing = { Arrow() })
-                        if (admin) SettingRow(Icons.Outlined.History, "管理日志", onClick = onLogs, trailing = { Arrow() })
-                        if (owner) SettingRow(
-                            Icons.Outlined.NotificationsActive, "全员禁言", "开启后仅群主和管理员可发言",
-                            trailing = { Switch(checked = group.muteAll, onCheckedChange = { vm.muteAll(it) }, enabled = !vm.busy) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { confirmLeave = true }) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Filled.Logout, null, tint = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.width(12.dp))
-                            Text(if (owner) "退出群聊（将转让群主）" else "退出群聊", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    if (owner) Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer, onClick = { confirmDissolve = true }) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                            Spacer(Modifier.width(12.dp))
-                            Text("解散群聊", color = MaterialTheme.colorScheme.onErrorContainer)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
             }
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column {
+                    SettingRow(Icons.Outlined.Edit, "群名称", group.name.ifBlank { group.title }, onClick = if (admin) onEdit else null, trailing = { Arrow() })
+                    SettingRow(Icons.Outlined.Campaign, "群公告", group.announcement.ifBlank { "未设置" }, onClick = onAnnouncement, trailing = { Arrow() })
+                    SettingRow(Icons.Outlined.Group, "群成员", "${group.members.size} 人", onClick = onMembers, trailing = { Arrow() })
+                    SettingRow(Icons.Outlined.PersonAdd, "邀请好友", onClick = onInvite, trailing = { Arrow() })
+                    if (admin) SettingRow(Icons.Outlined.SmartToy, "AI 成员", "${group.aiMembers.size} 个", onClick = onAi, trailing = { Arrow() })
+                    if (admin) SettingRow(Icons.Outlined.History, "管理日志", onClick = onLogs, trailing = { Arrow() })
+                    if (owner) SettingRow(
+                        Icons.Outlined.NotificationsActive, "全员禁言", "开启后仅群主和管理员可发言",
+                        trailing = { LiquidGlassSwitch(checked = group.muteAll, onCheckedChange = { vm.muteAll(it) }, enabled = !vm.busy) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { confirmLeave = true }) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (owner) "退出群聊（将转让群主）" else "退出群聊", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (owner) Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer, onClick = { confirmDissolve = true }) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                        Spacer(Modifier.width(12.dp))
+                        Text("解散群聊", color = MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
         }
     }
     if (confirmLeave) ConfirmDialog("退出群聊", if (owner) "退出后群主会转让给其他成员；如果群内没有其他成员，群聊将被删除。" else "退出后将不再接收该群消息。", "退出", { confirmLeave = false; vm.leave(onExit) }, { confirmLeave = false }, danger = true)

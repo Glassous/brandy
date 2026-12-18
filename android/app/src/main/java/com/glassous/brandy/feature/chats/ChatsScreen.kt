@@ -2,6 +2,7 @@ package com.glassous.brandy.feature.chats
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -70,6 +72,16 @@ import com.glassous.brandy.ui.components.ErrorView
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
+import com.glassous.brandy.navigation.BrandyOrigins
+import com.glassous.glescompose.glass.SheetGlassSurface
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
+import com.glassous.glescompose.sheet.FloatingBottomSheet
+import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
+import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
+import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.GlassTopBarIconButton
+import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.glassous.brandy.ui.formatTime
 import com.glassous.brandy.ui.previewOf
 import kotlinx.coroutines.CancellationException
@@ -122,21 +134,27 @@ fun ChatsScreen(
     var deleting by remember { mutableStateOf<ConversationEntity?>(null) }
     var showCreateSheet by remember { mutableStateOf(false) }
 
-    Scaffold(
+    val topPadding = pageTopBarTopPadding(extra = 4.dp)
+    PageBackdropBox(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            TopAppBar(
-                title = { Text("聊天", fontWeight = FontWeight.SemiBold) },
+            FixedPageTopBar(
+                title = "聊天",
+                onBack = null,
+                edgeFeatherEnabled = false,
                 actions = {
-                    IconButton(onClick = onOpenSearch) { Icon(Icons.Default.Search, "搜索") }
-                    IconButton(onClick = { showCreateSheet = true }) { Icon(Icons.Default.Add, "发起聊天") }
+                    GlassTopBarIconButton(onClick = onOpenSearch, size = 40.dp) {
+                        Icon(Icons.Default.Search, "搜索", modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    GlassTopBarIconButton(onClick = { showCreateSheet = true }, size = 40.dp) {
+                        Icon(Icons.Default.Add, "发起聊天", modifier = Modifier.size(20.dp))
+                    }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+    ) {
+        Column(Modifier.fillMaxSize().padding(top = topPadding)) {
             if (connection == ConnectionState.Reconnecting || connection == ConnectionState.Connecting) {
                 InlineNotice("正在连接消息服务…")
             }
@@ -157,11 +175,16 @@ fun ChatsScreen(
                         contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
                     ) {
                         items(rows, key = { it.id }) { item ->
-                            ConversationRow(
-                                item = item,
-                                onClick = { onOpenChat(item.kind, item.targetId) },
-                                onLongClick = { actionTarget = item },
-                            )
+                            SharedCardOriginContainer(
+                                origin = BrandyOrigins.chat("${item.kind}:${item.targetId}"),
+                                shape = RoundedCornerShape(16.dp),
+                            ) { _ ->
+                                ConversationRow(
+                                    item = item,
+                                    onClick = { onOpenChat(item.kind, item.targetId) },
+                                    onLongClick = { actionTarget = item },
+                                )
+                            }
                         }
                     }
                 }
@@ -170,19 +193,31 @@ fun ChatsScreen(
     }
 
     actionTarget?.let { target ->
-        ModalBottomSheet(onDismissRequest = { actionTarget = null }) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                SheetAction(
-                    icon = Icons.Outlined.PushPin,
-                    title = if (target.pinnedAt > 0) "取消置顶" else "置顶会话",
-                ) { actionTarget = null; vm.togglePin(target.id) }
-                SheetAction(
-                    icon = Icons.Outlined.NotificationsOff,
-                    title = if (target.muted) "关闭免打扰" else "消息免打扰",
-                ) { actionTarget = null; vm.toggleMute(target.id) }
-                SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
-                    actionTarget = null
-                    deleting = target
+        val sheetState = rememberFloatingBottomSheetState()
+        FloatingBottomSheet(
+            onDismissRequest = { actionTarget = null },
+            sheetState = sheetState,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                SheetGlassSurface(
+                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        SheetAction(
+                            icon = Icons.Outlined.PushPin,
+                            title = if (target.pinnedAt > 0) "取消置顶" else "置顶会话",
+                        ) { actionTarget = null; vm.togglePin(target.id) }
+                        SheetAction(
+                            icon = Icons.Outlined.NotificationsOff,
+                            title = if (target.muted) "关闭免打扰" else "消息免打扰",
+                        ) { actionTarget = null; vm.toggleMute(target.id) }
+                        SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
+                            actionTarget = null
+                            deleting = target
+                        }
+                    }
                 }
             }
         }
@@ -197,10 +232,22 @@ fun ChatsScreen(
         )
     }
     if (showCreateSheet) {
-        ModalBottomSheet(onDismissRequest = { showCreateSheet = false }) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
-                SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
+        val sheetState = rememberFloatingBottomSheetState()
+        FloatingBottomSheet(
+            onDismissRequest = { showCreateSheet = false },
+            sheetState = sheetState,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                SheetGlassSurface(
+                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
+                        SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
+                    }
+                }
             }
         }
     }

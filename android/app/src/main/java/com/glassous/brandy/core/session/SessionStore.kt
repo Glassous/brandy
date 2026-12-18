@@ -61,6 +61,8 @@ class AppPreferences(context: Context) {
     val themeMode: StateFlow<String> = _themeMode
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
     val dynamicColor: StateFlow<Boolean> = _dynamicColor
+    private val _liquidGlassEnabled = MutableStateFlow(prefs.getBoolean("liquid_glass", true))
+    val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled
 
     fun setTheme(value: String) {
         prefs.edit().putString("theme", value).apply()
@@ -70,5 +72,10 @@ class AppPreferences(context: Context) {
     fun setDynamicColor(value: Boolean) {
         prefs.edit().putBoolean("dynamic_color", value).apply()
         _dynamicColor.value = value
+    }
+
+    fun setLiquidGlassEnabled(value: Boolean) {
+        prefs.edit().putBoolean("liquid_glass", value).apply()
+        _liquidGlassEnabled.value = value
     }
 }

@@ -54,6 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.pageTopBarTopPadding
 
 @Composable
 fun AppAvatar(url: String, name: String, size: Dp = 48.dp, modifier: Modifier = Modifier) {
@@ -145,21 +148,13 @@ fun DetailTopBar(
     backContentDescription: String = "返回",
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    TopAppBar(
-        title = {
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                if (subtitle.isNotBlank()) {
-                    Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
-        navigationIcon = {
-            val nav = LocalBackHandler.current
-            if (nav != null) IconButton(onClick = nav) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backContentDescription) }
-        },
+    val nav = LocalBackHandler.current
+    FixedPageTopBar(
+        title = if (subtitle.isNotBlank()) "$title ($subtitle)" else title,
+        onBack = nav,
         actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        backgroundColor = Color.Transparent,
+        edgeFeatherEnabled = false,
     )
 }
 
@@ -174,13 +169,29 @@ fun DetailPage(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(LocalBackHandler provides onBack) {
-        androidx.compose.material3.Scaffold(
-            topBar = { DetailTopBar(title, subtitle, actions = actions) },
-            floatingActionButton = floatingActionButton,
-            bottomBar = bottomBar,
-            containerColor = MaterialTheme.colorScheme.surface,
-            content = content,
-        )
+        val topPadding = pageTopBarTopPadding(extra = 4.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            PageBackdropBox(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    DetailTopBar(title = title, subtitle = subtitle, actions = actions)
+                },
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    content(PaddingValues(top = topPadding))
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                        bottomBar()
+                    }
+                    Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                        floatingActionButton()
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +90,15 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
+import com.glassous.brandy.navigation.BrandyOrigins
+import com.glassous.glescompose.glass.SheetGlassSurface
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
+import com.glassous.glescompose.sheet.FloatingBottomSheet
+import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
+import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
+import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatTime
 import kotlinx.coroutines.CancellationException
@@ -265,72 +275,86 @@ fun DriveListScreen(
     }
     LaunchedEffect(Unit) { vm.refresh(); vm.loadFriends() }
 
-    Scaffold(
+    val topPadding = pageTopBarTopPadding(extra = 4.dp)
+    PageBackdropBox(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            if (onBack == null) {
-                TopAppBar(
-                    title = { Text("云盘", fontWeight = FontWeight.SemiBold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
-            } else {
-                TopAppBar(
-                    title = { Text(currentFolderName.ifBlank { "文件夹" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
-            }
+            FixedPageTopBar(
+                title = if (onBack == null) "云盘" else currentFolderName.ifBlank { "文件夹" },
+                onBack = onBack,
+                edgeFeatherEnabled = false,
+            )
         },
-        floatingActionButton = { FloatingActionButton(onClick = { showFabSheet = true }) { Icon(Icons.Default.Add, "上传或新建") } },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (onBack == null) WindowInsets(0, 0, 0, 0) else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (onBack == null) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onTrash) { Text("回收站") }
-                    FilledTonalButton(onClick = onShares) { Text("我的分享") }
-                    FilledTonalButton(onClick = onOffline) { Text("离线下载") }
-                    FilledTonalButton(onClick = onTransfer) { Text("转存分享") }
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(top = topPadding)) {
+                if (onBack == null) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = onTrash) { Text("回收站") }
+                        FilledTonalButton(onClick = onShares) { Text("我的分享") }
+                        FilledTonalButton(onClick = onOffline) { Text("离线下载") }
+                        FilledTonalButton(onClick = onTransfer) { Text("转存分享") }
+                    }
                 }
-            }
-            if (vm.uploading) InlineNotice("正在上传文件…")
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            vm.error?.takeIf { currentItems != null }?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
-            when {
-                currentItems == null && vm.error != null -> ErrorView(vm.error ?: "", vm::refresh)
-                currentItems == null -> LoadingView()
-                currentItems.isEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = (if (onBack == null) bottomPadding else 0.dp) + 92.dp)) {
-                    item { EmptyView("这里还是空的", "上传文件或新建文件夹开始整理内容", "上传文件", { picker.launch(arrayOf("*/*")) }) }
-                }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = (if (onBack == null) bottomPadding else 0.dp) + 92.dp)) {
-                    items(currentItems, key = { it.id }) { item ->
-                        ListItem(
-                            headlineContent = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = {
-                                Text(if (item.type == "folder") "文件夹 · " + formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt })) else listOf(formatFileSize(item.size), formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt }))).filter { it.isNotBlank() }.joinToString(" · "))
-                            },
-                            leadingContent = { Icon(itemIcon(item), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp)) },
-                            trailingContent = { IconButton(onClick = { actionItem = item }) { Icon(Icons.Default.MoreVert, "更多操作") } },
-                            modifier = Modifier.clickable {
-                                if (item.type == "folder") vm.rememberFolder(item) { onOpenFolder(item.id) }
-                                else vm.rememberItem(item) { onOpenFile(item.id) }
-                            },
-                        )
+                if (vm.uploading) InlineNotice("正在上传文件…")
+                if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+                vm.error?.takeIf { currentItems != null }?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
+                when {
+                    currentItems == null && vm.error != null -> ErrorView(vm.error ?: "", vm::refresh)
+                    currentItems == null -> LoadingView()
+                    currentItems.isEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = (if (onBack == null) bottomPadding else 0.dp) + 92.dp)) {
+                        item { EmptyView("这里还是空的", "上传文件或新建文件夹开始整理内容", "上传文件", { picker.launch(arrayOf("*/*")) }) }
+                    }
+                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = (if (onBack == null) bottomPadding else 0.dp) + 92.dp)) {
+                        items(currentItems, key = { it.id }) { item ->
+                            SharedCardOriginContainer(origin = BrandyOrigins.driveItem(item.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                                ListItem(
+                                    headlineContent = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
+                                    supportingContent = {
+                                        Text(if (item.type == "folder") "文件夹 · " + formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt })) else listOf(formatFileSize(item.size), formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt }))).filter { it.isNotBlank() }.joinToString(" · "))
+                                    },
+                                    leadingContent = { Icon(itemIcon(item), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp)) },
+                                    trailingContent = { IconButton(onClick = { actionItem = item }) { Icon(Icons.Default.MoreVert, "更多操作") } },
+                                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                                    modifier = Modifier.clickable {
+                                        if (item.type == "folder") vm.rememberFolder(item) { onOpenFolder(item.id) }
+                                        else vm.rememberItem(item) { onOpenFile(item.id) }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
+            FloatingActionButton(
+                onClick = { showFabSheet = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = (if (onBack == null) bottomPadding else 0.dp) + 16.dp),
+            ) { Icon(Icons.Default.Add, "上传或新建") }
         }
     }
 
-    if (showFabSheet) ModalBottomSheet(onDismissRequest = { showFabSheet = false }) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            SheetAction(Icons.Outlined.Description, if (vm.uploading) "上传中…" else "上传文件") { showFabSheet = false; if (!vm.uploading) picker.launch(arrayOf("*/*")) }
-            SheetAction(Icons.Outlined.Folder, "新建文件夹") { showFabSheet = false; folderNameInput = ""; newFolder = true }
-            if (onBack != null) {
-                SheetAction(Icons.Outlined.DeleteOutline, "回收站") { showFabSheet = false; onTrash() }
-                SheetAction(Icons.Outlined.Send, "我的分享") { showFabSheet = false; onShares() }
-                SheetAction(Icons.Outlined.DriveFileMove, "离线下载") { showFabSheet = false; onOffline() }
-                SheetAction(Icons.Outlined.ContentCopy, "转存分享") { showFabSheet = false; onTransfer() }
+    if (showFabSheet) {
+        val sheetState = rememberFloatingBottomSheetState()
+        FloatingBottomSheet(onDismissRequest = { showFabSheet = false }, sheetState = sheetState) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                SheetGlassSurface(
+                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        SheetAction(Icons.Outlined.Description, if (vm.uploading) "上传中…" else "上传文件") { showFabSheet = false; if (!vm.uploading) picker.launch(arrayOf("*/*")) }
+                        SheetAction(Icons.Outlined.Folder, "新建文件夹") { showFabSheet = false; folderNameInput = ""; newFolder = true }
+                        if (onBack != null) {
+                            SheetAction(Icons.Outlined.DeleteOutline, "回收站") { showFabSheet = false; onTrash() }
+                            SheetAction(Icons.Outlined.Send, "我的分享") { showFabSheet = false; onShares() }
+                            SheetAction(Icons.Outlined.DriveFileMove, "离线下载") { showFabSheet = false; onOffline() }
+                            SheetAction(Icons.Outlined.ContentCopy, "转存分享") { showFabSheet = false; onTransfer() }
+                        }
+                    }
+                }
             }
         }
     }
@@ -341,14 +365,23 @@ fun DriveListScreen(
         dismissButton = { TextButton(onClick = { newFolder = false }) { Text("取消") } },
     )
     actionItem?.let { item ->
-        ModalBottomSheet(onDismissRequest = { actionItem = null }) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                SheetAction(Icons.Outlined.DriveFileRenameOutline, "重命名") { actionItem = null; renameInput = item.name; renaming = item }
-                SheetAction(Icons.Outlined.DriveFileMove, "移动到…") { actionItem = null; onPicker("move", item.id) }
-                SheetAction(Icons.Outlined.FolderCopy, "复制到…") { actionItem = null; onPicker("copy", item.id) }
-                SheetAction(Icons.Outlined.ContentCopy, "复制分享链接") { actionItem = null; vm.createShare(item) }
-                SheetAction(Icons.Outlined.Send, "发送给好友") { actionItem = null; friendTarget = item }
-                SheetAction(Icons.Outlined.DeleteOutline, "移到回收站", danger = true) { actionItem = null; deleting = item }
+        val sheetState = rememberFloatingBottomSheetState()
+        FloatingBottomSheet(onDismissRequest = { actionItem = null }, sheetState = sheetState) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                SheetGlassSurface(
+                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        SheetAction(Icons.Outlined.DriveFileRenameOutline, "重命名") { actionItem = null; renameInput = item.name; renaming = item }
+                        SheetAction(Icons.Outlined.DriveFileMove, "移动到…") { actionItem = null; onPicker("move", item.id) }
+                        SheetAction(Icons.Outlined.FolderCopy, "复制到…") { actionItem = null; onPicker("copy", item.id) }
+                        SheetAction(Icons.Outlined.ContentCopy, "复制分享链接") { actionItem = null; vm.createShare(item) }
+                        SheetAction(Icons.Outlined.Send, "发送给好友") { actionItem = null; friendTarget = item }
+                        SheetAction(Icons.Outlined.DeleteOutline, "移到回收站", danger = true) { actionItem = null; deleting = item }
+                    }
+                }
             }
         }
     }
@@ -365,17 +398,27 @@ fun DriveListScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FriendPickerSheet(title: String, friends: List<FriendDto>, onPick: (DiskItemDto, FriendDto) -> Unit, item: DiskItemDto, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text("发送“$title”给", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-            if (friends.isEmpty()) Text("没有可用好友", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else LazyColumn(Modifier.fillMaxWidth().height(360.dp)) {
-                items(friends, key = { it.id }) { friend ->
-                    ListItem(
-                        headlineContent = { Text(friend.displayName) },
-                        leadingContent = { AppAvatar(friend.avatar, friend.displayName, 42.dp) },
-                        modifier = Modifier.clickable { onPick(item, friend); onDismiss() },
-                    )
+    val sheetState = rememberFloatingBottomSheetState()
+    FloatingBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            SheetGlassSurface(
+                shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Text("发送“$title”给", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    if (friends.isEmpty()) Text("没有可用好友", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else LazyColumn(Modifier.fillMaxWidth().height(320.dp)) {
+                        items(friends, key = { it.id }) { friend ->
+                            ListItem(
+                                headlineContent = { Text(friend.displayName) },
+                                leadingContent = { AppAvatar(friend.avatar, friend.displayName, 42.dp) },
+                                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                                modifier = Modifier.clickable { onPick(item, friend); onDismiss() },
+                            )
+                        }
+                    }
                 }
             }
         }

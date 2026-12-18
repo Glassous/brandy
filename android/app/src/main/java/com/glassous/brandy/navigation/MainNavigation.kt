@@ -1,41 +1,31 @@
 package com.glassous.brandy.navigation
 
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.feature.chat.ChatScreen
 import com.glassous.brandy.feature.chats.ChatsScreen
@@ -67,230 +57,307 @@ import com.glassous.brandy.feature.me.MeScreen
 import com.glassous.brandy.feature.me.MeSecurityScreen
 import com.glassous.brandy.feature.me.MeVipScreen
 import com.glassous.brandy.feature.search.SearchScreen
+import com.glassous.glescompose.dock.NavigationDock
+import com.glassous.glescompose.dock.NavigationDockDestination
+import com.glassous.glescompose.dock.navigationDockBottomMargin
+import com.glassous.glescompose.dock.navigationDockInset
+import com.glassous.glescompose.dock.navigationDockStartPadding
+import com.glassous.glescompose.dock.rememberNavigationDockCollapseConnection
+import com.glassous.glescompose.dock.rememberNavigationDockCollapseState
+import com.glassous.glescompose.glass.LocalRootBackdrop
+import com.glassous.glescompose.layout.isTabletDevice
+import com.glassous.glescompose.navigation.SecondaryPageDestination
+import com.glassous.glescompose.navigation.SecondaryPageHost
+import com.glassous.glescompose.navigation.SecondaryPageHostState
+import com.glassous.glescompose.navigation.rememberSecondaryPageHostState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
-private val topLevelRoutes = setOf(Routes.CHATS, Routes.CONTACTS, Routes.DRIVE, Routes.ME)
-
-private data class Tab(val route: String, val label: String, val selectedIcon: ImageVector, val icon: ImageVector)
-
-private val tabs = listOf(
-    Tab(Routes.CHATS, "聊天", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline),
-    Tab(Routes.CONTACTS, "联系人", Icons.Filled.Contacts, Icons.Outlined.Contacts),
-    Tab(Routes.DRIVE, "云盘", Icons.Outlined.Folder, Icons.Outlined.Cloud),
-    Tab(Routes.ME, "我的", Icons.Filled.Person, Icons.Outlined.PersonOutline),
-)
+private class DestinationViewModelStoreOwner : ViewModelStoreOwner {
+    override val viewModelStore: ViewModelStore = ViewModelStore()
+}
 
 @Composable
 fun MainNavigation(container: AppContainer) {
-    val nav = rememberNavController()
-    val backStack by nav.currentBackStackEntryAsState()
-    val route = backStack?.destination?.route
-    val topLevel = route in topLevelRoutes
+    val hostState = rememberSecondaryPageHostState(maxDepth = 8)
+    val dockCollapseState = rememberNavigationDockCollapseState()
     val account = container.session.accountId
-    val conversations by androidx.compose.runtime.remember(account) { container.chat.observeConversations(account) }
+    val conversations by remember(account) { container.chat.observeConversations(account) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val unread = conversations.filter { !it.muted }.sumOf { it.unread }
     val scope = rememberCoroutineScope()
-
-    fun tab(route: String) {
-        nav.navigate(route) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
+    val stores = remember { mutableStateMapOf<Long, DestinationViewModelStoreOwner>() }
 
     fun exitGroup(groupId: String) {
         scope.launch { container.chat.deleteLocal(account, "group:$groupId") }
-        nav.navigate(Routes.CHATS) {
-            popUpTo(Routes.CHATS) { inclusive = false }
-            launchSingleTop = true
-        }
+        hostState.closeAll()
     }
 
-    Scaffold(
-        bottomBar = {
-            if (topLevel) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    tabs.forEach { item ->
-                        val selected = route == item.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { if (!selected) tab(item.route) },
-                            icon = {
-                                if (item.route == Routes.CHATS && unread > 0) {
-                                    BadgedBox(badge = { Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
-                                        Icon(if (selected) item.selectedIcon else item.icon, item.label)
-                                    }
-                                } else Icon(if (selected) item.selectedIcon else item.icon, item.label)
-                            },
-                            label = { Text(item.label) },
-                        )
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        SecondaryPageHost(
+            state = hostState,
+            modifier = Modifier.fillMaxSize(),
+            main = {
+                MainPagerScreen(
+                    container = container,
+                    unread = unread,
+                    dockCollapseState = dockCollapseState,
+                    hostState = hostState,
+                )
+            },
+        ) { destination ->
+            val owner = remember(destination.sessionKey) {
+                stores.getOrPut(destination.sessionKey) { DestinationViewModelStoreOwner() }
+            }
+            DisposableEffect(destination.sessionKey) {
+                onDispose {
+                    val stillInStack = hostState.stack.any { it.sessionKey == destination.sessionKey }
+                    if (!stillInStack) {
+                        stores.remove(destination.sessionKey)?.viewModelStore?.clear()
                     }
                 }
             }
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) { outer ->
-        // 顶层页内容整体停在底栏上方，避免 FAB 和列表末项被底栏覆盖；列表内部不再重复垫底栏高度。
-        val bottom: Dp = 0.dp
-        val barHeight = if (topLevel) outer.calculateBottomPadding() else 0.dp
-        NavHost(navController = nav, startDestination = Routes.CHATS, modifier = Modifier.fillMaxSize().padding(bottom = barHeight)) {
-            composable(Routes.CHATS) {
-                ChatsScreen(
-                    container = container, bottomPadding = bottom,
-                    onOpenChat = { kind, id -> nav.navigate(Routes.chat(kind, id)) },
-                    onOpenContacts = { tab(Routes.CONTACTS) },
-                    onOpenSearch = { nav.navigate(Routes.SEARCH) },
-                    onNewGroup = { nav.navigate(Routes.GROUP_NEW) },
-                    onAddFriend = { nav.navigate(Routes.CONTACT_ADD) },
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                BrandySecondaryDestination(
+                    container = container,
+                    destination = destination,
+                    hostState = hostState,
+                    onExitGroup = ::exitGroup,
                 )
             }
-            composable(Routes.CONTACTS) {
-                ContactsScreen(
-                    container = container, bottomPadding = bottom,
-                    onOpenFriend = { nav.navigate(Routes.friend(it)) },
-                    onOpenRequests = { nav.navigate(Routes.CONTACT_REQUESTS) },
-                    onOpenAdd = { nav.navigate(Routes.CONTACT_ADD) },
-                    onNewGroup = { nav.navigate(Routes.GROUP_NEW) },
-                )
-            }
-            composable(Routes.DRIVE) {
-                DriveListScreen(
-                    container = container, folderId = null, bottomPadding = bottom, onBack = null,
-                    onOpenFolder = { nav.navigate(Routes.driveFolder(it)) },
-                    onOpenFile = { nav.navigate(Routes.driveFile(it)) },
-                    onTrash = { nav.navigate(Routes.DRIVE_TRASH) },
-                    onShares = { nav.navigate(Routes.DRIVE_SHARES) },
-                    onOffline = { nav.navigate(Routes.DRIVE_OFFLINE) },
-                    onTransfer = { nav.navigate(Routes.DRIVE_TRANSFER) },
-                    onPicker = { op, id -> nav.navigate(Routes.drivePicker(op, id)) },
-                )
-            }
-            composable(Routes.ME) {
-                MeScreen(
-                    container = container, bottomPadding = bottom,
-                    onEdit = { nav.navigate(Routes.ME_EDIT) },
-                    onSecurity = { nav.navigate(Routes.ME_SECURITY) },
-                    onVip = { nav.navigate(Routes.ME_VIP) },
-                    onAppearance = { nav.navigate(Routes.ME_APPEARANCE) },
-                    onAbout = { nav.navigate(Routes.ME_ABOUT) },
-                )
-            }
-
-            composable(Routes.SEARCH) {
-                SearchScreen(
-                    container = container, onBack = { nav.popBackStack() },
-                    onOpenChat = { kind, id -> nav.navigate(Routes.chat(kind, id)) },
-                    onOpenFriend = { nav.navigate(Routes.friend(it)) },
-                )
-            }
-            composable(Routes.CHAT, arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
-                val kind = entry.arguments?.getString("kind").orEmpty()
-                val id = entry.arguments?.getString("id").orEmpty()
-                ChatScreen(
-                    container = container, kind = kind, targetId = id,
-                    onBack = { nav.popBackStack() },
-                    onOpenInfo = { if (kind == "group") nav.navigate(Routes.group(id)) else nav.navigate(Routes.friend(id)) },
-                )
-            }
-            composable(Routes.FRIEND, arguments = listOf(navArgument("userId") { type = NavType.StringType })) { entry ->
-                val id = entry.arguments?.getString("userId").orEmpty()
-                FriendProfileScreen(
-                    container = container, userId = id, onBack = { nav.popBackStack() },
-                    onOpenChat = { kind, target -> nav.navigate(Routes.chat(kind, target)) },
-                    onDeleted = { nav.popBackStack() },
-                )
-            }
-            composable(Routes.CONTACT_REQUESTS) { ContactRequestsScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.CONTACT_ADD) { AddFriendScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.GROUP_NEW) {
-                NewGroupScreen(container, onBack = { nav.popBackStack() }) { group ->
-                    scope.launch {
-                        container.chat.ensureConversation(account, "group", group.id, group.title, group.avatar)
-                        nav.navigate(Routes.chat("group", group.id)) {
-                            popUpTo(Routes.GROUP_NEW) { inclusive = true }
-                        }
-                    }
-                }
-            }
-
-            composable(Routes.GROUP, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                val id = entry.arguments?.getString("groupId").orEmpty()
-                GroupOverviewScreen(
-                    container = container, groupId = id, onBack = { nav.popBackStack() },
-                    onEdit = { nav.navigate(Routes.groupEdit(id)) },
-                    onAnnouncement = { nav.navigate(Routes.groupAnnouncement(id)) },
-                    onMembers = { nav.navigate(Routes.groupMembers(id)) },
-                    onInvite = { nav.navigate(Routes.groupInvite(id)) },
-                    onAi = { nav.navigate(Routes.groupAi(id)) },
-                    onLogs = { nav.navigate(Routes.groupLogs(id)) },
-                    onExit = { exitGroup(id) },
-                )
-            }
-            composable(Routes.GROUP_EDIT, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                GroupEditScreen(container, entry.arguments?.getString("groupId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_ANNOUNCEMENT, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                GroupAnnouncementScreen(container, entry.arguments?.getString("groupId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_MEMBERS, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                val id = entry.arguments?.getString("groupId").orEmpty()
-                GroupMembersScreen(container, id, onBack = { nav.popBackStack() }, onOpenMember = { nav.navigate(Routes.groupMember(id, it)) })
-            }
-            composable(Routes.GROUP_MEMBER, arguments = listOf(navArgument("groupId") { type = NavType.StringType }, navArgument("userId") { type = NavType.StringType })) { entry ->
-                GroupMemberScreen(container, entry.arguments?.getString("groupId").orEmpty(), entry.arguments?.getString("userId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_INVITE, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                GroupInviteScreen(container, entry.arguments?.getString("groupId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_AI, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                val id = entry.arguments?.getString("groupId").orEmpty()
-                GroupAiScreen(container, id, onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.groupAiNew(id)) }, onEdit = { nav.navigate(Routes.groupAiEdit(id, it)) })
-            }
-            composable(Routes.GROUP_AI_NEW, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                GroupAiEditScreen(container, entry.arguments?.getString("groupId").orEmpty(), null, onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_AI_EDIT, arguments = listOf(navArgument("groupId") { type = NavType.StringType }, navArgument("aiId") { type = NavType.StringType })) { entry ->
-                GroupAiEditScreen(container, entry.arguments?.getString("groupId").orEmpty(), entry.arguments?.getString("aiId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable(Routes.GROUP_LOGS, arguments = listOf(navArgument("groupId") { type = NavType.StringType })) { entry ->
-                GroupLogsScreen(container, entry.arguments?.getString("groupId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-
-            composable(Routes.DRIVE_FOLDER, arguments = listOf(navArgument("folderId") { type = NavType.StringType })) { entry ->
-                DriveListScreen(
-                    container = container, folderId = entry.arguments?.getString("folderId").orEmpty(), bottomPadding = 0.dp,
-                    onBack = { nav.popBackStack() },
-                    onOpenFolder = { nav.navigate(Routes.driveFolder(it)) },
-                    onOpenFile = { nav.navigate(Routes.driveFile(it)) },
-                    onTrash = { nav.navigate(Routes.DRIVE_TRASH) }, onShares = { nav.navigate(Routes.DRIVE_SHARES) },
-                    onOffline = { nav.navigate(Routes.DRIVE_OFFLINE) }, onTransfer = { nav.navigate(Routes.DRIVE_TRANSFER) },
-                    onPicker = { op, id -> nav.navigate(Routes.drivePicker(op, id)) },
-                )
-            }
-            composable(Routes.DRIVE_FILE, arguments = listOf(navArgument("itemId") { type = NavType.StringType })) { entry ->
-                val id = entry.arguments?.getString("itemId").orEmpty()
-                DriveFileScreen(
-                    container = container, itemId = id, onBack = { nav.popBackStack() },
-                    onPicker = { op, itemId -> nav.navigate(Routes.drivePicker(op, itemId)) },
-                    onDeleted = { nav.popBackStack() },
-                )
-            }
-            composable(Routes.DRIVE_TRASH) { DriveTrashScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.DRIVE_SHARES) { DriveSharesScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.DRIVE_OFFLINE) { DriveOfflineScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.DRIVE_TRANSFER) { DriveTransferScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.DRIVE_PICKER, arguments = listOf(navArgument("operation") { type = NavType.StringType }, navArgument("itemId") { type = NavType.StringType })) { entry ->
-                DrivePickerScreen(container, entry.arguments?.getString("operation").orEmpty(), entry.arguments?.getString("itemId").orEmpty(), onBack = { nav.popBackStack() })
-            }
-
-            composable(Routes.ME_EDIT) { MeEditScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.ME_SECURITY) { MeSecurityScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.ME_VIP) { MeVipScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.ME_APPEARANCE) { MeAppearanceScreen(container, onBack = { nav.popBackStack() }) }
-            composable(Routes.ME_ABOUT) { MeAboutScreen(container, onBack = { nav.popBackStack() }) }
         }
+    }
+}
+
+@Composable
+private fun MainPagerScreen(
+    container: AppContainer,
+    unread: Int,
+    dockCollapseState: com.glassous.glescompose.dock.NavigationDockCollapseState,
+    hostState: SecondaryPageHostState,
+) {
+    val pagerState = rememberPagerState(pageCount = { 4 })
+    val scope = rememberCoroutineScope()
+    val isTablet = isTabletDevice()
+    val collapseConnection = rememberNavigationDockCollapseConnection(dockCollapseState)
+    val dockBottomMargin = navigationDockBottomMargin()
+    val bottomInset = if (isTablet) 0.dp else navigationDockInset()
+    // 单独录制 HorizontalPager 内容给 NavigationDock 采样，避免 NavigationDock 采样包含自身的 backdrop 导致 RenderNode 循环栈溢出。
+    val dockBackdrop = rememberLayerBackdrop()
+
+    val destinations = remember(unread) {
+        listOf(
+            NavigationDockDestination(glyph = Icons.Rounded.ChatBubble, label = "聊天", badgeCount = unread),
+            NavigationDockDestination(glyph = Icons.Rounded.Contacts, label = "联系人"),
+            NavigationDockDestination(glyph = Icons.Rounded.Cloud, label = "云盘"),
+            NavigationDockDestination(glyph = Icons.Rounded.Person, label = "我的"),
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationDockStartPadding(dockCollapseState),
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(collapseConnection)
+                .layerBackdrop(dockBackdrop),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            when (page) {
+                0 -> ChatsScreen(
+                    container = container,
+                    bottomPadding = bottomInset,
+                    onOpenChat = { kind, id ->
+                        hostState.open(BrandyRoute.Chat(kind, id), BrandyOrigins.chat("$kind:$id"))
+                    },
+                    onOpenContacts = { scope.launch { pagerState.animateScrollToPage(1) } },
+                    onOpenSearch = { hostState.open(BrandyRoute.Search, BrandyOrigins.Search) },
+                    onNewGroup = { hostState.open(BrandyRoute.GroupNew, BrandyOrigins.GroupNew) },
+                    onAddFriend = { hostState.open(BrandyRoute.ContactAdd, BrandyOrigins.ContactAdd) },
+                )
+                1 -> ContactsScreen(
+                    container = container,
+                    bottomPadding = bottomInset,
+                    onOpenFriend = { userId ->
+                        hostState.open(BrandyRoute.Friend(userId), BrandyOrigins.friend(userId))
+                    },
+                    onOpenRequests = { hostState.open(BrandyRoute.ContactRequests, BrandyOrigins.ContactRequests) },
+                    onOpenAdd = { hostState.open(BrandyRoute.ContactAdd, BrandyOrigins.ContactAdd) },
+                    onNewGroup = { hostState.open(BrandyRoute.GroupNew, BrandyOrigins.GroupNew) },
+                )
+                2 -> DriveListScreen(
+                    container = container,
+                    folderId = null,
+                    bottomPadding = bottomInset,
+                    onBack = null,
+                    onOpenFolder = { id -> hostState.open(BrandyRoute.DriveFolder(id), BrandyOrigins.driveItem(id)) },
+                    onOpenFile = { id -> hostState.open(BrandyRoute.DriveFile(id), BrandyOrigins.driveItem(id)) },
+                    onTrash = { hostState.open(BrandyRoute.DriveTrash, BrandyOrigins.DriveTrash) },
+                    onShares = { hostState.open(BrandyRoute.DriveShares, BrandyOrigins.DriveShares) },
+                    onOffline = { hostState.open(BrandyRoute.DriveOffline, BrandyOrigins.DriveOffline) },
+                    onTransfer = { hostState.open(BrandyRoute.DriveTransfer, BrandyOrigins.DriveTransfer) },
+                    onPicker = { op, id -> hostState.open(BrandyRoute.DrivePicker(op, id), null) },
+                )
+                3 -> MeScreen(
+                    container = container,
+                    bottomPadding = bottomInset,
+                    onEdit = { hostState.open(BrandyRoute.MeEdit, BrandyOrigins.MeEdit) },
+                    onSecurity = { hostState.open(BrandyRoute.MeSecurity, BrandyOrigins.MeSecurity) },
+                    onVip = { hostState.open(BrandyRoute.MeVip, BrandyOrigins.MeVip) },
+                    onAppearance = { hostState.open(BrandyRoute.MeAppearance, BrandyOrigins.MeAppearance) },
+                    onAbout = { hostState.open(BrandyRoute.MeAbout, BrandyOrigins.MeAbout) },
+                )
+            }
+        }
+
+        // 不传入 leadingAction（无 AI 助手，不分体）；独立采样 HorizontalPager，避免自引用循环
+        CompositionLocalProvider(LocalRootBackdrop provides dockBackdrop) {
+            NavigationDock(
+                destinations = destinations,
+                selectedIndex = pagerState.targetPage,
+                onSelected = { index ->
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                },
+                collapseState = dockCollapseState,
+                vertical = isTablet,
+                leadingAction = null,
+                bottomMargin = dockBottomMargin,
+                modifier = Modifier.align(if (isTablet) Alignment.CenterStart else Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrandySecondaryDestination(
+    container: AppContainer,
+    destination: SecondaryPageDestination,
+    hostState: SecondaryPageHostState,
+    onExitGroup: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val account = container.session.accountId
+    val pop: () -> Unit = { hostState.pop() }
+
+    when (val route = destination.route as BrandyRoute) {
+        BrandyRoute.Search -> SearchScreen(
+            container = container,
+            onBack = pop,
+            onOpenChat = { kind, id -> hostState.push(BrandyRoute.Chat(kind, id), BrandyOrigins.chat("$kind:$id")) },
+            onOpenFriend = { hostState.push(BrandyRoute.Friend(it), BrandyOrigins.friend(it)) },
+        )
+
+        is BrandyRoute.Chat -> ChatScreen(
+            container = container,
+            kind = route.kind,
+            targetId = route.id,
+            onBack = pop,
+            onOpenInfo = {
+                if (route.kind == "group") hostState.push(BrandyRoute.Group(route.id), null)
+                else hostState.push(BrandyRoute.Friend(route.id), null)
+            },
+            onNavigateGroupEdit = { hostState.push(BrandyRoute.GroupEdit(route.id), null) },
+            onNavigateGroupAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.id), null) },
+            onNavigateGroupMembers = { hostState.push(BrandyRoute.GroupMembers(route.id), null) },
+            onNavigateGroupInvite = { hostState.push(BrandyRoute.GroupInvite(route.id), null) },
+            onNavigateGroupAi = { hostState.push(BrandyRoute.GroupAi(route.id), null) },
+            onNavigateGroupLogs = { hostState.push(BrandyRoute.GroupLogs(route.id), null) },
+            onExitGroup = { onExitGroup(route.id) },
+            onFriendDeleted = { hostState.closeAll() },
+        )
+
+        is BrandyRoute.Friend -> FriendProfileScreen(
+            container = container,
+            userId = route.userId,
+            onBack = pop,
+            onOpenChat = { kind, target -> hostState.push(BrandyRoute.Chat(kind, target), null) },
+            onDeleted = pop,
+        )
+
+        BrandyRoute.ContactRequests -> ContactRequestsScreen(container, onBack = pop)
+        BrandyRoute.ContactAdd -> AddFriendScreen(container, onBack = pop)
+        BrandyRoute.GroupNew -> NewGroupScreen(container, onBack = pop) { group ->
+            scope.launch {
+                container.chat.ensureConversation(account, "group", group.id, group.title, group.avatar)
+                hostState.replaceTop(BrandyRoute.Chat("group", group.id), null)
+            }
+        }
+
+        is BrandyRoute.Group -> GroupOverviewScreen(
+            container = container,
+            groupId = route.groupId,
+            onBack = pop,
+            onEdit = { hostState.push(BrandyRoute.GroupEdit(route.groupId), null) },
+            onAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.groupId), null) },
+            onMembers = { hostState.push(BrandyRoute.GroupMembers(route.groupId), null) },
+            onInvite = { hostState.push(BrandyRoute.GroupInvite(route.groupId), null) },
+            onAi = { hostState.push(BrandyRoute.GroupAi(route.groupId), null) },
+            onLogs = { hostState.push(BrandyRoute.GroupLogs(route.groupId), null) },
+            onExit = { onExitGroup(route.groupId) },
+        )
+
+        is BrandyRoute.GroupEdit -> GroupEditScreen(container, route.groupId, onBack = pop)
+        is BrandyRoute.GroupAnnouncement -> GroupAnnouncementScreen(container, route.groupId, onBack = pop)
+        is BrandyRoute.GroupMembers -> GroupMembersScreen(
+            container,
+            route.groupId,
+            onBack = pop,
+            onOpenMember = { hostState.push(BrandyRoute.GroupMember(route.groupId, it), null) },
+        )
+        is BrandyRoute.GroupMember -> GroupMemberScreen(container, route.groupId, route.userId, onBack = pop)
+        is BrandyRoute.GroupInvite -> GroupInviteScreen(container, route.groupId, onBack = pop)
+        is BrandyRoute.GroupAi -> GroupAiScreen(
+            container,
+            route.groupId,
+            onBack = pop,
+            onAdd = { hostState.push(BrandyRoute.GroupAiNew(route.groupId), null) },
+            onEdit = { hostState.push(BrandyRoute.GroupAiEdit(route.groupId, it), null) },
+        )
+        is BrandyRoute.GroupAiNew -> GroupAiEditScreen(container, route.groupId, null, onBack = pop)
+        is BrandyRoute.GroupAiEdit -> GroupAiEditScreen(container, route.groupId, route.aiId, onBack = pop)
+        is BrandyRoute.GroupLogs -> GroupLogsScreen(container, route.groupId, onBack = pop)
+
+        is BrandyRoute.DriveFolder -> DriveListScreen(
+            container = container,
+            folderId = route.folderId,
+            bottomPadding = 0.dp,
+            onBack = pop,
+            onOpenFolder = { id -> hostState.push(BrandyRoute.DriveFolder(id), BrandyOrigins.driveItem(id)) },
+            onOpenFile = { id -> hostState.push(BrandyRoute.DriveFile(id), BrandyOrigins.driveItem(id)) },
+            onTrash = { hostState.push(BrandyRoute.DriveTrash, null) },
+            onShares = { hostState.push(BrandyRoute.DriveShares, null) },
+            onOffline = { hostState.push(BrandyRoute.DriveOffline, null) },
+            onTransfer = { hostState.push(BrandyRoute.DriveTransfer, null) },
+            onPicker = { op, id -> hostState.push(BrandyRoute.DrivePicker(op, id), null) },
+        )
+
+        is BrandyRoute.DriveFile -> DriveFileScreen(
+            container = container,
+            itemId = route.itemId,
+            onBack = pop,
+            onPicker = { op, itemId -> hostState.push(BrandyRoute.DrivePicker(op, itemId), null) },
+            onDeleted = pop,
+        )
+
+        BrandyRoute.DriveTrash -> DriveTrashScreen(container, onBack = pop)
+        BrandyRoute.DriveShares -> DriveSharesScreen(container, onBack = pop)
+        BrandyRoute.DriveOffline -> DriveOfflineScreen(container, onBack = pop)
+        BrandyRoute.DriveTransfer -> DriveTransferScreen(container, onBack = pop)
+        is BrandyRoute.DrivePicker -> DrivePickerScreen(container, route.operation, route.itemId, onBack = pop)
+
+        BrandyRoute.MeEdit -> MeEditScreen(container, onBack = pop)
+        BrandyRoute.MeSecurity -> MeSecurityScreen(container, onBack = pop)
+        BrandyRoute.MeVip -> MeVipScreen(container, onBack = pop)
+        BrandyRoute.MeAppearance -> MeAppearanceScreen(container, onBack = pop)
+        BrandyRoute.MeAbout -> MeAboutScreen(container, onBack = pop)
     }
 }

@@ -3,6 +3,7 @@ package com.glassous.brandy.feature.me
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,13 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.components.SettingRow
 import com.glassous.brandy.ui.formatFileSize
+import com.glassous.glescompose.glass.LiquidGlassSegmentedControl
+import com.glassous.glescompose.glass.LiquidGlassSwitch
+import com.glassous.glescompose.glass.LocalPageContentBackdrop
+import com.glassous.glescompose.glass.rememberSolidColorBackdrop
+import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -81,17 +89,18 @@ fun MeScreen(
     val state by container.session.state.collectAsStateWithLifecycle()
     val user = (state as? SessionState.LoggedIn)?.user
     var confirmLogout by remember { mutableStateOf(false) }
-    Scaffold(
+    val topPadding = pageTopBarTopPadding(extra = 4.dp)
+    PageBackdropBox(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            TopAppBar(
-                title = { Text("我的", fontWeight = FontWeight.SemiBold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            FixedPageTopBar(
+                title = "我的",
+                onBack = null,
+                edgeFeatherEnabled = false,
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = topPadding)) {
             if (user != null) {
                 Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onEdit)) {
                     Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -342,22 +351,58 @@ fun MeVipScreen(container: AppContainer, onBack: () -> Unit) {
 fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
     val mode by container.prefs.themeMode.collectAsStateWithLifecycle()
     val dynamic by container.prefs.dynamicColor.collectAsStateWithLifecycle()
+    val liquidGlass by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val options = remember {
+        listOf(
+            "system" to "跟随系统",
+            "light" to "浅色",
+            "dark" to "深色",
+        )
+    }
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val segBackdrop = rememberSolidColorBackdrop(cardColor)
     DetailPage(title = "外观", onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Text("主题", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column {
-                    listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (value, label) ->
-                        SettingRow(null, label, onClick = { container.prefs.setTheme(value) }, trailing = { RadioButton(selected = mode == value, onClick = { container.prefs.setTheme(value) }) })
-                    }
+            Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPageContentBackdrop provides segBackdrop) {
+                    LiquidGlassSegmentedControl(
+                        options = options,
+                        selected = mode,
+                        onSelect = { container.prefs.setTheme(it) },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                SettingRow(Icons.Outlined.Palette, "动态取色", "使用系统壁纸生成的配色（Android 12 及以上）", trailing = { Switch(checked = dynamic, onCheckedChange = { container.prefs.setDynamicColor(it) }) })
+            Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column {
+                    SettingRow(
+                        Icons.Outlined.Palette,
+                        "动态取色",
+                        "使用系统壁纸生成的配色（Android 12 及以上）",
+                        trailing = {
+                            LiquidGlassSwitch(
+                                checked = dynamic,
+                                onCheckedChange = { container.prefs.setDynamicColor(it) },
+                            )
+                        },
+                    )
+                    SettingRow(
+                        Icons.Outlined.Palette,
+                        "液态玻璃效果",
+                        "开启顶栏、底栏、开关与浮层的折射模糊渲染",
+                        trailing = {
+                            LiquidGlassSwitch(
+                                checked = liquidGlass,
+                                onCheckedChange = { container.prefs.setLiquidGlassEnabled(it) },
+                            )
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
-            Text("主题和取色会立即应用到全部页面，并保存在本机。", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("主题、取色与液态玻璃效果会立即应用到全部页面，并保存在本机。", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.glassous.brandy.feature.contacts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,6 +76,12 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.components.SettingRow
+import com.glassous.brandy.navigation.BrandyOrigins
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
+import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.GlassTopBarIconButton
+import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.glassous.brandy.ui.formatTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -125,29 +133,40 @@ fun ContactsScreen(
     val friends = vm.friends
     val error = vm.error
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.refresh() }
-    Scaffold(
+    val topPadding = pageTopBarTopPadding(extra = 4.dp)
+    PageBackdropBox(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            TopAppBar(
-                title = { Text("联系人", fontWeight = FontWeight.SemiBold) },
-                actions = { IconButton(onClick = onOpenAdd) { Icon(Icons.Default.PersonAdd, "添加朋友") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            FixedPageTopBar(
+                title = "联系人",
+                onBack = null,
+                edgeFeatherEnabled = false,
+                actions = {
+                    GlassTopBarIconButton(onClick = onOpenAdd, size = 40.dp) {
+                        Icon(Icons.Default.PersonAdd, "添加朋友", modifier = Modifier.size(20.dp))
+                    }
+                },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
+    ) {
         when {
-            friends == null && error == null -> LoadingView(Modifier.padding(padding))
-            friends == null && error != null -> ErrorView(error, vm::refresh, Modifier.padding(padding))
+            friends == null && error == null -> LoadingView(Modifier.padding(top = topPadding))
+            friends == null && error != null -> ErrorView(error, vm::refresh, Modifier.padding(top = topPadding))
             else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 16.dp),
             ) {
                 item {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }) { onOpenRequests() }
-                        ShortcutRow(Icons.Default.PersonAdd, "添加朋友") { onOpenAdd() }
-                        ShortcutRow(Icons.Default.GroupAdd, "发起群聊") { onNewGroup() }
+                        SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { _ ->
+                            ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }) { onOpenRequests() }
+                        }
+                        SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { _ ->
+                            ShortcutRow(Icons.Default.PersonAdd, "添加朋友") { onOpenAdd() }
+                        }
+                        SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { _ ->
+                            ShortcutRow(Icons.Default.GroupAdd, "发起群聊") { onNewGroup() }
+                        }
                     }
                 }
                 if (error != null) item { InlineNotice("刷新失败：$error", isError = true, onRetry = vm::refresh) }
@@ -159,13 +178,15 @@ fun ContactsScreen(
                     item { EmptyView("还没有好友", "搜索用户名添加朋友，或把好友拉进群聊", "添加朋友", onOpenAdd) }
                 } else {
                     items(list, key = { it.id }) { friend ->
-                        ListItem(
-                            headlineContent = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { if (friend.remark.isNotBlank() && friend.nickname.isNotBlank()) Text(friend.nickname) },
-                            leadingContent = { AppAvatar(friend.avatar, friend.displayName, 46.dp) },
-                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable { onOpenFriend(friend.id) },
-                        )
+                        SharedCardOriginContainer(origin = BrandyOrigins.friend(friend.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                            ListItem(
+                                headlineContent = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
+                                supportingContent = { if (friend.remark.isNotBlank() && friend.nickname.isNotBlank()) Text(friend.nickname) },
+                                leadingContent = { AppAvatar(friend.avatar, friend.displayName, 46.dp) },
+                                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                                modifier = Modifier.clickable { onOpenFriend(friend.id) },
+                            )
+                        }
                     }
                 }
             }
@@ -386,18 +407,41 @@ private class FriendViewModel(private val container: AppContainer, private val u
 
 @Composable
 fun FriendProfileScreen(container: AppContainer, userId: String, onBack: () -> Unit, onOpenChat: (String, String) -> Unit, onDeleted: () -> Unit) {
+    DetailPage(title = "朋友资料", onBack = onBack) { padding ->
+        FriendProfileContent(
+            container = container,
+            userId = userId,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            showHeader = true,
+            showMessageButton = true,
+            onOpenChat = onOpenChat,
+            onDeleted = onDeleted,
+        )
+    }
+}
+
+@Composable
+fun FriendProfileContent(
+    container: AppContainer,
+    userId: String,
+    modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
+    showMessageButton: Boolean = true,
+    onOpenChat: (String, String) -> Unit = { _, _ -> },
+    onDeleted: () -> Unit,
+) {
     val vm = appViewModel(key = "friend-$userId") { FriendViewModel(it, userId) }
     var remark by remember { mutableStateOf("") }
     var editingRemark by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val friend = vm.friend
-    DetailPage(title = "朋友资料", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            vm.error?.let { InlineNotice(it, isError = true) }
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            if (friend == null) {
-                if (vm.error == null) LoadingView(Modifier.height(280.dp))
-            } else {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        vm.error?.let { InlineNotice(it, isError = true) }
+        if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+        if (friend == null) {
+            if (vm.error == null) LoadingView(Modifier.height(280.dp))
+        } else {
+            if (showHeader) {
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppAvatar(friend.avatar, friend.displayName, 72.dp)
@@ -408,20 +452,26 @@ fun FriendProfileScreen(container: AppContainer, userId: String, onBack: () -> U
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        SettingRow(Icons.Outlined.Edit, "备注", friend.remark.ifBlank { "未设置" }) {
-                            remark = friend.remark; editingRemark = true
-                        }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                Text("@" + friend.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+            }
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SettingRow(Icons.Outlined.Edit, "备注", friend.remark.ifBlank { "未设置" }) {
+                        remark = friend.remark; editingRemark = true
+                    }
+                    if (showMessageButton) {
                         SettingRow(Icons.AutoMirrored.Filled.Message, "发消息") {
                             vm.prepareChat(friend) { onOpenChat("friend", userId) }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                PrimaryActionButton("删除好友", { confirmDelete = true }, enabled = !vm.busy)
-                Spacer(Modifier.height(24.dp))
             }
+            Spacer(Modifier.height(24.dp))
+            PrimaryActionButton("删除好友", { confirmDelete = true }, enabled = !vm.busy)
+            Spacer(Modifier.height(24.dp))
         }
     }
     if (editingRemark) {

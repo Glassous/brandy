@@ -6,3 +6,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Brandy"
 include(":app")
+include(":gles-ui")
+project(":gles-ui").projectDir = file("third_party/GlesCompose/gles-ui")

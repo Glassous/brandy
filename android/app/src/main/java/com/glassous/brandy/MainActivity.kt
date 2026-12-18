@@ -12,14 +12,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,10 +35,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.glassous.brandy.data.repository.SessionState
 import com.glassous.brandy.feature.auth.AuthScreen
 import com.glassous.brandy.navigation.MainNavigation
-import com.glassous.brandy.ui.components.ErrorView
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.theme.BrandyTheme
+import com.glassous.glescompose.dock.navigationDockInset
+import com.glassous.glescompose.glass.LocalLiquidGlassEnabled
+import com.glassous.glescompose.glass.LocalRootBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.glassous.glescompose.layout.LocalBottomContentInset
+import com.glassous.glescompose.layout.LocalTopContentInset
+import com.glassous.glescompose.sheet.FloatingBottomSheetHost
+import com.glassous.glescompose.sheet.LocalFloatingBottomSheetHost
+import com.glassous.glescompose.sheet.rememberFloatingBottomSheetHostState
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,15 +79,43 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
     val container = (LocalContext.current.applicationContext as BrandyApplication).container
     val themeMode by container.prefs.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by container.prefs.dynamicColor.collectAsStateWithLifecycle()
+    val liquidGlassEnabled by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+    val sheetHostState = rememberFloatingBottomSheetHostState()
+    val rootBackdrop = rememberLayerBackdrop()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = navigationDockInset()
+
     BrandyTheme(darkTheme = dark, dynamicColor = dynamicColor) {
         SideEffect { onDarkChange(dark) }
-        val state by container.session.state.collectAsStateWithLifecycle()
-        when (val current = state) {
-            SessionState.Restoring -> SplashScreen("正在恢复登录…")
-            SessionState.LoggedOut -> AuthScreen()
-            is SessionState.Failed -> RestoreFailed(current.message, onRetry = { container.session.restore() }, onLogout = { container.session.logout() })
-            is SessionState.LoggedIn -> MainNavigation(container)
+        CompositionLocalProvider(
+            LocalLiquidGlassEnabled provides liquidGlassEnabled,
+            LocalFloatingBottomSheetHost provides sheetHostState,
+            LocalTopContentInset provides statusTop,
+            LocalBottomContentInset provides bottomInset,
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                // 根内容录制到 rootBackdrop，供 FloatingBottomSheetHost 采样；FloatingBottomSheetHost 位于录制层外，避免 RenderNode 自引用循环。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(rootBackdrop),
+                ) {
+                    val state by container.session.state.collectAsStateWithLifecycle()
+                    when (val current = state) {
+                        SessionState.Restoring -> SplashScreen("正在恢复登录…")
+                        SessionState.LoggedOut -> AuthScreen()
+                        is SessionState.Failed -> RestoreFailed(current.message, onRetry = { container.session.restore() }, onLogout = { container.session.logout() })
+                        is SessionState.LoggedIn -> MainNavigation(container)
+                    }
+                }
+                CompositionLocalProvider(LocalRootBackdrop provides rootBackdrop) {
+                    FloatingBottomSheetHost(
+                        hostState = sheetHostState,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 }

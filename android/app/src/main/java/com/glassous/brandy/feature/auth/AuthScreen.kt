@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,9 @@ import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.glescompose.glass.LiquidGlassSegmentedControl
+import com.glassous.glescompose.glass.LocalPageContentBackdrop
+import com.glassous.glescompose.glass.rememberSolidColorBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -130,10 +134,15 @@ fun AuthScreen() {
             Spacer(Modifier.height(28.dp))
             Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp, shadowElevation = 2.dp) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AuthMode.entries.forEach { mode ->
-                            FilterChip(selected = ui.mode == mode, onClick = { vm.mode(mode) }, label = { Text(mode.label) })
-                        }
+                    val authOptions = remember { AuthMode.entries.map { it to it.label } }
+                    val segBackdrop = rememberSolidColorBackdrop(MaterialTheme.colorScheme.surfaceContainerLow)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPageContentBackdrop provides segBackdrop) {
+                        LiquidGlassSegmentedControl(
+                            options = authOptions,
+                            selected = ui.mode,
+                            onSelect = { vm.mode(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     if (ui.mode == AuthMode.Register) {
                         FormTextField(ui.nickname, vm::nickname, "昵称")
