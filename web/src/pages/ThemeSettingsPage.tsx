@@ -30,6 +30,32 @@ export function ThemeSettingsPage({ embedded = false }: { embedded?: boolean } =
       <div className={embedded ? 'tm-content tm-content--embedded' : 'tm-content'}>
         <h2 className="tm-title">选择外观</h2>
         <div className="tm-cards-container">
+          {/* System Theme Card */}
+          <div 
+            className={`tm-card ${theme === 'system' ? 'active' : ''}`}
+            onClick={() => handleSelectTheme('system')}
+          >
+            <div className="tm-preview-box tm-preview-system">
+              <div className="tm-preview-inner" style={{ left: 12, right: 'auto', width: '35%' }}>
+                <div className="tm-preview-line short" style={{ background: '#0061a4' }} />
+                <div className="tm-preview-line" style={{ background: '#d8dae0' }} />
+              </div>
+              <div className="tm-preview-inner" style={{ left: 'auto', right: 12, width: '35%' }}>
+                <div className="tm-preview-line short" style={{ background: '#9fcaff' }} />
+                <div className="tm-preview-line" style={{ background: '#262b32' }} />
+              </div>
+            </div>
+            <span className="tm-card-label">
+              <MonitorIcon size={16} />
+              跟随系统
+              {theme === 'system' && (
+                <span className="tm-check-icon">
+                  <CheckIcon size={15} />
+                </span>
+              )}
+            </span>
+          </div>
+
           {/* Light Theme Card */}
           <div 
             className={`tm-card ${theme === 'light' ? 'active' : ''}`}
@@ -76,31 +102,6 @@ export function ThemeSettingsPage({ embedded = false }: { embedded?: boolean } =
             </span>
           </div>
 
-          {/* System Theme Card */}
-          <div 
-            className={`tm-card ${theme === 'system' ? 'active' : ''}`}
-            onClick={() => handleSelectTheme('system')}
-          >
-            <div className="tm-preview-box tm-preview-system">
-              <div className="tm-preview-inner" style={{ left: 12, right: 'auto', width: '35%' }}>
-                <div className="tm-preview-line short" style={{ background: '#0061a4' }} />
-                <div className="tm-preview-line" style={{ background: '#d8dae0' }} />
-              </div>
-              <div className="tm-preview-inner" style={{ left: 'auto', right: 12, width: '35%' }}>
-                <div className="tm-preview-line short" style={{ background: '#9fcaff' }} />
-                <div className="tm-preview-line" style={{ background: '#262b32' }} />
-              </div>
-            </div>
-            <span className="tm-card-label">
-              <MonitorIcon size={16} />
-              跟随系统
-              {theme === 'system' && (
-                <span className="tm-check-icon">
-                  <CheckIcon size={15} />
-                </span>
-              )}
-            </span>
-          </div>
         </div>
       </div>
     </div>

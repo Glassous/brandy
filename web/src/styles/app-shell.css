@@ -12,6 +12,7 @@
   .app-sidebar.m3e-nav-rail {
     --m3e-rail-width: 80px;
     width: 80px;
+    flex-shrink: 0;
     height: 100%;
     min-height: 0;
     padding: 12px 0 16px;
@@ -637,16 +638,10 @@
     background: var(--md-sys-color-surface);
     overflow: hidden;
   }
-  .settings-page .pf-page-header {
-    padding: 0 24px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
   .settings-layout {
     flex: 1;
     min-height: 0;
+    height: 100%;
     width: 100%;
     display: flex;
     overflow: hidden;
@@ -654,13 +649,23 @@
   .settings-nav {
     width: 260px;
     flex-shrink: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 16px 12px;
+    padding: 0 12px 16px;
     background: var(--md-sys-color-surface-container-low);
-    border-radius: 0 var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0;
+    border-radius: 0 40px 40px 0;
     overflow-y: auto;
+  }
+  .settings-nav__title {
+    display: flex;
+    align-items: center;
+    height: 56px;
+    padding: 0 12px;
+    flex-shrink: 0;
+    font: var(--md-sys-typescale-title-large);
+    color: var(--md-sys-color-on-surface);
   }
   .settings-nav__user {
     display: flex;
@@ -755,8 +760,9 @@
   .settings-content {
     flex: 1;
     min-width: 0;
+    height: 100%;
     overflow-y: auto;
-    padding: 8px 32px 48px;
+    padding: 20px 32px 48px;
     background: var(--md-sys-color-surface);
   }
   .settings-content .ac-pane {
@@ -785,6 +791,7 @@
     }
     .settings-nav {
       width: 100%;
+      height: auto;
       flex-direction: row;
       align-items: center;
       padding: 8px 12px;
@@ -793,6 +800,12 @@
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
+    }
+    .settings-nav__title {
+      height: 40px;
+      padding: 0 8px;
+      font: var(--md-sys-typescale-title-medium);
+      flex-shrink: 0;
     }
     .settings-nav::-webkit-scrollbar {
       display: none;
@@ -882,4 +895,233 @@
   .pf-logout-section .m3e-btn {
     width: 100%;
     min-height: 48px;
+  }
+
+  /* 账户设置：基本信息卡片标题行与操作按钮 */
+  .pf-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+  }
+  .pf-section-header .pf-section-title {
+    margin-bottom: 0;
+    min-width: 0;
+  }
+  .pf-section-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .pf-section-actions .m3e-btn {
+    min-width: 72px;
+  }
+
+  /* 全局确认 / 输入弹窗 */
+  .confirm-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: color-mix(in srgb, var(--md-sys-color-scrim) 42%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    animation: confirmOverlayIn 160ms var(--md-sys-motion-easing-standard);
+  }
+  .confirm-dialog {
+    width: min(420px, 100%);
+    max-height: min(86vh, 640px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border-radius: var(--md-sys-shape-corner-extra-large);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+    box-shadow: var(--md-sys-elevation-3);
+    overflow: hidden;
+    animation: confirmDialogIn 200ms var(--md-sys-motion-easing-expressive-spatial);
+  }
+  .confirm-dialog__title {
+    font: var(--md-sys-typescale-title-large);
+    color: var(--md-sys-color-on-surface);
+  }
+  .confirm-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .confirm-dialog__message {
+    font: var(--md-sys-typescale-body-medium);
+    color: var(--md-sys-color-on-surface-variant);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .confirm-dialog__input {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border-radius: var(--md-sys-shape-corner-small);
+    border: 1px solid var(--md-sys-color-outline);
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface);
+    font: var(--md-sys-typescale-body-medium);
+    outline: none;
+    transition: border-color var(--md-sys-motion-effects), box-shadow var(--md-sys-motion-effects);
+  }
+  .confirm-dialog__input:focus {
+    border-color: var(--md-sys-color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
+  }
+  .confirm-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  @keyframes confirmOverlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes confirmDialogIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* 补齐历史组件缺失样式 */
+  .modal-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+    transition: background-color var(--md-sys-motion-effects), color var(--md-sys-motion-effects);
+  }
+  .modal-close-btn:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+  .cr-mention-list {
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 60%, transparent);
+    padding: 4px;
+  }
+  .cr-mention-item {
+    border-radius: var(--md-sys-shape-corner-small);
+    color: var(--md-sys-color-on-surface);
+  }
+  .cr-mention-item:hover {
+    background: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent) !important;
+  }
+  .cr-input-preview-bar {
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent);
+    border-bottom: 0;
+  }
+  .friends-select-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .friend-select-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border-radius: var(--md-sys-shape-corner-large);
+    cursor: pointer;
+    color: var(--md-sys-color-on-surface);
+    transition: background-color var(--md-sys-motion-effects);
+  }
+  .friend-select-item:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  }
+  .friend-select-item.selected {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+  .friend-select-item input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--md-sys-color-primary);
+    flex-shrink: 0;
+  }
+  .chat-file-bubble {
+    max-width: 100%;
+  }
+  .chat-file-bubble.file-card {
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+    overflow: hidden;
+  }
+  .msg-quote-area {
+    max-width: 100%;
+  }
+  .pf-country-dropdown {
+    overflow: hidden;
+  }
+  .text-center {
+    text-align: center;
+  }
+  .usage-row {
+    width: 100%;
+  }
+
+  /* 全部页面顶栏：底部边缘羽化（聊天区域悬浮头像栏除外） */
+  .pane__header,
+  .disk-header,
+  .sp-header,
+  .tm-header,
+  .ac-header,
+  .pf-page-header,
+  .m3e-side-sheet__header {
+    --topbar-bg: var(--md-sys-color-surface);
+    position: relative;
+    z-index: 6;
+  }
+  .pane--list .pane__header {
+    --topbar-bg: var(--md-sys-color-surface-container-low);
+  }
+  .sp-header {
+    --topbar-bg: var(--md-sys-color-surface-container);
+  }
+  .m3e-side-sheet__header {
+    --topbar-bg: var(--md-sys-color-surface-container-low);
+  }
+  .pane__header::after,
+  .disk-header::after,
+  .sp-header::after,
+  .tm-header::after,
+  .ac-header::after,
+  .pf-page-header::after,
+  .m3e-side-sheet__header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 14px;
+    pointer-events: none;
+    z-index: 5;
+    background: linear-gradient(
+      to bottom,
+      var(--topbar-bg) 0%,
+      color-mix(in srgb, var(--topbar-bg) 55%, transparent) 45%,
+      transparent 100%
+    );
   }

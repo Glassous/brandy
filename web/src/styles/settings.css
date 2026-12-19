@@ -23,12 +23,6 @@
 .pf-row input:focus, .pf-row select:focus, .pf-row textarea:focus { border-color:var(--md-sys-color-primary); box-shadow:0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent); }
 
 .pf-char-counter { position:absolute; right:4px; top:0; font:var(--md-sys-typescale-label-small); color:var(--md-sys-color-on-surface-variant); }
-/* M3E filter chips */
-.pf-gender-group { display:flex; gap:8px; flex-wrap:wrap; }
-.pf-gender-chip { min-height:40px; padding:8px 18px; border:1px solid var(--md-sys-color-outline); border-radius:var(--md-sys-shape-corner-full); cursor:pointer; font:var(--md-sys-typescale-label-large); color:var(--md-sys-color-on-surface-variant); transition:background-color var(--md-sys-motion-effects), color var(--md-sys-motion-effects), border-color var(--md-sys-motion-effects); background:transparent; }
-.pf-gender-chip:hover { border-color:var(--md-sys-color-primary); color:var(--md-sys-color-on-surface); }
-.pf-gender-chip.active { background:var(--md-sys-color-secondary-container); color:var(--md-sys-color-on-secondary-container); border-color:transparent; }
-
 .pf-center { display:flex; flex-direction:column; align-items:center; gap:8px; padding:16px 0; }
 .pf-avatar-wrapper { position:relative; cursor:pointer; border-radius:var(--md-sys-shape-corner-full); overflow:hidden; width:88px; height:88px; display:flex; align-items:center; justify-content:center; box-shadow:var(--md-sys-elevation-1); transition:transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive-spatial); }
 .pf-avatar-wrapper:hover { border-color:var(--md-sys-color-primary); transform:scale(1.04); }
@@ -564,4 +558,25 @@ var(--md-sys-color-on-primary));
 }
 
 
+}
+
+/* 性别选择按钮组：复用 M3E 按钮样式（与保存按钮一致），置于 @layer 之外 */
+.pf-gender-row { display:flex; align-items:center; gap:12px; min-width:0; }
+.pf-gender-group { display:flex; gap:8px; flex-wrap:nowrap; flex-shrink:0; }
+.pf-gender-chip.m3e-btn { position:relative; gap:5px; min-width:64px; padding:0 12px; white-space:nowrap; overflow:hidden; }
+.pf-gender-chip:active:not(:disabled) { transform:scale(0.96); }
+.pf-gender-chip:disabled { opacity:0.6; cursor:not-allowed; }
+.pf-gender-chip__icon { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; transition:transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive-spatial); }
+.pf-gender-chip.active .pf-gender-chip__icon { transform:scale(1.08); }
+.pf-gender-chip__check { display:inline-flex; align-items:center; justify-content:center; width:0; opacity:0; overflow:hidden; transform:scale(0.5); transition:width var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive-spatial), opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard), transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive-spatial); }
+.pf-gender-chip.active { font-weight:600; }
+.pf-gender-chip.active .pf-gender-chip__check { width:16px; opacity:1; transform:scale(1); }
+
+.pf-gender-other { display:grid; grid-template-columns:0fr; flex:1; min-width:0; opacity:0; transform:translateX(-8px); pointer-events:none; transition:grid-template-columns var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-expressive-spatial), opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard), transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-expressive-spatial); }
+.pf-gender-other.is-open { grid-template-columns:1fr; opacity:1; transform:translateX(0); pointer-events:auto; }
+.pf-gender-other__inner { overflow:hidden; min-width:0; display:flex; }
+.pf-gender-other input { width:100%; min-width:0; background:var(--md-sys-color-surface-container-lowest); }
+@media (max-width: 600px) {
+.pf-gender-row { flex-wrap:wrap; }
+.pf-gender-other { flex-basis:100%; }
 }

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { Avatar } from '../components/shared/Avatar';
 import { AvatarCropper } from '../components/shared/AvatarCropper';
+import { confirmDialog } from '../components/shared/GlobalDialogs';
 import { Link, useLocation } from 'react-router-dom';
 import { API_BASE } from '../config';
 import '../styles/settings.css';
@@ -383,6 +384,32 @@ export function AccountSettingsPage({
 
   const selectedCountryObj = countries.find(c => c.code === country) || countries.find(c => c.code === '') || countries[0];
 
+  const handleCancelProfile = () => {
+    setNick(user?.nickname || '');
+    setCustomPath(user?.custom_transfer_path || '');
+    setBio(user?.bio || '');
+    const g = user?.gender || '';
+    if (g === 'male' || g === 'female' || g === 'unspecified') {
+      setGenderType(g);
+      setCustomGender('');
+    } else if (g.startsWith('other:')) {
+      setGenderType('other');
+      setCustomGender(g.substring(6));
+    } else {
+      setGenderType('unspecified');
+      setCustomGender('');
+    }
+    setBirthday(user?.birthday || '');
+    setCountry(user?.country || '');
+    setCity(user?.city || '');
+    setWebsite(user?.website || '');
+    setJob(user?.job || '');
+    setCountryDropdownOpen(false);
+    setCountrySearch('');
+    setProfileError('');
+    setProfileSuccess('');
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanNick = nick.trim();
@@ -522,8 +549,28 @@ export function AccountSettingsPage({
                 </div>
 
                 <div className="pf-section">
-                  <div className="pf-section-title">基本信息</div>
-                  <form onSubmit={handleSaveProfile} className="pf-form">
+                  <div className="pf-section-header">
+                    <div className="pf-section-title">基本信息</div>
+                    <div className="pf-section-actions">
+                      <button
+                        type="button"
+                        className="m3e-btn m3e-btn--sm m3e-btn--text"
+                        onClick={handleCancelProfile}
+                        disabled={saving}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="submit"
+                        form="profile-basic-form"
+                        className="m3e-btn m3e-btn--sm m3e-btn--filled"
+                        disabled={saving || !nick.trim()}
+                      >
+                        {saving ? '保存中...' : '保存'}
+                      </button>
+                    </div>
+                  </div>
+                  <form id="profile-basic-form" onSubmit={handleSaveProfile} className="pf-form">
                     {profileError && <div className="pf-pwd-error">{profileError}</div>}
                     {profileSuccess && <div className="pf-pwd-success">✓ {profileSuccess}</div>}
                     <div className="pf-row">
@@ -546,21 +593,87 @@ export function AccountSettingsPage({
 
                     <div className="pf-row">
                       <label>性别</label>
-                      <div className="pf-gender-group">
-                        <button type="button" className={`pf-gender-chip ${genderType === 'male' ? 'active' : ''}`} onClick={() => setGenderType('male')}>男</button>
-                        <button type="button" className={`pf-gender-chip ${genderType === 'female' ? 'active' : ''}`} onClick={() => setGenderType('female')}>女</button>
-                        <button type="button" className={`pf-gender-chip ${genderType === 'other' ? 'active' : ''}`} onClick={() => setGenderType('other')}>其他</button>
-                        <button type="button" className={`pf-gender-chip ${genderType === 'unspecified' ? 'active' : ''}`} onClick={() => setGenderType('unspecified')}>不填</button>
+                      <div className="pf-gender-row">
+                        <div className="pf-gender-group" role="group" aria-label="性别">
+                          {([
+                            {
+                              value: 'male',
+                              label: '男',
+                              icon: (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="10" cy="14" r="5" />
+                                  <line x1="19" y1="5" x2="13.6" y2="10.4" />
+                                  <polyline points="15 5 19 5 19 9" />
+                                </svg>
+                              ),
+                            },
+                            {
+                              value: 'female',
+                              label: '女',
+                              icon: (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="9" r="5" />
+                                  <line x1="12" y1="14" x2="12" y2="21" />
+                                  <line x1="9" y1="18" x2="15" y2="18" />
+                                </svg>
+                              ),
+                            },
+                            {
+                              value: 'other',
+                              label: '其他',
+                              icon: (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="12" r="9" />
+                                  <circle cx="8.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+                                  <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+                                  <circle cx="15.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+                                </svg>
+                              ),
+                            },
+                            {
+                              value: 'unspecified',
+                              label: '不填',
+                              icon: (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="12" r="9" />
+                                  <line x1="8" y1="12" x2="16" y2="12" />
+                                </svg>
+                              ),
+                            },
+                          ] as const).map(opt => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={genderType === opt.value}
+                              className={`m3e-btn m3e-btn--sm pf-gender-chip ${genderType === opt.value ? 'active m3e-btn--filled' : 'm3e-btn--tonal'}`}
+                              onClick={() => setGenderType(opt.value)}
+                              disabled={saving}
+                            >
+                              <span className="pf-gender-chip__icon" aria-hidden="true">{opt.icon}</span>
+                              <span>{opt.label}</span>
+                              <span className="pf-gender-chip__check" aria-hidden="true">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <div
+                          className={`pf-gender-other ${genderType === 'other' ? 'is-open' : ''}`}
+                          aria-hidden={genderType !== 'other'}
+                        >
+                          <div className="pf-gender-other__inner">
+                            <input
+                              placeholder="请输入自定义性别"
+                              value={customGender}
+                              onChange={e => setCustomGender(e.target.value)}
+                              disabled={saving || genderType !== 'other'}
+                              tabIndex={genderType === 'other' ? 0 : -1}
+                            />
+                          </div>
+                        </div>
                       </div>
-                      {genderType === 'other' && (
-                        <input
-                          style={{ marginTop: '8px' }}
-                          placeholder="请输入自定义性别"
-                          value={customGender}
-                          onChange={e => setCustomGender(e.target.value)}
-                          disabled={saving}
-                        />
-                      )}
                     </div>
 
                     <div className="pf-row">
@@ -704,14 +817,6 @@ export function AccountSettingsPage({
                       <label>聊天转存文件夹 (默认：聊天记录转存)</label>
                       <input placeholder="例如：我的文件/聊天收集" value={customPath} onChange={e => setCustomPath(e.target.value)} disabled={saving} />
                     </div>
-
-                    <button
-                      type="submit"
-                      className="m3e-btn m3e-btn--filled m3e-btn--sm"
-                      disabled={saving || !nick.trim()}
-                    >
-                      {saving ? '保存中...' : '保存资料'}
-                    </button>
                   </form>
                 </div>
               </>
@@ -761,7 +866,13 @@ export function AccountSettingsPage({
                   <button
                     className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                     onClick={async () => {
-                      if (confirm("确定要清除当前浏览器上的所有本地聊天记录吗？这不会影响其他设备，但此操作不可撤销。")) {
+                      const ok = await confirmDialog({
+                        title: '清除本地聊天记录',
+                        message: '确定要清除当前浏览器上的所有本地聊天记录吗？这不会影响其他设备，但此操作不可撤销。',
+                        confirmText: '清除',
+                        danger: true,
+                      });
+                      if (ok) {
                         await deleteAllLocalChatHistories();
                       }
                     }}

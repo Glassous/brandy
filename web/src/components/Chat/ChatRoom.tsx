@@ -3,6 +3,7 @@ import { Avatar } from '../shared/Avatar';
 import { CloseIcon, BackIcon, InviteIcon, AdminIcon, KickIcon, BotIcon, HorizontalDotsIcon } from '../shared/Icons';
 import { useApp, type Message } from '../../contexts/AppContext';
 import { useToast } from '../shared/Toast';
+import { confirmDialog, promptDialog } from '../shared/GlobalDialogs';
 import { API_BASE } from '../../config';
 import COS from 'cos-js-sdk-v5';
 import { calculateContextMenuPosition, calculatePopoverPosition } from '../../utils/popupPosition';
@@ -639,7 +640,13 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
 
   const handleDeleteSticker = async (stickerId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('确定要删除这个表情吗？')) return;
+    const ok = await confirmDialog({
+      title: '删除表情',
+      message: '确定要删除这个表情吗？',
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE}/api/stickers/${stickerId}`, {
         method: 'DELETE',
@@ -1089,7 +1096,13 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   };
 
   const handleDeleteDriveItem = async (itemId: string, itemType: string) => {
-    if (!confirm(`确定要删除此${itemType === 'folder' ? '文件夹' : '文件'}吗？`)) return;
+    const ok = await confirmDialog({
+      title: '删除项目',
+      message: `确定要删除此${itemType === 'folder' ? '文件夹' : '文件'}吗？`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE}/api/disk/items/${itemId}`, {
         method: 'DELETE',
@@ -1204,7 +1217,13 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   };
 
   const handleRemoveAI = async (aiId: string) => {
-    if (!confirm('确定要移除该AI成员吗？')) return;
+    const ok = await confirmDialog({
+      title: '移除 AI 成员',
+      message: '确定要移除该AI成员吗？',
+      confirmText: '移除',
+      danger: true,
+    });
+    if (!ok) return;
     const success = await removeAIMember(chatId, aiId);
     if (success) {
       refreshGroupDetail();
@@ -1345,9 +1364,15 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
     setSelectedMessageIds(new Set());
   };
 
-  const handleConfirmDeleteMultiple = () => {
+  const handleConfirmDeleteMultiple = async () => {
     if (selectedMessageIds.size === 0) return;
-    if (window.confirm(`确定要删除选中的 ${selectedMessageIds.size} 条消息吗？此操作仅对本地生效，云端记录仍保留。`)) {
+    const ok = await confirmDialog({
+      title: '删除消息',
+      message: `确定要删除选中的 ${selectedMessageIds.size} 条消息吗？此操作仅对本地生效，云端记录仍保留。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (ok) {
       deleteLocalMessages(Array.from(selectedMessageIds));
       setIsMultiSelect(false);
       setSelectedMessageIds(new Set());
@@ -1671,7 +1696,13 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   // Group Details Management
   const handleRenameGroup = async () => {
     if (!groupDetail) return;
-    const newName = prompt("请输入新的群聊名称：", groupDetail.name);
+    const newName = await promptDialog({
+      title: '修改群聊名称',
+      message: '请输入新的群聊名称',
+      defaultValue: groupDetail.name,
+      confirmText: '保存',
+      maxLength: 40,
+    });
     if (newName !== null) {
       const ok = await updateGroupName(chatId, newName.trim());
       if (ok) {
@@ -1681,17 +1712,29 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   };
 
   const handleLeaveGroup = async () => {
-    if (!window.confirm("确定要退出该群聊吗？")) return;
-    const ok = await removeGroupMember(chatId, currentUserId);
-    if (ok) {
+    const ok = await confirmDialog({
+      title: '退出群聊',
+      message: '确定要退出该群聊吗？',
+      confirmText: '退出',
+      danger: true,
+    });
+    if (!ok) return;
+    const removed = await removeGroupMember(chatId, currentUserId);
+    if (removed) {
       onBack?.();
     }
   };
 
   const handleKickMember = async (userId: string, userNickname: string) => {
-    if (!window.confirm(`确定要将 ${userNickname} 移出群聊吗？`)) return;
-    const ok = await removeGroupMember(chatId, userId);
-    if (ok) {
+    const ok = await confirmDialog({
+      title: '移出群成员',
+      message: `确定要将 ${userNickname} 移出群聊吗？`,
+      confirmText: '移除',
+      danger: true,
+    });
+    if (!ok) return;
+    const removed = await removeGroupMember(chatId, userId);
+    if (removed) {
       refreshGroupDetail();
     }
   };
@@ -2191,7 +2234,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div className="cr-input-preview-bar" style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'between',
+                justifyContent: 'space-between',
                 padding: '8px 16px',
                 background: 'var(--md-sys-color-surface-container-high)',
                 borderRadius: 'var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-large-increased) 0 0',
@@ -2219,7 +2262,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div className="cr-input-preview-bar" style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'between',
+                justifyContent: 'space-between',
                 padding: '8px 16px',
                 background: 'var(--md-sys-color-surface-container-high)',
                 borderRadius: 'var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-large-increased) 0 0',
@@ -2626,12 +2669,16 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         <button
                           className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                           style={{ flex: 1, fontSize: 12, padding: '6px' }}
-                          onClick={() => {
-                            const ann = prompt("请输入新的群公告：", groupDetail.announcement || "");
+                          onClick={async () => {
+                            const ann = await promptDialog({
+                              title: '修改群公告',
+                              message: '请输入新的群公告',
+                              defaultValue: groupDetail.announcement || '',
+                              confirmText: '保存',
+                            });
                             if (ann !== null) {
-                              updateGroupAnnouncement(chatId, ann.trim()).then(ok => {
-                                if (ok) refreshGroupDetail();
-                              });
+                              const ok = await updateGroupAnnouncement(chatId, ann.trim());
+                              if (ok) refreshGroupDetail();
                             }
                           }}
                         >
@@ -2641,11 +2688,16 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                           <button
                             className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                             style={{ fontSize: 12, padding: '6px 12px' }}
-                            onClick={() => {
-                              if (confirm("确定要清除群公告吗？")) {
-                                updateGroupAnnouncement(chatId, "").then(ok => {
-                                  if (ok) refreshGroupDetail();
-                                });
+                            onClick={async () => {
+                              const ok = await confirmDialog({
+                                title: '清除群公告',
+                                message: '确定要清除群公告吗？',
+                                confirmText: '清除',
+                                danger: true,
+                              });
+                              if (ok) {
+                                const updated = await updateGroupAnnouncement(chatId, '');
+                                if (updated) refreshGroupDetail();
                               }
                             }}
                           >
@@ -2863,9 +2915,15 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                         style={{ width: '100%', borderRadius: 8, padding: '10px' }}
                         onClick={async () => {
-                          if (confirm("确定要解散该群聊吗？此操作不可撤销！")) {
-                            const ok = await dissolveGroup(chatId);
-                            if (ok) onBack?.();
+                          const ok = await confirmDialog({
+                            title: '解散群聊',
+                            message: '确定要解散该群聊吗？此操作不可撤销！',
+                            confirmText: '解散',
+                            danger: true,
+                          });
+                          if (ok) {
+                            const done = await dissolveGroup(chatId);
+                            if (done) onBack?.();
                           }
                         }}
                       >

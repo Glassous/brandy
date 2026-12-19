@@ -5,6 +5,7 @@ import { UserPlus, MessageSquareDashed } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { Avatar } from '../components/shared/Avatar';
 import { useToast } from '../components/shared/Toast';
+import { confirmDialog, promptDialog } from '../components/shared/GlobalDialogs';
 import { BackIcon, ChevronRightIcon, GroupIcon } from '../components/shared/Icons';
 import { API_BASE } from '../config';
 
@@ -160,10 +161,16 @@ export function ContactsPage() {
     fetchDetailedFriend(friend.id, detailedFriend);
   };
 
-  const handleSetRemark = () => {
+  const handleSetRemark = async () => {
     if (!selectedFriend) return;
     const currentRemark = remarks[selectedFriend.id] || '';
-    const newRemark = prompt('请输入好友备注名（留空则取消备注）：', currentRemark);
+    const newRemark = await promptDialog({
+      title: '设置备注',
+      message: '请输入好友备注名（留空则取消备注）',
+      defaultValue: currentRemark,
+      confirmText: '保存',
+      maxLength: 32,
+    });
     if (newRemark !== null) {
       updateRemark(selectedFriend.id, newRemark);
       showToast('备注设置成功', 'success');
@@ -177,7 +184,13 @@ export function ContactsPage() {
   const handleDelete = async () => {
     if (!selectedFriend) return;
     const name = remarks[selectedFriend.id] || selectedFriend.nickname;
-    if (confirm(`确定要删除好友 ${name} 吗？`)) {
+    const ok = await confirmDialog({
+      title: '删除好友',
+      message: `确定要删除好友 ${name} 吗？`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (ok) {
       await deleteFriend(selectedFriend.id);
       setCurrentView('list');
       setSelectedFriend(null);
@@ -431,8 +444,15 @@ export function ContactsPage() {
                   type="button"
                   className="m3e-btn m3e-btn--sm m3e-btn--text btn-block ct-danger-ghost"
                   onClick={async () => {
-                    if (confirm("确定要清除与该好友在当前浏览器上的聊天记录吗？此操作不可恢复。")) {
+                    const ok = await confirmDialog({
+                      title: '清除聊天记录',
+                      message: '确定要清除与该好友在当前浏览器上的聊天记录吗？此操作不可恢复。',
+                      confirmText: '清除',
+                      danger: true,
+                    });
+                    if (ok) {
                       await deleteLocalChatHistory(selectedFriend.id);
+                      showToast('本地聊天记录已清除', 'success');
                     }
                   }}
                 >

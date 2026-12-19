@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useToast } from '../shared/Toast';
 import type { User } from '../../contexts/AppContext';
 import { API_BASE } from '../../config';
 import '../../styles/auth.css';
@@ -26,6 +27,7 @@ const EyeOffIcon = () => (
 );
 
 export function AuthShell({ onLoginSuccess }: AuthShellProps) {
+  const { showToast } = useToast();
   const [mode, setMode] = useState<Mode>('login');
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('password');
 
@@ -278,7 +280,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
         setError(data.error || '重置密码失败');
         return;
       }
-      alert('密码重置成功，请重新登录！');
+      showToast('密码重置成功，请重新登录！', 'success');
       switchMode('login');
     } catch {
       setError('网络错误，请稍后重试');

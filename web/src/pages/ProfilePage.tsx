@@ -18,8 +18,8 @@ import '../styles/settings.css';
 type SettingsSection = 'profile' | 'security' | 'app' | 'vip' | 'theme';
 
 const NAV_ITEMS: { key: SettingsSection; label: string; icon: ReactNode }[] = [
-  { key: 'theme', label: '主题设置', icon: <PaletteIcon size={20} /> },
   { key: 'profile', label: '个人资料', icon: <UserIcon size={20} /> },
+  { key: 'theme', label: '主题设置', icon: <PaletteIcon size={20} /> },
   { key: 'security', label: '账号安全', icon: <LockIcon size={20} /> },
   { key: 'app', label: '应用设置', icon: <TuneIcon size={20} /> },
   { key: 'vip', label: 'VIP 升级', icon: <CrownIcon size={20} /> },
@@ -35,7 +35,7 @@ export function ProfilePage() {
     const tab = params.get('tab');
     if (tab && ['profile', 'security', 'app', 'vip'].includes(tab)) return tab as SettingsSection;
     if (params.get('section') === 'theme') return 'theme';
-    return 'theme';
+    return 'profile';
   });
 
   useEffect(() => {
@@ -63,14 +63,10 @@ export function ProfilePage() {
 
   return (
     <div className="settings-page">
-      {/* Header */}
-      <div className="pf-page-header">
-        <span className="pf-page-title">设置</span>
-      </div>
-
       {/* 两栏布局：左侧选项切换，右侧具体设置 */}
       <div className="settings-layout">
         <aside className="settings-nav" aria-label="设置分类">
+          <div className="settings-nav__title">设置</div>
           <div className="settings-nav__user">
             <Avatar name={user?.nickname || '?'} url={user?.avatar} size={40} fontSize={16} />
             <div className="settings-nav__user-info">

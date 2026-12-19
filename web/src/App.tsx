@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './components/shared/Toast';
+import { DialogHost } from './components/shared/GlobalDialogs';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { MainLayout } from './components/Layout/MainLayout';
 import { AuthShell } from './components/Auth/AuthShell';
@@ -169,6 +170,7 @@ export default function App() {
               </Route>
               <Route path="*" element={<Navigate to="/chat" replace />} />
             </Routes>
+            <DialogHost />
           </AppProvider>
         </ToastProvider>
       </ThemeProvider>

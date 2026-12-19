@@ -2,6 +2,7 @@ import '../styles/disk.css';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { useToast } from '../components/shared/Toast';
+import { confirmDialog } from '../components/shared/GlobalDialogs';
 import COS from 'cos-js-sdk-v5';
 import { API_BASE } from '../config';
 import DiskPreview from './DiskPreview';
@@ -332,7 +333,13 @@ export function DiskPage() {
 
   // Clear Recycle Bin
   const handleClearTrash = async () => {
-    if (!confirm('确定要清空回收站吗？此操作将永久删除所有文件，且不可恢复！')) return;
+    const ok = await confirmDialog({
+      title: '清空回收站',
+      message: '确定要清空回收站吗？此操作将永久删除所有文件，且不可恢复！',
+      confirmText: '清空',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE}/api/disk/trash/clear`, {
         method: 'POST',
@@ -371,7 +378,13 @@ export function DiskPage() {
 
   // Permanent Delete
   const handlePermanentDelete = async (itemId: string) => {
-    if (!confirm('确定要永久删除此项目吗？此操作不可恢复！')) return;
+    const ok = await confirmDialog({
+      title: '永久删除',
+      message: '确定要永久删除此项目吗？此操作不可恢复！',
+      confirmText: '永久删除',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE}/api/disk/trash/${itemId}`, {
         method: 'DELETE',
@@ -391,7 +404,13 @@ export function DiskPage() {
 
   // Batch Delete (Move to Recycle Bin)
   const handleBatchDelete = async () => {
-    if (!confirm(`确定要删除选中的 ${selectedIds.size} 个项目吗？如果是文件夹，其下所有子内容也将移入回收站。`)) return;
+    const ok = await confirmDialog({
+      title: '删除项目',
+      message: `确定要删除选中的 ${selectedIds.size} 个项目吗？如果是文件夹，其下所有子内容也将移入回收站。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE}/api/disk/items/batch-delete`, {
         method: 'POST',
@@ -924,7 +943,13 @@ export function DiskPage() {
 
   // Handle delete
   const handleDelete = async (itemId: string) => {
-    if (!confirm('您确定要删除此项目吗？如果是文件夹，其子内容也将被一并删除。')) return;
+    const ok = await confirmDialog({
+      title: '删除项目',
+      message: '您确定要删除此项目吗？如果是文件夹，其子内容也将被一并删除。',
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`${API_BASE}/api/disk/items/${itemId}`, {

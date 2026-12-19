@@ -422,8 +422,14 @@
 
 html {
   accent-color: var(--md-sys-color-primary);
-  scrollbar-color: var(--scrollbar-thumb) transparent;
   -webkit-text-size-adjust: 100%;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 html,
@@ -1917,29 +1923,58 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* --------------------------------------------------------------------------
-   21. 滚动条
+   21. 滚动条：细轨道内收，仅真实滚动容器预留槽位避免宽度抖动，隐藏上下微调按钮
    -------------------------------------------------------------------------- */
-::-webkit-scrollbar { width: 10px; height: 10px; }
+.app-sidebar__nav,
+.page,
+.phone-popover,
+.modal-body,
+.dialog__body,
+.swipe-page,
+.pane__body,
+.search-dropdown,
+.pick-list,
+.auth-container,
+.cr-sticker-panel,
+.cr-settings-panel,
+.cr-settings-member-list,
+.cr-sticker-content,
+.settings-nav,
+.settings-content,
+.confirm-dialog__body,
+.friends-select-list,
+.game-card,
+.cr-msgs,
+.disk-list-pane,
+.modal-content,
+.upload-queue-body,
+.action-sheet,
+.ac-main,
+.pf-scroll,
+.tm-content {
+  scrollbar-gutter: stable;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: var(--md-sys-shape-corner-full);
-  border: 3px solid transparent;
-  background-clip: content-box;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  min-height: 28px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--md-sys-color-on-surface-variant);
-  background-clip: content-box;
+  background-clip: padding-box;
 }
-
-@supports not (scrollbar-color: auto) {
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border: none;
-    border-radius: var(--md-sys-shape-corner-full);
-  }
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* --------------------------------------------------------------------------

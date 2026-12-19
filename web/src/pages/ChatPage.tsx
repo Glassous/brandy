@@ -3,6 +3,7 @@ import { Search, X, UserPlus, MessageSquareDashed } from 'lucide-react';
 import { useApp, type ChatSession } from '../contexts/AppContext';
 import { ChatList } from '../components/Chat/ChatList';
 import { ChatRoom } from '../components/Chat/ChatRoom';
+import { useToast } from '../components/shared/Toast';
 import { Avatar } from '../components/shared/Avatar';
 import { CloseIcon } from '../components/shared/Icons';
 import { AnimatedPortal } from '../components/shared/AnimatedPortal';
@@ -27,6 +28,7 @@ export function ChatPage() {
     startChat,
     token,
   } = useApp();
+  const { showToast } = useToast();
 
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -182,7 +184,7 @@ export function ChatPage() {
   const handleCreateGroupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedFriends.length === 0) {
-      alert("请选择至少一个好友加入群聊");
+      showToast('请选择至少一个好友加入群聊', 'info');
       return;
     }
     const newGroup = await createGroup(groupName.trim(), selectedFriends);
