@@ -7,6 +7,7 @@ import './index.css';
 import './styles/m3e-bridge.css';
 import './styles/app-shell.css';
 import App from './App';
+import { initFlagEmoji } from './utils/flagEmoji';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -29,3 +30,6 @@ new MutationObserver(scheduleInit).observe(document.body, {
   childList: true,
   subtree: true,
 });
+
+// Render flag emoji as SVG images on systems without flag emoji fonts
+initFlagEmoji();

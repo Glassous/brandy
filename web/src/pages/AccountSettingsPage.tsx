@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import FlagText from '../components/shared/FlagText';
 import { useApp } from '../contexts/AppContext';
 import { Avatar } from '../components/shared/Avatar';
 import { AvatarCropper } from '../components/shared/AvatarCropper';
@@ -135,7 +136,7 @@ export function AccountSettingsPage({
   const [uploading, setUploading] = useState(false);
 
   const countries = [
-    { code: '', name: '🏳️ 未选择', search: '未选择 no selection' },
+    { code: '', name: '未选择', search: '未选择 no selection' },
     // Asia
     { code: 'CN', name: '🇨🇳 中国 (China)', search: '中国 china cn' },
     { code: 'HK', name: '🇭🇰 香港 (Hong Kong)', search: '香港 hong kong hk' },
@@ -336,7 +337,7 @@ export function AccountSettingsPage({
     { code: 'ST', name: '🇸🇹 圣多美和普林西比 (Sao Tome and Principe)', search: '圣多美和普林西比 sao tome and principe st' },
     { code: 'MR', name: '🇲🇷 毛里塔尼亚 (Mauritania)', search: '毛里塔尼亚 mauritania mr' },
 
-    { code: 'OTHER', name: '🌐 其他国家/地区', search: '其他国家 地区 other region' }
+    { code: 'OTHER', name: '🏳️ 其他国家/地区', search: '其他国家 地区 other region' }
   ];
 
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
@@ -704,7 +705,7 @@ export function AccountSettingsPage({
                             marginTop: '6px'
                           }}
                         >
-                          <span>{selectedCountryObj?.name || '🏳️ 未选择'}</span>
+                          <span><FlagText text={selectedCountryObj?.name || '未选择'} /></span>
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: countryDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
                             <polyline points="6 9 12 15 18 9"></polyline>
                           </svg>
@@ -787,7 +788,7 @@ export function AccountSettingsPage({
                                       if (c.code !== country) e.currentTarget.style.background = 'transparent';
                                     }}
                                   >
-                                    {c.name}
+                                    <FlagText text={c.name} />
                                   </button>
                                 ))
                               ) : (
