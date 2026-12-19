@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>文件传输 · Brandy</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f8f9ff;
+        --paper: #fff;
+        --ink: #191c24;
+        --muted: #535e72;
+        --accent: #345bac;
+        --soft: #e8efff;
+        --line: #dfe4ef;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --bg: #12141b;
+        --paper: #1d202a;
+        --ink: #eef1ff;
+        --muted: #b8c1d5;
+        --accent: #b2c9ff;
+        --soft: #293854;
+        --line: #333949;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.6 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        max-width: 1110px;
+        margin: auto;
+        padding: 28px 4% 110px;
+      }
+      header,
+      .row,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        margin: 0 0 20px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 25px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 9px 16px;
+        border: 0;
+        border-radius: 28px;
+        background: var(--soft);
+        color: var(--accent);
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      button:hover:enabled {
+        filter: brightness(0.94);
+      }
+      select {
+        max-width: 100%;
+        border-radius: 14px;
+        width: 100%;
+        padding: 13px;
+        margin: 0 0 12px;
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .primary {
+        color: var(--paper);
+        background: var(--accent);
+        font-weight: 600;
+      }
+      small,
+      #status,
+      p {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      #status:before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: #9da5b4;
+        border-radius: 8px;
+      }
+      #status.on:before {
+        background: #24a875;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(250px, 38fr) minmax(0, 62fr);
+        gap: 18px;
+        align-items: start;
+      }
+      section {
+        border-radius: 24px;
+        padding: 22px;
+        background: var(--paper);
+        min-width: 0;
+      }
+      #drop {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        justify-content: center;
+        gap: 12px;
+        border: 1px dashed var(--accent);
+        border-radius: 18px;
+        padding: 24px 12px;
+        margin-bottom: 16px;
+        text-align: center;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+        color: var(--accent);
+      }
+      #drop.hover {
+        background: var(--soft);
+      }
+      svg {
+        width: 38px;
+        height: 38px;
+      }
+      #send {
+        width: 100%;
+        padding: 12px;
+      }
+      #tasks:empty:after {
+        content: '暂无传输任务';
+        color: var(--muted);
+        display: block;
+        text-align: center;
+        padding: 70px 0;
+      }
+      article {
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      article:first-child {
+        border: 0;
+        padding-top: 0;
+      }
+      article:last-child {
+        padding-bottom: 0;
+      }
+      article b {
+        display: block;
+        font-size: 15px;
+      }
+      article .row {
+        margin-top: 10px;
+      }
+      article button {
+        padding: 6px 15px;
+      }
+      progress {
+        width: 100%;
+        height: 8px;
+        accent-color: var(--accent);
+      }
+      #notice {
+        margin-bottom: 12px;
+        color: var(--accent);
+      }
+      footer {
+        margin: 18px 0;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      input {
+        accent-color: var(--accent);
+      }
+      @media (max-width: 710px) {
+        .grid {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        section {
+          width: 100%;
+          padding: 18px;
+        }
+        main {
+          padding: 16px 14px 96px;
+        }
+        header {
+          margin-bottom: 14px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        #drop {
+          padding: 14px;
+          gap: 5px;
+        }
+        svg {
+          width: 27px;
+          height: 27px;
+        }
+        #tasks:empty:after {
+          padding: 20px 0;
+        }
+        .incoming {
+          order: -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>文件传输</h1>
+        <span id="status">连接中</span>
+      </header>
+      <div id="notice" role="status"></div>
+      <div class="grid">
+        <section>
+          <h2>发送文件</h2>
+          <select id="target" aria-label="选择接收设备或好友">
+            <option value="">选择接收设备或好友</option>
+          </select>
+          <input type="file" id="files" multiple hidden />
+          <label for="files" id="drop" tabindex="0">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              stroke-width="1.6"
+            >
+              <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+            </svg>
+            <b id="selection">选择文件</b><small id="hint">也可拖放多个文件到这里</small></label
+          >
+          <button id="send" class="primary" disabled>发送</button>
+          <footer>优先直连 · 不占用云盘空间</footer>
+        </section>
+        <section id="queue">
+          <header>
+            <h2 style="margin: 0">传输任务</h2>
+            <button id="clear">清除记录</button>
+          </header>
+          <div id="tasks"></div>
+        </section>
+      </div>
+      <footer id="storage"></footer>
+    </main>
+    <script src="sha256.js"></script>
+    <script src="store.js"></script>
+    <script src="channel.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

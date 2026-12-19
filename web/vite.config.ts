@@ -13,6 +13,7 @@ export default defineConfig({
     },
   },
   server: {
+    fs: { allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../desktop/transfer', import.meta.url)), fileURLToPath(new URL('../../../UI/GlesExpressive/library', import.meta.url))] },
     port: 3000,
     host: '127.0.0.1',
     cors: true

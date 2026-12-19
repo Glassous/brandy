@@ -1195,6 +1195,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMessages([]);
     setActiveChatFriendId(null);
     localStorage.removeItem('token');
+    const host = window as Window & { mygo?: { call: (method: string, arg: string) => Promise<unknown> } };
+    void host.mygo?.call('Transfer.Call', '{"op":"logout"}').catch(() => {});
     localStorage.removeItem('user');
     showToast('已登出', 'info');
     navigate('/login', { replace: true });

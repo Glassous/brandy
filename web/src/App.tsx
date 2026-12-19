@@ -166,6 +166,7 @@ export default function App() {
                   <Route path="/profile/account" element={<Navigate to="/profile" replace />} />
                   <Route path="/profile/theme" element={<Navigate to="/profile?section=theme" replace />} />
                   <Route path="/disk" element={<DiskPage />} />
+                  <Route path="/transfer" element={null} />
                 </Route>
               </Route>
               <Route path="*" element={<Navigate to="/chat" replace />} />

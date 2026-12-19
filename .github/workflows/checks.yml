@@ -35,6 +35,8 @@ jobs:
       - run: npm run build
       - if: matrix.app == 'web'
         run: npm run test:cos-xml
+      - if: matrix.app == 'web'
+        run: node --test tests/transfer-protocol.test.cjs
   backend:
     runs-on: ubuntu-latest
     defaults:

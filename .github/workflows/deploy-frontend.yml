@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'web/**'
+      - 'desktop/transfer/**'
       - '.github/workflows/deploy-frontend.yml'
   workflow_dispatch:
     inputs:

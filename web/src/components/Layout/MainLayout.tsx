@@ -4,6 +4,8 @@ import { useApp } from '../../contexts/AppContext';
 import { Avatar } from '../shared/Avatar';
 import { API_BASE } from '../../config';
 import { QRCodeSVG } from 'qrcode.react';
+import { ArrowRightLeft } from 'lucide-react';
+import { TransferHost } from '../TransferHost';
 import { Portal } from '../shared/Portal';
 import {
   ChatBubbleIcon,
@@ -24,6 +26,7 @@ interface NavEntry {
 
 export function MainLayout() {
   const { pathname } = useLocation();
+  const [invitations, setInvitations] = useState(0);
   const { chats, friendRequests, activeChatFriendId, user } = useApp();
   const [downloadUrl, setDownloadUrl] = useState<string>('');
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -107,7 +110,7 @@ export function MainLayout() {
   const unread = chats.reduce((s, c) => s + c.unread_count, 0);
   const requests = friendRequests.length;
 
-  const isMainTab = ['/chat', '/contacts', '/disk', '/profile'].includes(pathname);
+  const isMainTab = ['/chat', '/contacts', '/disk', '/transfer', '/profile'].includes(pathname);
   const showDock = isMainTab && !(pathname === '/chat' && activeChatFriendId);
 
   const groups: { label: string; items: NavEntry[] }[] = [
@@ -133,6 +136,10 @@ export function MainLayout() {
           label: '云盘',
           icon: <DiskIcon size={24} />,
           match: p => p.startsWith('/disk'),
+        },
+        {
+          to: '/transfer', label: '文件传输', icon: <ArrowRightLeft size={24} />,
+          match: p => p === '/transfer', badge: invitations,
         },
       ],
     },
@@ -246,6 +253,7 @@ export function MainLayout() {
       {/* ── 主区：移除全局顶栏，页面使用各自头部 ── */}
       <div className="app-main">
         <main className={`content ${showDock ? 'has-dock' : ''}`}>
+          <TransferHost visible={pathname === '/transfer'} onPending={setInvitations} />
           <Outlet />
         </main>
       </div>
@@ -270,6 +278,11 @@ export function MainLayout() {
           <Link to="/disk" className="app-nav-dock__item" aria-current={pathname.startsWith('/disk') ? 'page' : undefined}>
             <DiskIcon size={20} />
             <span className="app-nav-dock__label">云盘</span>
+          </Link>
+          <Link to="/transfer" className="app-nav-dock__item" aria-current={pathname === '/transfer' ? 'page' : undefined}>
+            {invitations > 0 && <span className="app-nav-dock__badge">{invitations}</span>}
+            <ArrowRightLeft size={20} />
+            <span className="app-nav-dock__label">文件传输</span>
           </Link>
           <Link to="/profile" className="app-nav-dock__item" aria-current={pathname.startsWith('/profile') ? 'page' : undefined}>
             <SettingsIcon size={20} />
