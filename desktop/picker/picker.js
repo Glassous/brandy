@@ -1,4 +1,5 @@
 'use strict';
+if(new URLSearchParams(location.search).get('dark')==='1')document.documentElement.classList.add('dark');
 const $ = id => document.getElementById(id);
 const call = (name,...args) => window.mygo.call('FilePicker.'+name,...args);
 const glyphs = {

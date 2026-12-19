@@ -3,7 +3,6 @@
 package main
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -19,4 +18,3 @@ func pickerPlaces() []place {
 	}
 	return append(out, place{"文件系统", "/", "disk"})
 }
-func pickerHidden(info fs.FileInfo) bool { return false }

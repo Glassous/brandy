@@ -9,7 +9,11 @@
   --primary:#b7c4ff;--on:#192861;--mint:#82d9bf;--orange:#ffca89;--violet:#d5b5ff;--red:#ffb1bc
 }
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 35%, transparent) transparent}
-body{height:100vh;overflow:hidden;display:flex;flex-direction:column;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);margin:0;user-select:none}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--muted) 35%, transparent)}
+*::-webkit-scrollbar-button{display:none}
+html{height:100%;background:var(--bg)}
+body{height:100%;overflow:hidden;display:flex;flex-direction:column;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);margin:0;user-select:none}
 header,footer,main,.tools,.filters,.search,#kinds,#crumbs,button{display:flex;align-items:center}
 header{padding:14px 19px;gap:12px;--app-region:drag;-webkit-app-region:drag}
 .mark,.glyph{display:grid;place-items:center;color:var(--primary);background:var(--soft);border-radius:13px;height:36px;width:36px;flex:none}
@@ -29,7 +33,7 @@ svg{display:block;width:19px;height:19px;flex:none}
 #close:hover{background:var(--red);color:var(--paper)}
 main{flex:1;align-items:stretch;min-height:0;gap:14px;padding:0 18px 0 14px}
 aside{width:156px;display:flex;flex-direction:column}
-#places{overflow:auto;flex:1;min-height:0}
+#places{overflow:auto;flex:1;min-height:0;scrollbar-gutter:stable}
 aside button{justify-content:flex-start;width:100%;gap:12px;padding-block:11px;margin-bottom:3px}
 #places [aria-current=true]{background:var(--soft);color:var(--primary)}
 #system{color:var(--primary);font-size:13px;margin-top:8px}

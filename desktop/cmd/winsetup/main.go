@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/Glassous/brandy/desktop/internal/setupzip"
+	"github.com/Glassous/brandy/desktop/internal/windowcontrols"
 	"github.com/Glassous/brandy/desktop/internal/wininstall"
 )
 
@@ -160,19 +161,23 @@ func runGUI(payload *setupzip.Payload, uninstaller bool, installDir, title strin
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:             title,
 			URL:               "/",
-			Width:             920,
-			Height:            640,
-			MinWidth:          920,
-			MinHeight:         640,
-			MaxWidth:          920,
-			MaxHeight:         640,
-			DisableResize:     true,
-			BackgroundColor:   "#f4f6fb",
-			TitleBarStyle:     mygo.TitleBarDefault,
-			HideWindowButtons: false,
+			Width:             960,
+			Height:            660,
+			MinWidth:          860,
+			MinHeight:         600,
+			BackgroundColor:   "#f5f6fa",
+			TitleBarStyle:     mygo.TitleBarHidden,
+			HideWindowButtons: true,
+			Hidden:            true,
+			Page: mygo.PageOptions{
+				PreloadScript: windowcontrols.Script,
+			},
 		})
 		svc.attachWindow(win)
-		win.Center()
+		win.OnReadyToShow(func() {
+			win.Center()
+			win.Show()
+		})
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if svc.Busy() {
 				e.PreventDefault()

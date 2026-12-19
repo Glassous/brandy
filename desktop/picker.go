@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -98,18 +97,23 @@ func (p *filePicker) Open(ctx context.Context, multiple, dark bool) ([]pickedFil
 	p.active = s
 	p.mu.Unlock()
 	defer func() { p.mu.Lock(); p.active = nil; p.mu.Unlock() }()
+	background, pageURL := "#f5f6fb", "/"
+	if dark {
+		background, pageURL = "#12141d", "/?dark=1"
+	}
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: "选择文件 · Brandy", Parent: mygo.CallerWindow(ctx), Modal: true, SkipTaskbar: true,
 		Width: 900, Height: 610, MinWidth: 670, MinHeight: 440, DisableMinimize: true,
-		BackgroundColor: "light-dark(#f6f7fb, #12141d)", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true,
+		BackgroundColor: background, TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Hidden: true,
 	})
 	p.mu.Lock()
 	s.window = w
 	p.mu.Unlock()
+	w.OnReadyToShow(w.Show)
 	w.OnClosed(func() { close(s.closed) })
 	w.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
 	w.Page().OnDidFailLoad(func(_ *mygo.LoadError) { w.Close() })
-	if err := w.Page().LoadURL("/"); err != nil {
+	if err := w.Page().LoadURL(pageURL); err != nil {
 		w.Destroy()
 		return nil, err
 	}
@@ -184,14 +188,14 @@ func listFolder(ctx context.Context, dir string) (listing, error) {
 		if err := ctx.Err(); err != nil {
 			return listing{}, err
 		}
-		if strings.HasPrefix(item.Name(), ".") || item.Type()&fs.ModeSymlink != 0 {
+		name := item.Name()
+		path := filepath.Join(dir, name)
+		// 跟随符号链接与目录联接，按目标类型展示文件夹或文件，不隐藏点开头和系统隐藏项。
+		info, err := os.Stat(path)
+		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
 			continue
 		}
-		info, err := item.Info()
-		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) || pickerHidden(info) {
-			continue
-		}
-		result.Entries = append(result.Entries, entry{item.Name(), filepath.Join(dir, item.Name()), info.IsDir(), info.Size(), info.ModTime().UnixMilli()})
+		result.Entries = append(result.Entries, entry{name, path, info.IsDir(), info.Size(), info.ModTime().UnixMilli()})
 	}
 	return result, nil
 }
@@ -255,7 +259,7 @@ func prepareSources(paths []string) ([]pickedFile, map[string]sourceFile, error)
 		if !filepath.IsAbs(path) {
 			return nil, nil, errSource
 		}
-		info, err := os.Lstat(path)
+		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			return nil, nil, errSource
 		}

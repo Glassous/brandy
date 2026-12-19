@@ -1,10 +1,6 @@
 package main
 
-import (
-	"golang.org/x/sys/windows"
-	"io/fs"
-	"syscall"
-)
+import "golang.org/x/sys/windows"
 
 func pickerPlaces() []place {
 	var out []place
@@ -32,8 +28,4 @@ func pickerPlaces() []place {
 		}
 	}
 	return out
-}
-func pickerHidden(info fs.FileInfo) bool {
-	data, ok := info.Sys().(*syscall.Win32FileAttributeData)
-	return ok && data.FileAttributes&(syscall.FILE_ATTRIBUTE_HIDDEN|syscall.FILE_ATTRIBUTE_SYSTEM) != 0
 }
