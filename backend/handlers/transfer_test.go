@@ -32,8 +32,8 @@ func transferTestHub(t *testing.T) transferHub {
 func TestTransferFirstAccept(t *testing.T) {
 	h := transferTestHub(t)
 	ctx := context.Background()
-	a := transferPeer{"aaaaaaaaaaaaaaaaaaaaaaaa", uuid.NewString(), "A", "k"}
-	b := transferPeer{"bbbbbbbbbbbbbbbbbbbbbbbb", uuid.NewString(), "B", "k"}
+	a := transferPeer{"aaaaaaaaaaaaaaaaaaaaaaaa", uuid.NewString(), "A", "k", true}
+	b := transferPeer{"bbbbbbbbbbbbbbbbbbbbbbbb", uuid.NewString(), "B", "k", true}
 	c := b
 	c.Device = uuid.NewString()
 	for _, p := range []transferPeer{a, b, c} {
@@ -166,11 +166,11 @@ func TestTransferSocketRouting(t *testing.T) {
 		ticket := uuid.NewString()
 		h.r.Set(ctx, transferPrefix+"ticket:"+ticket, user, time.Minute)
 		k, _ := ecdh.P256().GenerateKey(rand.Reader)
-		if err = conn.WriteJSON(map[string]string{"ticket": ticket, "device": device, "key": base64.StdEncoding.EncodeToString(k.PublicKey().Bytes()), "name": "unit", "platform": "android"}); err != nil {
+		if err = conn.WriteJSON(map[string]any{"ticket": ticket, "device": device, "key": base64.StdEncoding.EncodeToString(k.PublicKey().Bytes()), "name": "unit", "platform": "android", "relay": true}); err != nil {
 			t.Fatal(err)
 		}
 		hello := read(conn, "hello")
-		if hello["user"] != user || hello["lan"] == nil {
+		if hello["user"] != user || hello["lan"] == nil || hello["relay"] != true {
 			t.Fatal("missing device greeting")
 		}
 		return conn
@@ -178,8 +178,11 @@ func TestTransferSocketRouting(t *testing.T) {
 	const user = "aaaaaaaaaaaaaaaaaaaaaaaa"
 	d := uuid.NewString()
 	a, b := dial(user, uuid.NewString()), dial(user, d)
+	b.WriteJSON(transferEvent{Type: "rename", Name: "旅行手机"})
+	b.WriteJSON(transferEvent{Type: "list", Target: user})
+	read(b, "list")
 	a.WriteJSON(transferEvent{Type: "list", Target: user})
-	if len(read(a, "list")["peers"].([]any)) != 1 {
+	if peers := read(a, "list")["peers"].([]any); len(peers) != 1 || peers[0].(map[string]any)["name"] != "旅行手机" {
 		t.Fatal("self should be excluded")
 	}
 	id := uuid.NewString()
@@ -187,12 +190,29 @@ func TestTransferSocketRouting(t *testing.T) {
 	if read(b, "invite")["box"] != "sealed" {
 		t.Fatal("wrong device envelope")
 	}
+	frame := append([]byte(id), make([]byte, relayOverhead-36+16384)...)
+	frame[40] = 1
+	frame[len(frame)-1] = 255
+	a.WriteMessage(websocket.BinaryMessage, frame)
 	a.WriteJSON(transferEvent{Type: "signal", ID: id, Payload: json.RawMessage(`"early"`)})
 	a.WriteJSON(transferEvent{Type: "list", Target: user})
 	read(a, "list")
 	b.WriteJSON(transferEvent{Type: "accept", ID: id})
 	read(a, "accepted")
 	read(b, "accepted")
+	for _, pair := range [][2]*websocket.Conn{{a, b}, {b, a}} {
+		if pair[0] == b {
+			frame[40] = 0
+			frame = frame[:relayOverhead+60]
+		}
+		if err := pair[0].WriteMessage(websocket.BinaryMessage, frame); err != nil {
+			t.Fatal(err)
+		}
+		kind, got, err := pair[1].ReadMessage()
+		if err != nil || kind != websocket.BinaryMessage || string(got) != string(frame) {
+			t.Fatalf("binary relay mismatch %v", err)
+		}
+	}
 	a.WriteJSON(transferEvent{Type: "signal", ID: id, Payload: json.RawMessage(`"encrypted-offer"`)})
 	if read(b, "signal")["payload"] != "encrypted-offer" {
 		t.Fatal("wrong offer")
@@ -205,6 +225,36 @@ func TestTransferSocketRouting(t *testing.T) {
 	read(a, "cancel")
 	a.WriteJSON(transferEvent{Type: "resume", ID: id})
 	read(a, "cancel")
+	a.WriteMessage(websocket.BinaryMessage, frame)
+	a.WriteJSON(transferEvent{Type: "list", Target: user})
+	read(a, "list")
+	b.WriteJSON(transferEvent{Type: "list", Target: user})
+	read(b, "list")
+}
+
+func TestTransferRelayAuthorization(t *testing.T) {
+	h := transferTestHub(t)
+	id := uuid.NewString()
+	s := transferSession{Sender: transferPeer{"a", "1", "", "x", true}, Receiver: transferPeer{"b", "2", "", "y", true}, State: "active"}
+	ctx := context.Background()
+	raw, _ := json.Marshal(s)
+	h.r.Set(ctx, transferPrefix+"session:"+id, raw, time.Minute)
+	pipe := relayPipe{hub: h, peer: s.Receiver}
+	frame := append([]byte(id), make([]byte, relayOverhead+1-36)...)
+	frame[40] = 1
+	if pipe.forward(ctx, frame) {
+		t.Fatal("receiver sent file bytes")
+	}
+	frame[40] = 0
+	pipe.peer.Key = "other"
+	if pipe.forward(ctx, frame) {
+		t.Fatal("wrong key")
+	}
+	pipe.peer = s.Sender
+	pipe.hub.friends = func(context.Context, string, string) bool { return false }
+	if pipe.forward(ctx, frame) || pipe.forward(ctx, frame[:12]) {
+		t.Fatal("non-friend or invalid frame")
+	}
 }
 
 func TestTransferRelayCredentials(t *testing.T) {

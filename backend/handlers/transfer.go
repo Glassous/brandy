@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"brandybackend/db"
@@ -32,6 +33,7 @@ type transferPeer struct {
 	Device string `json:"device"`
 	Name   string `json:"name"`
 	Key    string `json:"key"`
+	Relay  bool   `json:"relay,omitempty"`
 }
 
 func (p transferPeer) address() string { return p.User + "/" + p.Device }
@@ -43,6 +45,7 @@ type transferSession struct {
 }
 type transferEvent struct {
 	Type    string            `json:"type"`
+	Name    string            `json:"name,omitempty"`
 	ID      string            `json:"id"`
 	Target  string            `json:"target"`
 	Device  string            `json:"device"`
@@ -106,7 +109,10 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(512 * 1024)
 	ws.SetPongHandler(func(string) error { return ws.SetReadDeadline(time.Now().Add(55 * time.Second)) })
 	ws.SetReadDeadline(time.Now().Add(8 * time.Second))
-	var hello struct{ Ticket, Device, Name, Key, Platform string }
+	var hello struct {
+		Ticket, Device, Name, Key, Platform string
+		Relay                               bool
+	}
 	if ws.ReadJSON(&hello) != nil || uuid.Validate(hello.Ticket) != nil || uuid.Validate(hello.Device) != nil || len(hello.Key) > 180 || len(hello.Name) > 96 {
 		return
 	}
@@ -121,7 +127,10 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 	if err != nil || uid == "" {
 		return
 	}
-	p := transferPeer{uid, hello.Device, hello.Name, hello.Key}
+	relay := hello.Relay && os.Getenv("TRANSFER_WS_RELAY") != "false"
+	p := transferPeer{uid, hello.Device, hello.Name, hello.Key, relay}
+	var name atomic.Value
+	name.Store(p.Name)
 	id := p.address()
 	channel := transferPrefix + "push:" + id
 	sub := h.r.Subscribe(ctx, channel)
@@ -145,7 +154,9 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		h.r.Expire(ctx, lease, 45*time.Second)
-		raw, _ := json.Marshal(p)
+		current := p
+		current.Name = name.Load().(string)
+		raw, _ := json.Marshal(current)
 		h.r.HSet(ctx, transferPrefix+"list:"+uid, p.Device, raw)
 		h.r.Expire(ctx, transferPrefix+"list:"+uid, time.Hour)
 		return true
@@ -153,7 +164,7 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 	if !publish() {
 		return
 	}
-	welcome := gin.H{"type": "hello", "user": uid, "ice": transferICE("", false)}
+	welcome := gin.H{"type": "hello", "user": uid, "ice": transferICE("", false), "relay": relay}
 	if hello.Platform == "desktop" || hello.Platform == "android" {
 		// Short-lived account-scoped LAN capability. Rotation never extends an old key.
 		key := transferPrefix + "lan:" + uid
@@ -173,13 +184,24 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	go func() {
 		defer cancel()
+		pipe := relayPipe{hub: h, peer: p}
 		for {
 			ws.SetReadDeadline(time.Now().Add(55 * time.Second))
-			var e transferEvent
-			if ws.ReadJSON(&e) != nil {
+			kind, data, err := ws.ReadMessage()
+			if err != nil {
 				return
 			}
 			if h.r.Get(ctx, lease).Val() != owner {
+				return
+			}
+			if kind == websocket.BinaryMessage {
+				if !relay || !pipe.forward(ctx, data) {
+					return
+				}
+				continue
+			}
+			var e transferEvent
+			if json.Unmarshal(data, &e) != nil {
 				return
 			}
 			if e.Type == "ping" {
@@ -196,7 +218,18 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 			if err != nil || count > 600 {
 				return
 			}
-			h.handle(ctx, p, e)
+			if e.Type == "rename" {
+				if len(e.Name) > 0 && len(e.Name) <= 96 {
+					name.Store(e.Name)
+					if !publish() {
+						return
+					}
+				}
+				continue
+			}
+			current := p
+			current.Name = name.Load().(string)
+			h.handle(ctx, current, e)
 		}
 	}()
 	ticker := time.NewTicker(15 * time.Second)
@@ -221,7 +254,11 @@ func (h transferHub) socket(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			ws.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if ws.WriteMessage(websocket.TextMessage, []byte(msg.Payload)) != nil {
+			mode, payload := websocket.TextMessage, msg.Payload
+			if strings.HasPrefix(payload, relayPrefix) {
+				mode, payload = websocket.BinaryMessage, payload[len(relayPrefix):]
+			}
+			if ws.WriteMessage(mode, []byte(payload)) != nil {
 				return
 			}
 		}
@@ -376,7 +413,7 @@ func (h transferHub) handle(ctx context.Context, p transferPeer, e transferEvent
 			}
 			for _, v := range []transferPeer{p, other} {
 				peer := p
-				if v == p {
+				if v.address() == p.address() {
 					peer = other
 				}
 				if peer.User != v.User {
