@@ -75,7 +75,7 @@ export function AddFriendPage() {
       {/* Header */}
       <header className="pane__header">
         <div className="ct-head-start">
-          <Link to="/contacts" className="icon-btn" title="返回联系人" aria-label="返回联系人">
+          <Link to="/contacts" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm" title="返回联系人" aria-label="返回联系人">
             <BackIcon size={20} />
           </Link>
           <span className="pane__title">添加好友</span>
@@ -103,7 +103,7 @@ export function AddFriendPage() {
                 autoFocus
               />
             </div>
-            <button type="submit" className="btn" disabled={searching || sending || !username.trim()}>
+            <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={searching || sending || !username.trim()}>
               {searching ? '搜索中...' : '搜索'}
             </button>
           </form>
@@ -136,17 +136,17 @@ export function AddFriendPage() {
                 </div>
                 <div className="list-item__trailing">
                   {isSelf ? (
-                    <button type="button" className="btn btn-tonal btn-xs" disabled>
+                    <button type="button" className="m3e-btn m3e-btn--tonal m3e-btn--xs" disabled>
                       这是您自己
                     </button>
                   ) : isAlreadyFriend ? (
-                    <button type="button" className="btn btn-tonal btn-xs" disabled>
+                    <button type="button" className="m3e-btn m3e-btn--tonal m3e-btn--xs" disabled>
                       已经是好友
                     </button>
                   ) : (
                     <button
                       type="button"
-                      className="btn btn-xs"
+                      className="m3e-btn m3e-btn--filled m3e-btn--xs"
                       onClick={handleAddFriend}
                       disabled={sending}
                     >

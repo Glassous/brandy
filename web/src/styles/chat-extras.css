@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 
 /* ---- migrated from components/Chat/ChatBundleCard.tsx ---- */
 .bcwrap {
@@ -720,4 +721,6 @@ box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary);
 .cfp-count {
 font: var(--md-sys-typescale-label-medium);
 color: var(--md-sys-color-on-surface-variant);
+}
+
 }

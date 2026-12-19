@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Avatar } from '../shared/Avatar';
 import { CloseIcon, BackIcon, InviteIcon, AdminIcon, KickIcon, BotIcon, HorizontalDotsIcon } from '../shared/Icons';
 import { useApp, type Message } from '../../contexts/AppContext';
@@ -16,6 +15,7 @@ import { Folder, File, Trash2, Upload, Plus, Edit3, ArrowLeft } from 'lucide-rea
 import GameRoomModal from './GameRoomModal';
 import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { AnimatedPortal } from '../shared/AnimatedPortal';
+import { Portal } from '../shared/Portal';
 import '../../styles/chat-room.css';
 interface ChatRoomProps {
 
@@ -493,7 +493,6 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   // Chat drag and drop upload
   const [chatDragging, setChatDragging] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const {
     deleteLocalMessage,
     deleteLocalMessages,
@@ -538,6 +537,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   // Group Details & Settings Drawer State
   const [groupDetail, setGroupDetail] = useState<any>(null);
   const [showGroupSettings, setShowGroupSettings] = useState(false);
+  const [detailFriend, setDetailFriend] = useState<any>(null);
+  const [detailFriendLoading, setDetailFriendLoading] = useState(false);
 
   // Invite Members Modal State
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -1354,13 +1355,23 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
   };
 
   const handleShowDetails = () => {
-    if (isGroup) {
-      setShowGroupSettings(prev => {
-        if (!prev) window.history.pushState({ view: 'groupSettings' }, '');
-        return !prev;
-      });
-    } else {
-      navigate('/contacts', { state: { showDetailOfFriendId: chatId } });
+    const next = !showGroupSettings;
+    setShowGroupSettings(next);
+    if (!next) return;
+    window.history.pushState({ view: 'chatDetails' }, '');
+    if (!isGroup) {
+      const localFriend = friends.find(f => f.id === chatId);
+      setDetailFriend(localFriend ? { ...localFriend, remark: remarks[chatId] } : null);
+      setDetailFriendLoading(true);
+      fetch(`${API_BASE}/api/users/search?id=${chatId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (data) setDetailFriend((prev: any) => ({ ...(prev || {}), ...data, remark: remarks[chatId] }));
+        })
+        .catch(() => {})
+        .finally(() => setDetailFriendLoading(false));
     }
   };
 
@@ -1769,96 +1780,38 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       )}
 
       {/* Main Chat Area */}
-      <div className="cr-main-area">
-        {/* Header Info */}
+      <div className={`cr-main-area ${isGroup && groupDetail?.announcement ? 'has-announcement' : ''}`}>
+        {/* Header Info：头像 + 昵称居中，点击呼出详情侧栏 */}
         <div className="cr-header">
           {onBack && (
-            <button className="cr-back-btn" onClick={onBack} title="返回会话列表">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-              </svg>
+            <button className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm cr-back-btn" onClick={onBack} title="返回会话列表" aria-label="返回会话列表">
+              <BackIcon size={18} />
             </button>
           )}
-          <span className="cr-name">{chatName || '聊天'}</span>
-          <button className="cr-info" title={isGroup ? "群设置" : "查看资料"} onClick={handleShowDetails}>
-            {isGroup ? (
-              <HorizontalDotsIcon size={20} />
-            ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-            )}
+          <button
+            type="button"
+            className="cr-profile"
+            title={isGroup ? '群设置' : '查看资料'}
+            aria-label={isGroup ? '群设置' : '查看资料'}
+            onClick={handleShowDetails}
+          >
+            <span className="cr-header__avatar">
+              <Avatar name={chatName || '聊天'} url={chatAvatar} size={56} fontSize={22} />
+            </span>
+            <span className="cr-name truncate">{chatName || '聊天'}</span>
           </button>
         </div>
 
-        {/* Group Announcement Static Banner */}
+        {/* Group Announcement Floating Pill：居中显示在昵称下方 */}
         {isGroup && groupDetail?.announcement && (
-          <div className="group-announcement-banner" style={{
-            background: 'var(--md-sys-color-surface-container-high)',
-            borderRadius: 'var(--md-sys-shape-corner-medium)',
-            margin: '8px 12px 0',
-            padding: '10px 16px',
-            fontSize: '13px',
-            color: 'var(--md-sys-color-on-surface)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            flexShrink: 0,
-          }}>
-            <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', color: 'var(--md-sys-color-primary)' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="group-announcement-banner" title={groupDetail.announcement}>
+            <span className="group-announcement-banner__icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
             </span>
-            <div style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={groupDetail.announcement}>
-              {groupDetail.announcement}
-            </div>
-            {(groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) && (
-              <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-                <button 
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--md-sys-color-primary)',
-                    fontSize: '11px',
-                    cursor: 'pointer',
-                    fontWeight: 600
-                  }}
-                  onClick={() => {
-                    const ann = prompt("请输入新的群公告：", groupDetail.announcement || "");
-                    if (ann !== null) {
-                      updateGroupAnnouncement(chatId, ann.trim()).then(ok => {
-                        if (ok) refreshGroupDetail();
-                      });
-                    }
-                  }}
-                >
-                  修改
-                </button>
-                <button 
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--md-sys-color-error)',
-                    fontSize: '11px',
-                    cursor: 'pointer',
-                    fontWeight: 600
-                  }}
-                  onClick={() => {
-                    if (confirm("确定要清除群公告吗？")) {
-                      updateGroupAnnouncement(chatId, "").then(ok => {
-                        if (ok) refreshGroupDetail();
-                      });
-                    }
-                  }}
-                >
-                  清除
-                </button>
-              </div>
-            )}
+            <span className="group-announcement-banner__text">{groupDetail.announcement}</span>
           </div>
         )}
  
@@ -2144,14 +2097,14 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
           <div className="cr-multi-select-bar">
             <span className="cr-multi-select-info">已选择 {selectedMessageIds.size} 条消息</span>
             <div className="cr-multi-select-actions">
-              <button className="btn btn-secondary" onClick={handleCancelMultiSelect}>
+              <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={handleCancelMultiSelect}>
                 取消
               </button>
-              <button className="btn btn-secondary" onClick={handleForwardMultiple} disabled={selectedMessageIds.size === 0}>
+              <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={handleForwardMultiple} disabled={selectedMessageIds.size === 0}>
                 转发
               </button>
               <button
-                className="btn btn-danger"
+                className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                 onClick={handleConfirmDeleteMultiple}
                 disabled={selectedMessageIds.size === 0}
               >
@@ -2251,7 +2204,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </span>
                 <button
                   type="button"
-                  className="btn btn-text btn-xs"
+                  className="m3e-btn m3e-btn--text m3e-btn--xs"
                   onClick={() => {
                     setEditingMsg(null);
                     setText('');
@@ -2279,7 +2232,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </span>
                 <button
                   type="button"
-                  className="icon-btn icon-btn--xs"
+                  className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm m3e-icon-btn--xs"
                   aria-label="取消引用"
                   onClick={() => setQuotedMsg(null)}
                 >
@@ -2300,7 +2253,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  className="btn btn-tonal"
+                  className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                   style={{ width: '44px', height: '44px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   onClick={(e) => { e.stopPropagation(); setShowUploadMenu(prev => !prev); }}
                   disabled={isUserMuted()}
@@ -2442,7 +2395,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <button
                   type="button"
-                  className="btn btn-tonal"
+                  className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                   style={{ width: '44px', height: '44px', borderRadius: '50%', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   onClick={(e) => { e.stopPropagation(); setShowStickerPanel(prev => !prev); }}
                   disabled={isUserMuted()}
@@ -2539,7 +2492,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 onChange={handleAddStickerFromLocal}
               />
 
-              <button type="submit" className="btn cr-send" disabled={(!text.trim() && pendingFiles.length === 0) || isUserMuted()}>
+              <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm cr-send" disabled={(!text.trim() && pendingFiles.length === 0) || isUserMuted()}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="22" y1="2" x2="11" y2="13" />
                   <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -2569,24 +2522,25 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
         )}
       </div>
 
-      {/* Group Settings Overlay */}
-      {isGroup && showGroupSettings && groupDetail && (
+      {/* 详情侧栏：群聊设置 / 好友资料 */}
+      {showGroupSettings && (isGroup ? groupDetail : true) && (
         <div className="cr-settings-overlay">
           <div className="cr-settings-backdrop" onClick={() => setShowGroupSettings(false)} />
-          <div className="cr-settings-panel">
-            {/* Settings Header with Back Button */}
-            <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', flexShrink: 0, gap: 8 }}>
+          <div className="cr-settings-panel m3e-side-sheet">
+            <div className="m3e-side-sheet__header">
               <button
                 type="button"
-                className="icon-btn"
-                aria-label="关闭群设置"
+                className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm"
+                aria-label={isGroup ? '关闭群设置' : '关闭详细资料'}
                 onClick={() => setShowGroupSettings(false)}
               >
-                <BackIcon size={20} />
+                <BackIcon size={18} />
               </button>
-              <span className="t-title-medium" style={{ flex: 1 }}>群设置</span>
+              <span className="m3e-side-sheet__title">{isGroup ? '群设置' : '详细资料'}</span>
             </div>
 
+            {isGroup ? (
+            <>
             {/* Tab navigation（胶囊标签，无下划线） */}
             <div className="pill-tabs" role="tablist" style={{ margin: '0 16px 4px', flexShrink: 0 }}>
               <button
@@ -2651,7 +2605,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       {groupDetail.name || '未命名群聊'}
                     </div>
                     {(groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) && (
-                      <button className="btn btn-secondary" style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4 }} onClick={handleRenameGroup}>
+                      <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4 }} onClick={handleRenameGroup}>
                         修改群名
                       </button>
                     )}
@@ -2670,7 +2624,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     {(groupDetail.owner_id === currentUserId || groupDetail.admins?.includes(currentUserId)) && (
                       <div style={{ display: 'flex', gap: '8px', marginTop: 8 }}>
                         <button
-                          className="btn btn-secondary"
+                          className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                           style={{ flex: 1, fontSize: 12, padding: '6px' }}
                           onClick={() => {
                             const ann = prompt("请输入新的群公告：", groupDetail.announcement || "");
@@ -2685,7 +2639,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         </button>
                         {groupDetail.announcement && (
                           <button
-                            className="btn btn-danger"
+                            className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                             style={{ fontSize: 12, padding: '6px 12px' }}
                             onClick={() => {
                               if (confirm("确定要清除群公告吗？")) {
@@ -2772,7 +2726,8 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                                     setActiveMemberMenuId(member.id);
                                     const pos = calculatePopoverPosition({
                                       triggerRect: rect,
-                                      popupSize: { width: 180, height: 120 }
+                                      popupSize: { width: 208, height: 176 },
+                                      preferredDirection: 'left'
                                     });
                                     setPopoverPos(pos);
                                   }
@@ -2781,8 +2736,9 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                                 <HorizontalDotsIcon size={16} />
                               </button>
                             )}
-                            {isMenuOpen && hasActions && (
-                              <div className="member-popover" style={popoverPos ? { top: popoverPos.top, left: popoverPos.left } : undefined} onClick={(e) => e.stopPropagation()}>
+                            {isMenuOpen && hasActions && popoverPos && (
+                              <Portal>
+                              <div className="member-popover" style={{ top: popoverPos.top, left: popoverPos.left }} onClick={(e) => e.stopPropagation()}>
                                 {canMute && (
                                   <div className="member-popover-item">
                                     <span>禁言</span>
@@ -2826,6 +2782,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                                   </button>
                                 )}
                               </div>
+                              </Portal>
                             )}
                           </div>
                         );
@@ -2903,7 +2860,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   <div className="cr-settings-section" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {groupDetail.owner_id === currentUserId ? (
                       <button
-                        className="btn btn-danger"
+                        className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                         style={{ width: '100%', borderRadius: 8, padding: '10px' }}
                         onClick={async () => {
                           if (confirm("确定要解散该群聊吗？此操作不可撤销！")) {
@@ -2916,7 +2873,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       </button>
                     ) : (
                       <button
-                        className="btn btn-danger"
+                        className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error"
                         style={{ width: '100%', borderRadius: 8, padding: '10px' }}
                         onClick={handleLeaveGroup}
                       >
@@ -2951,7 +2908,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                     {driveFolderId && (
                       <button 
                         type="button"
-                        className="btn btn-tonal btn-xs"
+                        className="m3e-btn m3e-btn--tonal m3e-btn--xs"
                         style={{ marginLeft: 'auto' }}
                         onClick={() => {
                           if (driveBreadcrumbs.length <= 1) {
@@ -2969,7 +2926,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                   {/* Operation Bar */}
                   <div style={{ display: 'flex', gap: '10px' }}>
                     <button 
-                      className="btn btn-primary" 
+                      className="m3e-btn m3e-btn--filled m3e-btn--sm" 
                       style={{ flex: 1, padding: '8px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                       onClick={() => groupDriveFileInputRef.current?.click()}
                       disabled={driveUploading}
@@ -2977,7 +2934,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                       <Upload size={14} /> 上传文件
                     </button>
                     <button 
-                      className="btn btn-secondary" 
+                      className="m3e-btn m3e-btn--sm m3e-btn--tonal" 
                       style={{ flex: 1, padding: '8px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                       onClick={() => setShowNewDriveFolder(v => !v)}
                     >
@@ -2994,7 +2951,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                         onChange={e => setNewDriveFolderName(e.target.value)}
                         style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--md-sys-color-outline-variant)', borderRadius: '16px', background: 'var(--md-sys-color-surface)', color: 'var(--md-sys-color-on-surface)', fontSize: '13px' }}
                       />
-                      <button type="submit" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>创建</button>
+                      <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" style={{ padding: '8px 14px', fontSize: '12px' }}>创建</button>
                     </form>
                   )}
 
@@ -3094,6 +3051,66 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </div>
               )}
             </div>
+            </>
+            ) : (
+              <div className="m3e-side-sheet__content" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {detailFriendLoading && !detailFriend ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 0' }}>
+                    <span className="m3e-loading-indicator m3e-loading-indicator--sm" data-m3e="loading-indicator" role="progressbar" aria-label="正在加载详情">
+                      <span className="m3e-loading-indicator__shape" />
+                    </span>
+                    <span className="t-body-small t-on-surface-variant">正在加载详情…</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="profile-head" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                      <Avatar
+                        name={detailFriend?.remark || detailFriend?.nickname || chatName || '?'}
+                        url={detailFriend?.avatar || chatAvatar}
+                        size={72}
+                        fontSize={28}
+                      />
+                      <span className="profile-head__name">{detailFriend?.remark || detailFriend?.nickname || chatName}</span>
+                      {detailFriend?.username && (
+                        <span className="profile-head__sub">@{detailFriend.username}</span>
+                      )}
+                    </div>
+                    <div className="kv-card">
+                      <div className="kv-row">
+                        <span className="kv-row__key">个性签名</span>
+                        <span className="kv-row__val">{detailFriend?.bio || '开启新的一天！🌟'}</span>
+                      </div>
+                      {detailFriend?.remark && (
+                        <div className="kv-row">
+                          <span className="kv-row__key">备注</span>
+                          <span className="kv-row__val">{detailFriend.remark}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="kv-card">
+                      <div className="kv-row">
+                        <span className="kv-row__key">性别</span>
+                        <span className="kv-row__val">{detailFriend?.gender || '（保密）'}</span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-row__key">生日</span>
+                        <span className="kv-row__val tabular">{detailFriend?.birthday || '（未设置）'}</span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-row__key">地区</span>
+                        <span className="kv-row__val">
+                          {[detailFriend?.country, detailFriend?.city].filter(Boolean).join(' - ') || '（未知）'}
+                        </span>
+                      </div>
+                      <div className="kv-row">
+                        <span className="kv-row__key">职业</span>
+                        <span className="kv-row__val">{detailFriend?.job || '（未设置）'}</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3142,10 +3159,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowInviteModal(false)}>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowInviteModal(false)}>
                   取消
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={selectedInviteFriends.length === 0}>
+                <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={selectedInviteFriends.length === 0}>
                   确定
                 </button>
               </div>
@@ -3199,12 +3216,12 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setShowForwardModal(false)}>
+              <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowForwardModal(false)}>
                 取消
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="m3e-btn m3e-btn--filled m3e-btn--sm"
                 onClick={handleForwardSubmit}
                 disabled={forwardTargets.length === 0}
               >
@@ -3311,10 +3328,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setShowAddAIModal(false)}>
+              <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowAddAIModal(false)}>
                 取消
               </button>
-              <button type="button" className="btn btn-primary" onClick={handleAddAI} disabled={!aiName.trim()}>
+              <button type="button" className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={handleAddAI} disabled={!aiName.trim()}>
                 确定
             </button>
             </div>
@@ -3374,10 +3391,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setEditingAI(null)}>
+              <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setEditingAI(null)}>
                 取消
               </button>
-              <button type="button" className="btn btn-primary" onClick={handleSaveEditAI} disabled={!editingAIName.trim() || aiAvatarUploading}>
+              <button type="button" className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={handleSaveEditAI} disabled={!editingAIName.trim() || aiAvatarUploading}>
                 保存
               </button>
             </div>
@@ -3451,10 +3468,10 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
             </div>
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={() => setShowGameConfig(false)}>
+            <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowGameConfig(false)}>
               取消
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => handleInitiateGame(pendingGameType, gameBestOf, gameDecisiveWin)}>
+            <button type="button" className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={() => handleInitiateGame(pendingGameType, gameBestOf, gameDecisiveWin)}>
               开始对战
             </button>
           </div>

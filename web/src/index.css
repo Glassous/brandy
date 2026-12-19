@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 /* ==========================================================================
    Brandy Web · Material Design 3 Expressive — 桌面端设计系统
    --------------------------------------------------------------------------
@@ -2415,4 +2416,6 @@ button:disabled { cursor: not-allowed; }
   .pane--list { width: 100%; }
   .chat-page.has-active-chat .chat-page__list { display: none; }
   .chat-page:not(.has-active-chat) .chat-page__room { display: none; }
+}
+
 }

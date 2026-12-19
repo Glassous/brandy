@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { CheckCircleIcon, ErrorCircleIcon, InfoIcon } from './Icons';
 
 type ToastType = 'info' | 'success' | 'error';
 
@@ -29,8 +30,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div className="toast-stack" role="status" aria-live="polite">
           {toasts.map(t => (
-            <div key={t.id} className={`toast ${t.type}`}>
-              {t.text}
+            <div key={t.id} className="m3e-snackbar" role="alert" data-m3e-visible="true">
+              <span className="m3e-snackbar__icon" aria-hidden="true">
+                {t.type === 'success' ? (
+                  <CheckCircleIcon size={20} />
+                ) : t.type === 'error' ? (
+                  <ErrorCircleIcon size={20} />
+                ) : (
+                  <InfoIcon size={20} />
+                )}
+              </span>
+              <span className="m3e-snackbar__message">{t.text}</span>
             </div>
           ))}
         </div>

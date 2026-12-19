@@ -22,7 +22,7 @@ export const VipBadge: React.FC<VipBadgeProps> = ({
   const label = state === 'permanent' ? '永久VIP' : state === 'expired' ? 'VIP已过期' : 'VIP';
   return (
     <span
-      className={`vip-badge vip-badge-${state} vip-badge-${size}${className ? ' ' + className : ''}`}
+      className={`vip-badge vip-badge-${state} vip-badge-${size} ${className ? ' ' + className : ''}`}
       title={
         state === 'active' && expiresAt
           ? `VIP 至 ${new Date(expiresAt).toLocaleDateString()}`

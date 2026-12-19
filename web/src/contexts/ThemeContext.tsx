@@ -19,6 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (theme !== 'system') {
       document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-m3e-theme', theme);
       localStorage.setItem('theme', theme);
       return;
     }
@@ -27,7 +28,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e: MediaQueryListEvent | MediaQueryList) => {
-      document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+      const resolved = e.matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-m3e-theme', resolved);
     };
 
     // Set initial

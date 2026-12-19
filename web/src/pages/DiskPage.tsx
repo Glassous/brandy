@@ -12,7 +12,7 @@ import {
   FileImage, FileArchive, FileVideo, FileAudio, FileText, File,
   FileSpreadsheet, FileType, FileCode,
   Download, Link, Share2, Move, Copy, Pencil, RotateCcw,
-  X, CloudUpload, ChevronUp, ChevronDown, XCircle, Loader, CheckCircle,
+  X, CloudUpload, ChevronUp, ChevronDown, XCircle, CheckCircle,
   MoreHorizontal, FolderOpen
 } from 'lucide-react';
 
@@ -1183,7 +1183,7 @@ export function DiskPage() {
         <div className="disk-sidebar-title">文件整理</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <button
-            className={`btn ${activeTab === 'drive' ? '' : 'btn-secondary'}`}
+            className={`m3e-btn m3e-btn--filled m3e-btn--sm ${activeTab === 'drive' ? '' : 'm3e-btn--tonal'}`}
             style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '12px 16px', borderRadius: '999px' }}
             onClick={() => {
               setActiveTab('drive');
@@ -1193,7 +1193,7 @@ export function DiskPage() {
             <Folder size={18} /> 我的文件
           </button>
           <button
-            className={`btn ${activeTab === 'trash' ? '' : 'btn-secondary'}`}
+            className={`m3e-btn m3e-btn--filled m3e-btn--sm ${activeTab === 'trash' ? '' : 'm3e-btn--tonal'}`}
             style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '12px 16px', borderRadius: '999px' }}
             onClick={() => {
               setActiveTab('trash');
@@ -1217,7 +1217,7 @@ export function DiskPage() {
             ].map(cat => (
               <button
                 key={cat.code}
-                className={`btn ${category === cat.code ? '' : 'btn-secondary'}`}
+                className={`m3e-btn m3e-btn--filled m3e-btn--sm ${category === cat.code ? '' : 'm3e-btn--tonal'}`}
                 style={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', padding: '10px 16px', borderRadius: '999px', font: 'var(--md-sys-typescale-label-medium)' }}
                 onClick={() => {
                   setCategory(cat.code);
@@ -1351,7 +1351,7 @@ export function DiskPage() {
           <div className="header-actions">
             {activeTab === 'drive' ? (
               <>
-                <button className="btn" onClick={() => fileInputRef.current?.click()}>
+                <button className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={() => fileInputRef.current?.click()}>
                   <Upload size={16} />
                   <span className="dk-btn-label">上传文件</span>
                 </button>
@@ -1363,29 +1363,29 @@ export function DiskPage() {
                   onChange={handleFileUpload}
                 />
 
-                <button className="btn btn-secondary" onClick={() => setShowNewFolderModal(true)}>
+                <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowNewFolderModal(true)}>
                   <FolderPlus size={16} />
                   <span className="dk-btn-label">新建文件夹</span>
                 </button>
 
-                <button className="btn btn-secondary" onClick={() => setShowUrlTransferModal(true)}>
+                <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowUrlTransferModal(true)}>
                   <Link size={16} />
                   <span className="dk-btn-label">URL转存</span>
                 </button>
 
-                <button className="btn btn-secondary" onClick={openMyShares}>
+                <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={openMyShares}>
                   <Share2 size={16} />
                   <span className="dk-btn-label">我的分享</span>
                 </button>
               </>
             ) : (
-              <button className="btn btn-danger" onClick={handleClearTrash} disabled={trashItems.length === 0}>
+              <button className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error" onClick={handleClearTrash} disabled={trashItems.length === 0}>
                 <Trash2 size={16} />
                 <span className="dk-btn-label">清空回收站</span>
               </button>
             )}
 
-            <button className="btn btn-secondary" onClick={() => setShowUploadList(prev => !prev)}>
+            <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowUploadList(prev => !prev)}>
               <List size={16} />
               <span className="dk-btn-label">
                 传输列表 {uploadTasks.filter(t => t.status === 'uploading' || t.status === 'pending').length > 0 ? `(${uploadTasks.filter(t => t.status === 'uploading' || t.status === 'pending').length})` : ''}
@@ -1671,7 +1671,9 @@ export function DiskPage() {
                       </span>
                       <div className="queue-item-status-icon">
                         {task.status === 'uploading' && (
-                          <Loader size={16} className="spinner" style={{ animation: 'spin 1s linear infinite' }} />
+                          <div className="m3e-loading-indicator m3e-loading-indicator--sm" data-m3e="loading-indicator" role="progressbar" aria-label="上传中">
+                            <div className="m3e-loading-indicator__shape" />
+                          </div>
                         )}
                         {task.status === 'pending' && (
                           <span style={{ fontSize: '11px', color: 'var(--md-sys-color-on-surface-variant)' }}>排队中</span>
@@ -1762,7 +1764,7 @@ export function DiskPage() {
               <div className="modal-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                   onClick={() => {
                     setShowUrlTransferModal(false);
                     setTransferUrl('');
@@ -1772,7 +1774,7 @@ export function DiskPage() {
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-sm"
+                  className="m3e-btn m3e-btn--filled m3e-btn--sm"
                   disabled={!transferUrl.trim()}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
@@ -1798,8 +1800,8 @@ export function DiskPage() {
                 autoFocus
               />
               <div className="modal-actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowNewFolderModal(false)}>取消</button>
-                <button type="submit" className="btn btn-sm" disabled={!newFolderName.trim()}>创建</button>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowNewFolderModal(false)}>取消</button>
+                <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={!newFolderName.trim()}>创建</button>
               </div>
             </form>
           </div>
@@ -1820,8 +1822,8 @@ export function DiskPage() {
                 autoFocus
               />
               <div className="modal-actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenameTarget(null)}>取消</button>
-                <button type="submit" className="btn btn-sm" disabled={!renameValue.trim() || renameValue === renameTarget?.name}>确定</button>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setRenameTarget(null)}>取消</button>
+                <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={!renameValue.trim() || renameValue === renameTarget?.name}>确定</button>
               </div>
             </form>
           </div>
@@ -1868,8 +1870,8 @@ export function DiskPage() {
                         value={buildShareUrl(shareLink.code)}
                         style={{ flex: 1, minWidth: 180, fontSize: '12px', background: 'var(--md-sys-color-surface-container-high)' }}
                       />
-                      <button className="btn btn-sm" onClick={() => handleCopyLink(buildShareUrl(shareLink.code))}>复制</button>
-                      <button className="btn btn-sm btn-secondary" onClick={() => setShowShareQr(v => !v)}>二维码</button>
+                      <button className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={() => handleCopyLink(buildShareUrl(shareLink.code))}>复制</button>
+                      <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShowShareQr(v => !v)}>二维码</button>
                     </div>
                     {showShareQr && (
                       <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0', background: '#fff', borderRadius: 12 }}>
@@ -1878,7 +1880,7 @@ export function DiskPage() {
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <button
-                        className="btn btn-sm"
+                        className="m3e-btn m3e-btn--filled m3e-btn--sm"
                         style={{ color: '#dc2626', background: 'transparent', border: '1px solid rgba(220,38,38,0.4)' }}
                         onClick={() => { void cancelShareLink(shareLink); }}
                       >
@@ -1889,7 +1891,7 @@ export function DiskPage() {
                   </>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <button className="btn btn-sm" disabled={creatingShare} onClick={() => void createShareLink()}>
+                    <button className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={creatingShare} onClick={() => void createShareLink()}>
                       {creatingShare ? '生成中…' : '创建分享链接'}
                     </button>
                     <span style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)' }}>
@@ -1917,7 +1919,7 @@ export function DiskPage() {
                         </option>
                       ))}
                     </select>
-                    <button className="btn btn-sm" onClick={handleShareToFriend}>发送</button>
+                    <button className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={handleShareToFriend}>发送</button>
                   </div>
                 </div>
               ) : (
@@ -1927,7 +1929,7 @@ export function DiskPage() {
               )}
 
               <div className="modal-actions" style={{ marginTop: '0' }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShareTarget(null)}>关闭</button>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setShareTarget(null)}>关闭</button>
               </div>
             </div>
           </div>
@@ -1965,11 +1967,11 @@ export function DiskPage() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button className="btn btn-secondary btn-sm" onClick={() => handleCopyLink(buildShareUrl(share.code))}>
+                      <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => handleCopyLink(buildShareUrl(share.code))}>
                         复制链接
                       </button>
                       <button
-                        className="btn btn-sm"
+                        className="m3e-btn m3e-btn--filled m3e-btn--sm"
                         style={{ color: '#dc2626', background: 'transparent', border: '1px solid rgba(220,38,38,0.4)' }}
                         onClick={() => { void cancelShareLink(share); }}
                       >
@@ -1981,7 +1983,7 @@ export function DiskPage() {
               )}
             </div>
             <div className="modal-actions" style={{ marginTop: 4 }}>
-              <button className="btn btn-secondary btn-sm" onClick={() => setSharesOpen(false)}>关闭</button>
+              <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setSharesOpen(false)}>关闭</button>
             </div>
           </div>
         </div>
@@ -2008,16 +2010,16 @@ export function DiskPage() {
             已选择 {selectedIds.size} 个项目
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn btn-secondary btn-sm" onClick={() => handleOpenFolderSelector('move')}>
+            <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => handleOpenFolderSelector('move')}>
               移动到
             </button>
-            <button className="btn btn-secondary btn-sm" onClick={() => handleOpenFolderSelector('copy')}>
+            <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => handleOpenFolderSelector('copy')}>
               复制到
             </button>
-            <button className="btn btn-danger btn-sm" onClick={handleBatchDelete}>
+            <button className="m3e-btn m3e-btn--filled m3e-btn--sm m3e-btn--error" onClick={handleBatchDelete}>
               批量删除
             </button>
-            <button className="btn btn-secondary btn-sm" onClick={() => setSelectionMap(prev => { const n = new Map(prev); n.set(currentFolderId, new Set()); return n; })}>
+            <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => setSelectionMap(prev => { const n = new Map(prev); n.set(currentFolderId, new Set()); return n; })}>
               取消
             </button>
           </div>
@@ -2143,10 +2145,10 @@ export function DiskPage() {
 
             {/* Modal actions */}
             <div className="modal-actions" style={{ margin: 0, flexShrink: 0 }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setShowFolderSelector(null); setSingleActionItem(null); }}>
+              <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={() => { setShowFolderSelector(null); setSingleActionItem(null); }}>
                 取消
               </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleFolderSelectorConfirm}>
+              <button type="button" className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={handleFolderSelectorConfirm}>
                 确定选择此目录
               </button>
             </div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { SunIcon, MoonIcon, MonitorIcon, CheckIcon } from '../components/shared/Icons';
 import '../styles/settings.css';
 
-export function ThemeSettingsPage() {
+export function ThemeSettingsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { theme, setTheme } = useTheme();
 
   const handleSelectTheme = (selected: 'light' | 'dark' | 'system') => {
@@ -11,21 +11,23 @@ export function ThemeSettingsPage() {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-sys-color-surface)' }}>
+    <div style={embedded ? { width: '100%' } : { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-sys-color-surface)' }}>
 
       {/* Header */}
-      <div className="tm-header">
-        <Link to="/profile" className="tm-back-btn" title="返回设置">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-        </Link>
-        <span className="tm-header-title">主题设置</span>
-      </div>
+      {!embedded && (
+        <div className="tm-header">
+          <Link to="/profile" className="tm-back-btn" title="返回设置">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+          </Link>
+          <span className="tm-header-title">主题设置</span>
+        </div>
+      )}
 
       {/* Content */}
-      <div className="tm-content">
+      <div className={embedded ? 'tm-content tm-content--embedded' : 'tm-content'}>
         <h2 className="tm-title">选择外观</h2>
         <div className="tm-cards-container">
           {/* Light Theme Card */}

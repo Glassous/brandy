@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 /* migrated from pages/AccountSettingsPage.tsx */
 .ac-header { display:flex;align-items:center;height:56px;padding:0 12px;gap:8px;flex-shrink:0;background:var(--md-sys-color-surface); }
 .ac-back-btn { background:none;color:var(--md-sys-color-on-surface);padding:8px;display:flex;align-items:center;border-radius:var(--md-sys-shape-corner-full);transition:background-color var(--md-sys-motion-effects); }
@@ -562,3 +563,5 @@ background: color-mix(in srgb, var(--md-sys-color-primary) 90%,
 var(--md-sys-color-on-primary));
 }
 
+
+}

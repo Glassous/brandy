@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 /* ==========================================================================
    联系人 / 添加好友 —— 页面级视觉层（MD3E · 无框色阶层次）
    依赖 src/index.css 的 token 与原语（.pane/.page__inner/.list/.card/.btn/...）
@@ -196,4 +197,6 @@
   .ct-actions { max-width: none; }
   .ct-search { flex-wrap: wrap; }
   .ct-search .btn { flex: 1 1 auto; }
+}
+
 }

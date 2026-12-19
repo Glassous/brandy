@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 /* migrated from components/Chat/ChatRoom.tsx */
 .cr-main-area {
 display: flex;
@@ -751,3 +752,5 @@ padding-left: 55px !important;
 padding-right: 30px !important;
 }
 
+
+}

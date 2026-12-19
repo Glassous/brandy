@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useState, useEffect } from 'react';
-import { Search, UserPlus, MessageSquareDashed } from 'lucide-react';
+import { Search, X, UserPlus, MessageSquareDashed } from 'lucide-react';
 import { useApp, type ChatSession } from '../contexts/AppContext';
 import { ChatList } from '../components/Chat/ChatList';
 import { ChatRoom } from '../components/Chat/ChatRoom';
@@ -204,7 +204,7 @@ export function ChatPage() {
           <div className="pane__toolbar">
             <button
               type="button"
-              className="icon-btn"
+              className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm"
               aria-label="发起群聊"
               onClick={() => setShowCreateGroupModal(true)}
             >
@@ -228,6 +228,20 @@ export function ChatPage() {
               }}
               onFocus={() => setShowSearchDropdown(true)}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                className="search-field__clear"
+                aria-label="清空搜索"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchResults([]);
+                  setShowSearchDropdown(false);
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
           {showSearchDropdown && searchQuery.trim() && (
@@ -325,7 +339,7 @@ export function ChatPage() {
               <span className="dialog__title">发起群聊</span>
               <button
                 type="button"
-                className="icon-btn"
+                className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm"
                 aria-label="关闭"
                 onClick={() => setShowCreateGroupModal(false)}
               >
@@ -392,12 +406,12 @@ export function ChatPage() {
               <div className="dialog__actions">
                 <button
                   type="button"
-                  className="btn btn-text"
+                  className="m3e-btn m3e-btn--sm m3e-btn--text"
                   onClick={() => setShowCreateGroupModal(false)}
                 >
                   取消
                 </button>
-                <button type="submit" className="btn" disabled={selectedFriends.length === 0}>
+                <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={selectedFriends.length === 0}>
                   确定
                 </button>
               </div>
@@ -410,7 +424,7 @@ export function ChatPage() {
       <AnimatedPortal isOpen={!!detailModalSession}>
         <div className="dialog-overlay" onClick={() => setDetailModalSession(null)}>
           <div
-            className="dialog dialog--narrow"
+            className="dialog dialog--narrow dialog--detail"
             onClick={e => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -422,7 +436,7 @@ export function ChatPage() {
               </span>
               <button
                 type="button"
-                className="icon-btn"
+                className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm"
                 aria-label="关闭"
                 onClick={() => setDetailModalSession(null)}
               >
@@ -433,7 +447,9 @@ export function ChatPage() {
             <div className="dialog__body">
               {loadingDetail ? (
                 <div className="col" style={{ alignItems: 'center', gap: 12, padding: '32px 0' }}>
-                  <div className="spinner" />
+                  <div className="m3e-loading-indicator m3e-loading-indicator--sm" data-m3e="loading-indicator" role="progressbar" aria-label="正在加载详情">
+                    <div className="m3e-loading-indicator__shape" />
+                  </div>
                   <span className="t-body-small t-on-surface-variant">正在加载详情…</span>
                 </div>
               ) : detailModalSession && detailModalSession.is_group && detailModalGroup ? (
@@ -465,7 +481,7 @@ export function ChatPage() {
 
                   <button
                     type="button"
-                    className="btn btn-block"
+                    className="m3e-btn m3e-btn--filled m3e-btn--sm btn-block"
                     onClick={() => {
                       startChat(detailModalGroup.id, detailModalGroup.name, true);
                       setDetailModalSession(null);
@@ -541,7 +557,7 @@ export function ChatPage() {
 
                   <button
                     type="button"
-                    className="btn btn-block"
+                    className="m3e-btn m3e-btn--filled m3e-btn--sm btn-block"
                     onClick={() => {
                       startChat(detailModalUser.id, remarks[detailModalUser.id] || detailModalUser.nickname);
                       setDetailModalSession(null);

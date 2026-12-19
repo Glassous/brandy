@@ -195,7 +195,7 @@ export function ContactsPage() {
               {friendRequests.length > 0 && (
                 <button
                   type="button"
-                  className="btn btn-tonal"
+                  className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                   title="查看好友申请"
                   onClick={() => { setCurrentView('requests'); window.history.pushState({ view: 'requests' }, ''); }}
                 >
@@ -203,7 +203,7 @@ export function ContactsPage() {
                   <span className="badge tabular">{friendRequests.length}</span>
                 </button>
               )}
-              <Link to="/add-friend" className="icon-btn icon-btn--filled" title="添加好友" aria-label="添加好友">
+              <Link to="/add-friend" className="m3e-icon-btn m3e-icon-btn--sm m3e-icon-btn--filled" title="添加好友" aria-label="添加好友">
                 <UserPlus />
               </Link>
             </div>
@@ -315,7 +315,7 @@ export function ContactsPage() {
         <>
           <header className="pane__header">
             <div className="ct-head-start">
-              <button type="button" className="icon-btn" onClick={() => navigate(-1)} title="返回" aria-label="返回">
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm" onClick={() => navigate(-1)} title="返回" aria-label="返回">
                 <BackIcon size={20} />
               </button>
               <span className="pane__title">好友申请</span>
@@ -344,8 +344,8 @@ export function ContactsPage() {
                         <span className="list-item__subtitle">@{req.sender_username}</span>
                       </div>
                       <div className="list-item__trailing">
-                        <button type="button" className="btn btn-xs" onClick={() => handleAcceptRequest(req)}>同意</button>
-                        <button type="button" className="btn btn-text btn-xs" onClick={() => handleIgnoreRequest(req)}>忽略</button>
+                        <button type="button" className="m3e-btn m3e-btn--filled m3e-btn--xs" onClick={() => handleAcceptRequest(req)}>同意</button>
+                        <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs" onClick={() => handleIgnoreRequest(req)}>忽略</button>
                       </div>
                     </div>
                   ))}
@@ -361,7 +361,7 @@ export function ContactsPage() {
         <>
           <header className="pane__header">
             <div className="ct-head-start">
-              <button type="button" className="icon-btn" onClick={() => navigate(-1)} title="返回" aria-label="返回">
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm" onClick={() => navigate(-1)} title="返回" aria-label="返回">
                 <BackIcon size={20} />
               </button>
               <span className="pane__title">详细资料</span>
@@ -419,17 +419,17 @@ export function ContactsPage() {
               <div className="ct-actions">
                 <button
                   type="button"
-                  className="btn btn-block"
+                  className="m3e-btn m3e-btn--filled m3e-btn--sm btn-block"
                   onClick={() => handleStartChat(selectedFriend.id, remarks[selectedFriend.id] || selectedFriend.nickname)}
                 >
                   发消息
                 </button>
-                <button type="button" className="btn btn-tonal btn-block" onClick={handleSetRemark}>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal btn-block" onClick={handleSetRemark}>
                   设置备注
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-block ct-danger-ghost"
+                  className="m3e-btn m3e-btn--sm m3e-btn--text btn-block ct-danger-ghost"
                   onClick={async () => {
                     if (confirm("确定要清除与该好友在当前浏览器上的聊天记录吗？此操作不可恢复。")) {
                       await deleteLocalChatHistory(selectedFriend.id);
@@ -438,7 +438,7 @@ export function ContactsPage() {
                 >
                   清除本地聊天记录
                 </button>
-                <button type="button" className="btn btn-danger-tonal btn-block" onClick={handleDelete}>
+                <button type="button" className="m3e-btn m3e-btn--sm m3e-btn--tonal m3e-btn--error-tonal btn-block" onClick={handleDelete}>
                   删除好友
                 </button>
               </div>
@@ -452,7 +452,7 @@ export function ContactsPage() {
         <>
           <header className="pane__header">
             <div className="ct-head-start">
-              <button type="button" className="icon-btn" onClick={() => navigate(-1)} title="返回" aria-label="返回">
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm" onClick={() => navigate(-1)} title="返回" aria-label="返回">
                 <BackIcon size={20} />
               </button>
               <span className="pane__title">群聊</span>
@@ -463,7 +463,9 @@ export function ContactsPage() {
             <div className="page__inner">
               {loadingGroups ? (
                 <div className="ct-loading">
-                  <div className="spinner" />
+                  <div className="m3e-loading-indicator m3e-loading-indicator--sm" data-m3e="loading-indicator" role="progressbar" aria-label="加载中">
+                    <div className="m3e-loading-indicator__shape" />
+                  </div>
                   <span>加载中…</span>
                 </div>
               ) : groups.length === 0 ? (

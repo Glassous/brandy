@@ -454,7 +454,7 @@ export function SharePage() {
               <span key={`${c.id ?? 'root'}-${i}`} className="sp-crumb">
                 {i > 0 && <ChevronRight size={13} style={{ color: 'var(--md-sys-color-on-surface-variant)' }} />}
                 <button
-                  className={`sp-crumb-btn${i === path.length - 1 ? ' sp-crumb-current' : ''}`}
+                  className={`sp-crumb-btn ${i === path.length - 1 ? ' sp-crumb-current' : ''}`}
                   onClick={() => jumpTo(i)}
                 >
                   {i === 0 ? '根目录' : c.name}
@@ -466,7 +466,7 @@ export function SharePage() {
           <div className="sp-tool-actions">
             {isLoggedIn && items.length > 0 && (
               <button className="sp-checkall-btn" onClick={toggleSelectAll}>
-                <span className={`sp-checkbox${isAllSelected ? ' sp-checkbox-on' : ''}`}>
+                <span className={`sp-checkbox ${isAllSelected ? ' sp-checkbox-on' : ''}`}>
                   {isAllSelected && <CheckCircle size={13} />}
                 </span>
                 全选
@@ -498,12 +498,12 @@ export function SharePage() {
           {!itemsLoading && items.map(item => (
             <div
               key={item.id}
-              className={`sp-row${selected.has(item.id) ? ' sp-row-selected' : ''}`}
+              className={`sp-row ${selected.has(item.id) ? ' sp-row-selected' : ''}`}
               onClick={() => item.type === 'folder' && enterFolder(item)}
             >
               {isLoggedIn && (
                 <span
-                  className={`sp-checkbox${selected.has(item.id) ? ' sp-checkbox-on' : ''}`}
+                  className={`sp-checkbox ${selected.has(item.id) ? ' sp-checkbox-on' : ''}`}
                   onClick={(e) => { e.stopPropagation(); toggleSelect(item.id); }}
                 >
                   {selected.has(item.id) && <CheckCircle size={13} />}

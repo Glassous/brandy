@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 /* migrated from pages/DiskPage.tsx */
 .disk-container {
 display: flex;
@@ -1103,3 +1104,5 @@ font-variant-numeric: tabular-nums;
 .dp-bar-name { font-size: 13px; }
 }
 
+
+}

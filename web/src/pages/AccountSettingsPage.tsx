@@ -43,11 +43,30 @@ const ArrowBackIcon = () => (
   </svg>
 );
 
-export function AccountSettingsPage() {
-  const { user, token, updateProfile, logout, uploadAvatar, deleteAllLocalChatHistories, vipStatus, redeemInviteCode, refreshVipStatus } = useApp();
+type AccountTab = 'profile' | 'security' | 'app' | 'vip';
+
+interface AccountSettingsPageProps {
+  embedded?: boolean;
+  hideTabs?: boolean;
+  activeTab?: AccountTab;
+  onTabChange?: (tab: AccountTab) => void;
+}
+
+export function AccountSettingsPage({
+  embedded = false,
+  hideTabs = false,
+  activeTab: controlledTab,
+  onTabChange,
+}: AccountSettingsPageProps = {}) {
+  const { user, token, updateProfile, uploadAvatar, deleteAllLocalChatHistories, vipStatus, redeemInviteCode, refreshVipStatus } = useApp();
   const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'app' | 'vip'>('profile');
+  const [internalTab, setInternalTab] = useState<AccountTab>('profile');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: AccountTab) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
 
   // Profile fields
   const [nick, setNick] = useState(user?.nickname || '');
@@ -438,32 +457,51 @@ export function AccountSettingsPage() {
     setUploading(false);
   };
 
+  const tabClass = (tab: string) =>
+    embedded
+      ? `pill-tab ${activeTab === tab ? 'is-active' : ''}`
+      : `ac-tab-btn ${activeTab === tab ? 'active' : ''}`;
+  const tabs = (
+    <>
+      <button className={tabClass('profile')} onClick={() => setActiveTab('profile')}>
+        <ProfileIcon /> 个人资料
+      </button>
+      <button className={tabClass('security')} onClick={() => setActiveTab('security')}>
+        <SecurityIcon /> 账号安全
+      </button>
+      <button className={tabClass('app')} onClick={() => setActiveTab('app')}>
+        <AppIcon /> 应用设置
+      </button>
+      <button className={tabClass('vip')} onClick={() => setActiveTab('vip')}>
+        <ProfileIcon /> VIP 升级
+      </button>
+    </>
+  );
+
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-sys-color-surface)' }}>
-      <div className="ac-header">
-        <Link to="/profile" className="ac-back-btn" title="返回设置">
-          <ArrowBackIcon />
-        </Link>
-        <span className="ac-header-title">账户设置</span>
-      </div>
-
-      <div className="ac-layout">
-        <div className="ac-sidebar">
-          <button className={`ac-tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-            <ProfileIcon /> 个人资料
-          </button>
-          <button className={`ac-tab-btn ${activeTab === 'security' ? 'active' : ''}`} onClick={() => setActiveTab('security')}>
-            <SecurityIcon /> 账号安全
-          </button>
-          <button className={`ac-tab-btn ${activeTab === 'app' ? 'active' : ''}`} onClick={() => setActiveTab('app')}>
-            <AppIcon /> 应用设置
-          </button>
-          <button className={`ac-tab-btn ${activeTab === 'vip' ? 'active' : ''}`} onClick={() => setActiveTab('vip')}>
-            <ProfileIcon /> VIP 升级
-          </button>
+    <div
+      className={embedded ? 'ac-embedded' : ''}
+      style={embedded ? undefined : { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-sys-color-surface)' }}
+    >
+      {!embedded && !hideTabs && (
+        <div className="ac-header">
+          <Link to="/profile" className="ac-back-btn" title="返回设置">
+            <ArrowBackIcon />
+          </Link>
+          <span className="ac-header-title">账户设置</span>
         </div>
+      )}
 
-        <div className="ac-main">
+      {embedded && !hideTabs && (
+        <div className="pill-tabs ac-embedded-tabs" role="tablist" aria-label="账户设置分类">
+          {tabs}
+        </div>
+      )}
+
+      <div className={embedded ? 'ac-embedded-body' : 'ac-layout'}>
+        {!embedded && !hideTabs && <div className="ac-sidebar">{tabs}</div>}
+
+        <div className={embedded ? 'ac-embedded-main' : 'ac-main'}>
           <div className="ac-pane">
             {activeTab === 'profile' && (
               <>
@@ -669,7 +707,7 @@ export function AccountSettingsPage() {
 
                     <button
                       type="submit"
-                      className="btn btn-primary btn-round"
+                      className="m3e-btn m3e-btn--filled m3e-btn--sm"
                       disabled={saving || !nick.trim()}
                     >
                       {saving ? '保存中...' : '保存资料'}
@@ -706,12 +744,10 @@ export function AccountSettingsPage() {
                       <button type="button" className="pf-pwd-eye" tabIndex={-1} onClick={() => setShowConfirmPwd(v => !v)}>{showConfirmPwd ? <EyeOffIcon /> : <EyeIcon />}</button>
                     </div>
                   </div>
-                  <button type="submit" className="btn btn-primary btn-round" disabled={pwdChanging || !oldPwd.trim() || !newPwd.trim() || !confirmPwd.trim()}>
+                  <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--sm" disabled={pwdChanging || !oldPwd.trim() || !newPwd.trim() || !confirmPwd.trim()}>
                     {pwdChanging ? '正在修改...' : '修改密码'}
                   </button>
                 </form>
-
-                <button className="btn btn-danger-tonal btn-round" onClick={logout} style={{ width: '100%' }}>退出登录</button>
               </div>
             )}
 
@@ -723,7 +759,7 @@ export function AccountSettingsPage() {
                     清除保存在本浏览器 IndexedDB 中的所有离线聊天记录缓存。此操作不会影响云端数据，但本地历史记录将被清空。
                   </p>
                   <button
-                    className="btn btn-secondary btn-round"
+                    className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                     onClick={async () => {
                       if (confirm("确定要清除当前浏览器上的所有本地聊天记录吗？这不会影响其他设备，但此操作不可撤销。")) {
                         await deleteAllLocalChatHistories();
@@ -776,7 +812,7 @@ export function AccountSettingsPage() {
                 </div>
 
                 <button
-                  className="btn btn-primary btn-round"
+                  className="m3e-btn m3e-btn--filled m3e-btn--sm"
                   onClick={() => setShowVipModal(true)}
                   style={{ width: '100%', marginBottom: 8 }}
                 >
@@ -846,7 +882,7 @@ export function AccountSettingsPage() {
             />
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <button
-                className="btn btn-secondary btn-round"
+                className="m3e-btn m3e-btn--sm m3e-btn--tonal"
                 onClick={() => setShowVipModal(false)}
                 disabled={vipRedeeming}
                 style={{ flex: 1 }}
@@ -854,7 +890,7 @@ export function AccountSettingsPage() {
                 取消
               </button>
               <button
-                className="btn btn-primary btn-round"
+                className="m3e-btn m3e-btn--filled m3e-btn--sm"
                 onClick={async () => {
                   if (!vipCode.trim()) return;
                   setVipRedeeming(true);

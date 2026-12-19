@@ -1,3 +1,4 @@
+@layer brandy.legacy {
 
 /* ---- migrated from components/Auth/AuthShell.tsx ---- */
 .auth-container {
@@ -452,3 +453,5 @@ color: var(--badge-unread, #E87A5E);
 margin-top: 4px;
 }
 
+
+}

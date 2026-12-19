@@ -365,7 +365,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                       onChange={e => { setPassword(e.target.value); clearError(); }}
                       disabled={loading}
                     />
-                    <button type="button" className="auth-eye-btn" tabIndex={-1} onClick={() => setShowLoginPwd(v => !v)}>
+                    <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--xs auth-eye-btn" tabIndex={-1} onClick={() => setShowLoginPwd(v => !v)}>
                       {showLoginPwd ? <EyeOffIcon /> : <EyeIcon />}
                     </button>
                   </div>
@@ -395,7 +395,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                     </div>
                     <button
                       type="button"
-                      className="auth-getcode-btn"
+                      className="m3e-btn m3e-btn--tonal m3e-btn--xs auth-getcode-btn"
                       disabled={loading || sending || countdown > 0}
                       onClick={() => handleSendCode('login', email)}
                     >
@@ -405,12 +405,12 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                 </>
               )}
 
-              <button type="submit" className="auth-btn" disabled={loading}>
+              <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--md auth-btn" disabled={loading}>
                 {loading ? '正在登录...' : '登录'}
               </button>
               <div className="auth-footer">
-                <button type="button" className="auth-link-btn" onClick={() => switchMode('register')}>注册账号</button>
-                <button type="button" className="auth-link-btn" onClick={() => switchMode('forgot_code')}>忘记密码</button>
+                <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs auth-link-btn" onClick={() => switchMode('register')}>注册账号</button>
+                <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs auth-link-btn" onClick={() => switchMode('forgot_code')}>忘记密码</button>
               </div>
             </form>
 
@@ -499,7 +499,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
               </div>
               <button
                 type="button"
-                className="auth-getcode-btn"
+                className="m3e-btn m3e-btn--tonal m3e-btn--xs auth-getcode-btn"
                 disabled={loading || sending || countdown > 0}
                 onClick={() => handleSendCode('register', email)}
               >
@@ -514,7 +514,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                 onChange={e => { setPassword(e.target.value); clearError(); }}
                 disabled={loading}
               />
-              <button type="button" className="auth-eye-btn" tabIndex={-1} onClick={() => setShowRegPwd(v => !v)}>
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--xs auth-eye-btn" tabIndex={-1} onClick={() => setShowRegPwd(v => !v)}>
                 {showRegPwd ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
@@ -526,15 +526,15 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                 onChange={e => { setConfirmPassword(e.target.value); clearError(); }}
                 disabled={loading}
               />
-              <button type="button" className="auth-eye-btn" tabIndex={-1} onClick={() => setShowRegConfirm(v => !v)}>
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--xs auth-eye-btn" tabIndex={-1} onClick={() => setShowRegConfirm(v => !v)}>
                 {showRegConfirm ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
-            <button type="submit" className="auth-btn" disabled={loading}>
+            <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--md auth-btn" disabled={loading}>
               {loading ? '正在注册...' : '立即注册'}
             </button>
             <div className="auth-footer">
-              <button type="button" className="auth-link-btn" onClick={() => switchMode('login')}>已有账号？返回登录</button>
+              <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs auth-link-btn" onClick={() => switchMode('login')}>已有账号？返回登录</button>
             </div>
           </form>
         )}
@@ -565,7 +565,7 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
               </div>
               <button
                 type="button"
-                className="auth-getcode-btn"
+                className="m3e-btn m3e-btn--tonal m3e-btn--xs auth-getcode-btn"
                 disabled={loading || sending || countdown > 0}
                 onClick={() => handleSendCode('reset', email)}
               >
@@ -580,16 +580,16 @@ export function AuthShell({ onLoginSuccess }: AuthShellProps) {
                 onChange={e => { setForgotNewPwd(e.target.value); clearError(); }}
                 disabled={loading}
               />
-              <button type="button" className="auth-eye-btn" tabIndex={-1} onClick={() => setShowForgotPwd(v => !v)}>
+              <button type="button" className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--xs auth-eye-btn" tabIndex={-1} onClick={() => setShowForgotPwd(v => !v)}>
                 {showForgotPwd ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
-            <button type="submit" className="auth-btn" disabled={loading}>
+            <button type="submit" className="m3e-btn m3e-btn--filled m3e-btn--md auth-btn" disabled={loading}>
               {loading ? '正在重置...' : '重置并应用新密码'}
             </button>
             <div className="auth-footer">
-              <button type="button" className="auth-link-btn" onClick={() => switchMode('login')}>返回登录</button>
-              <button type="button" className="auth-link-btn" onClick={() => switchMode('register')}>注册账号</button>
+              <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs auth-link-btn" onClick={() => switchMode('login')}>返回登录</button>
+              <button type="button" className="m3e-btn m3e-btn--text m3e-btn--xs auth-link-btn" onClick={() => switchMode('register')}>注册账号</button>
             </div>
           </form>
         )}

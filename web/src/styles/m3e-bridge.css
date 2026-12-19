@@ -1,0 +1,83 @@
+/* M3E 令牌桥接：保持 Brandy 现有颜色体系不变，将 --m3e-color-* 映射到 --md-sys-color-* */
+  :root {
+    --m3e-color-primary: var(--md-sys-color-primary);
+    --m3e-color-on-primary: var(--md-sys-color-on-primary);
+    --m3e-color-primary-container: var(--md-sys-color-primary-container);
+    --m3e-color-on-primary-container: var(--md-sys-color-on-primary-container);
+    --m3e-color-inverse-primary: var(--md-sys-color-inverse-primary);
+    --m3e-color-primary-fixed: var(--md-sys-color-primary-fixed);
+    --m3e-color-primary-fixed-dim: var(--md-sys-color-primary-fixed-dim);
+    --m3e-color-on-primary-fixed: var(--md-sys-color-on-primary-fixed);
+    --m3e-color-on-primary-fixed-variant: var(--md-sys-color-on-primary-fixed-variant);
+    --m3e-color-secondary: var(--md-sys-color-secondary);
+    --m3e-color-on-secondary: var(--md-sys-color-on-secondary);
+    --m3e-color-secondary-container: var(--md-sys-color-secondary-container);
+    --m3e-color-on-secondary-container: var(--md-sys-color-on-secondary-container);
+    --m3e-color-secondary-fixed: var(--md-sys-color-secondary-fixed);
+    --m3e-color-secondary-fixed-dim: var(--md-sys-color-secondary-fixed-dim);
+    --m3e-color-on-secondary-fixed: var(--md-sys-color-on-secondary-fixed);
+    --m3e-color-on-secondary-fixed-variant: var(--md-sys-color-on-secondary-fixed-variant);
+    --m3e-color-tertiary: var(--md-sys-color-tertiary);
+    --m3e-color-on-tertiary: var(--md-sys-color-on-tertiary);
+    --m3e-color-tertiary-container: var(--md-sys-color-tertiary-container);
+    --m3e-color-on-tertiary-container: var(--md-sys-color-on-tertiary-container);
+    --m3e-color-tertiary-fixed: var(--md-sys-color-tertiary-fixed);
+    --m3e-color-tertiary-fixed-dim: var(--md-sys-color-tertiary-fixed-dim);
+    --m3e-color-on-tertiary-fixed: var(--md-sys-color-on-tertiary-fixed);
+    --m3e-color-on-tertiary-fixed-variant: var(--md-sys-color-on-tertiary-fixed-variant);
+    --m3e-color-error: var(--md-sys-color-error);
+    --m3e-color-on-error: var(--md-sys-color-on-error);
+    --m3e-color-error-container: var(--md-sys-color-error-container);
+    --m3e-color-on-error-container: var(--md-sys-color-on-error-container);
+    --m3e-color-background: var(--md-sys-color-background);
+    --m3e-color-on-background: var(--md-sys-color-on-background);
+    --m3e-color-surface: var(--md-sys-color-surface);
+    --m3e-color-on-surface: var(--md-sys-color-on-surface);
+    --m3e-color-surface-variant: var(--md-sys-color-surface-variant);
+    --m3e-color-on-surface-variant: var(--md-sys-color-on-surface-variant);
+    --m3e-color-surface-tint: var(--md-sys-color-surface-tint);
+    --m3e-color-inverse-surface: var(--md-sys-color-inverse-surface);
+    --m3e-color-inverse-on-surface: var(--md-sys-color-inverse-on-surface);
+    --m3e-color-outline: var(--md-sys-color-outline);
+    --m3e-color-outline-variant: var(--md-sys-color-outline-variant);
+    --m3e-color-scrim: var(--md-sys-color-scrim);
+    --m3e-color-surface-dim: var(--md-sys-color-surface-dim);
+    --m3e-color-surface-bright: var(--md-sys-color-surface-bright);
+    --m3e-color-surface-container-lowest: var(--md-sys-color-surface-container-lowest);
+    --m3e-color-surface-container-low: var(--md-sys-color-surface-container-low);
+    --m3e-color-surface-container: var(--md-sys-color-surface-container);
+    --m3e-color-surface-container-high: var(--md-sys-color-surface-container-high);
+    --m3e-color-surface-container-highest: var(--md-sys-color-surface-container-highest);
+
+    /* 字体保留 Brandy 中文字体回退栈 */
+    --m3e-font-brand: var(--md-sys-typeface-brand);
+    --m3e-font-plain: var(--md-sys-typeface-plain);
+  }
+
+  /* 兼容现有 SVG 图标：按 M3E 按钮尺寸令牌约束 */
+  .m3e-btn > svg {
+    width: var(--m3e-btn-icon-size, 20px);
+    height: var(--m3e-btn-icon-size, 20px);
+    flex-shrink: 0;
+  }
+  .m3e-icon-btn > svg {
+    width: var(--m3e-ib-icon, 24px);
+    height: var(--m3e-ib-icon, 24px);
+    flex-shrink: 0;
+  }
+
+  /* 破坏性操作颜色角色（复用 M3E 按钮结构，仅替换错误色角色） */
+  .m3e-btn--error {
+    --m3e-btn-container: var(--m3e-color-error);
+    --m3e-btn-content: var(--m3e-color-on-error);
+    --m3e-btn-hover-elevation: 1;
+  }
+  .m3e-btn--error-tonal {
+    --m3e-btn-container: var(--m3e-color-error-container);
+    --m3e-btn-content: var(--m3e-color-on-error-container);
+  }
+
+  /* 旧业务类名兼容保留点（非标准组件由业务层自行实现） */
+  .btn-block {
+    width: 100%;
+  }

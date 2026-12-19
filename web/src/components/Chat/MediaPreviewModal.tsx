@@ -192,7 +192,7 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
             {/* Save to cloud (only if cos_key) */}
             {file.cos_key && (
               <button
-                className={`mpv-btn${isSaved ? ' saved' : ''}`}
+                className={`mpv-btn ${isSaved ? ' saved' : ''}`}
                 onClick={e => { e.stopPropagation(); handleSave(); }}
                 disabled={saving || isSaved}
               >
@@ -387,7 +387,7 @@ export default function MediaPreviewModal({ files, index, onIndexChange, onClose
                 {files.map((_, i) => (
                   <div
                     key={i}
-                    className={`mpv-dot${i === index ? ' active' : ''}`}
+                    className={`mpv-dot ${i === index ? ' active' : ''}`}
                     onClick={() => onIndexChange(i)}
                     style={{ cursor: 'pointer' }}
                   />

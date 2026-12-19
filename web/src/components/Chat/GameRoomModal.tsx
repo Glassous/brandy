@@ -166,7 +166,9 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
     return (
       <div className="game-overlay">
         <div className="game-card text-center" style={{ padding: '40px' }}>
-          <div className="game-spinner" style={{ margin: '0 auto 16px auto' }} />
+          <div className="m3e-loading-indicator" data-m3e="loading-indicator" role="progressbar" aria-label="加载房间信息" style={{ margin: '0 auto 16px auto' }}>
+            <div className="m3e-loading-indicator__shape" />
+          </div>
           <div>加载房间信息中...</div>
         </div>
       </div>
@@ -178,7 +180,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
       <div className="game-overlay">
         <div className="game-card text-center">
           <div style={{ color: 'var(--md-sys-color-error)', marginBottom: '16px' }}>游戏房间未找到或已损坏</div>
-          <button className="btn btn-secondary" onClick={onClose}>关闭</button>
+          <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={onClose}>关闭</button>
         </div>
       </div>
     );
@@ -261,7 +263,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
           <div className="action-pane">
             <div className="game-status-banner">游戏正在等待挑战者加入。</div>
             {!isPlayer && player2 === null && (
-              <button className="btn btn-primary" onClick={handleJoin} disabled={submitting} style={{ padding: '10px 24px', borderRadius: '12px' }}>
+              <button className="m3e-btn m3e-btn--filled m3e-btn--sm" onClick={handleJoin} disabled={submitting} style={{ padding: '10px 24px', borderRadius: '12px' }}>
                 {submitting ? '加入中...' : '加入对战'}
               </button>
             )}
@@ -363,7 +365,9 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
                       {game.type === 'dice' && <span style={{ fontSize: '16px', fontWeight: 'bold' }}>{userMoveValue} 点</span>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      <div className="game-spinner" style={{ width: '16px', height: '16px' }} />
+                      <div className="m3e-loading-indicator m3e-loading-indicator--sm" data-m3e="loading-indicator" role="progressbar" aria-label="等待对手出招">
+                        <div className="m3e-loading-indicator__shape" />
+                      </div>
                       <span style={{ fontSize: '13px' }}>等待对手出招...</span>
                     </div>
                   </div>
@@ -463,7 +467,7 @@ export default function GameRoomModal({ gameId, onClose }: GameRoomModalProps) {
               </table>
             </div>
 
-            <button className="btn btn-secondary" onClick={onClose} style={{ marginTop: '20px', width: '100%' }}>
+            <button className="m3e-btn m3e-btn--sm m3e-btn--tonal" onClick={onClose} style={{ marginTop: '20px', width: '100%' }}>
               返回聊天
             </button>
           </div>
