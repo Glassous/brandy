@@ -74,6 +74,7 @@ class AppContainer(context: Context) {
                     SessionState.LoggedOut -> {
                         realtime.disconnect()
                         if (lastAccount.isNotBlank()) {
+                            chat.clearGroupDetails(lastAccount)
                             lastAccount = ""
                             withContext(Dispatchers.IO) { db.clearAllTables() }
                             chat.setActive(null)

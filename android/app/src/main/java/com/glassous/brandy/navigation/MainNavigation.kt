@@ -49,7 +49,7 @@ import com.glassous.brandy.feature.groups.GroupInviteScreen
 import com.glassous.brandy.feature.groups.GroupLogsScreen
 import com.glassous.brandy.feature.groups.GroupMemberScreen
 import com.glassous.brandy.feature.groups.GroupMembersScreen
-import com.glassous.brandy.feature.groups.GroupOverviewScreen
+import com.glassous.brandy.feature.groups.GroupProfileScreen
 import com.glassous.brandy.feature.me.MeAboutScreen
 import com.glassous.brandy.feature.me.MeAppearanceScreen
 import com.glassous.brandy.feature.me.MeEditScreen
@@ -261,11 +261,11 @@ private fun BrandySecondaryDestination(
             kind = route.kind,
             targetId = route.id,
             onBack = pop,
+            isTopDestination = hostState.stack.lastOrNull()?.sessionKey == destination.sessionKey,
             onOpenInfo = {
                 if (route.kind == "group") hostState.push(BrandyRoute.Group(route.id), null)
                 else hostState.push(BrandyRoute.Friend(route.id), null)
             },
-            onNavigateGroupEdit = { hostState.push(BrandyRoute.GroupEdit(route.id), null) },
             onNavigateGroupAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.id), null) },
             onNavigateGroupMembers = { hostState.push(BrandyRoute.GroupMembers(route.id), null) },
             onNavigateGroupInvite = { hostState.push(BrandyRoute.GroupInvite(route.id), null) },
@@ -292,17 +292,10 @@ private fun BrandySecondaryDestination(
             }
         }
 
-        is BrandyRoute.Group -> GroupOverviewScreen(
-            container = container,
+        is BrandyRoute.Group -> GroupProfileScreen(
             groupId = route.groupId,
             onBack = pop,
             onEdit = { hostState.push(BrandyRoute.GroupEdit(route.groupId), null) },
-            onAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.groupId), null) },
-            onMembers = { hostState.push(BrandyRoute.GroupMembers(route.groupId), null) },
-            onInvite = { hostState.push(BrandyRoute.GroupInvite(route.groupId), null) },
-            onAi = { hostState.push(BrandyRoute.GroupAi(route.groupId), null) },
-            onLogs = { hostState.push(BrandyRoute.GroupLogs(route.groupId), null) },
-            onExit = { onExitGroup(route.groupId) },
         )
 
         is BrandyRoute.GroupEdit -> GroupEditScreen(container, route.groupId, onBack = pop)

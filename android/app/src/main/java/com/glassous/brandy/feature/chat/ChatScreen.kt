@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,13 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Reply
@@ -59,11 +54,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -74,6 +71,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,7 +87,6 @@ import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.data.local.MessageStatus
 import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.model.GameDto
-import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.StickerDto
 import com.glassous.brandy.ui.MessageBody
 import com.glassous.brandy.ui.MessageFile
@@ -107,13 +104,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.glassous.brandy.feature.contacts.FriendProfileContent
 import com.glassous.brandy.feature.groups.GroupOverviewContent
 import com.glassous.glescompose.glass.SheetGlassSurface
-import com.glassous.glescompose.layout.LocalBottomContentInset
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
 import com.glassous.glescompose.panel.ChatPanelOverlay
 import com.glassous.glescompose.panel.ChatProfileHeader
@@ -124,6 +121,7 @@ import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -165,11 +163,10 @@ internal class ChatViewModel(
         private set
     private var localSelections by mutableIntStateOf(0)
     val readingAttachments get() = localSelections > 0
-    var groupTitle by mutableStateOf<String?>(null)
-        private set
-    var groupMembers by mutableStateOf(0)
-        private set
+    val groupDetails = if (kind == "group") container.chat.observeGroupDetails(account, targetId) else null
     var stickers by mutableStateOf<List<StickerDto>?>(null)
+        private set
+    var stickersLoading by mutableStateOf(false)
         private set
     var stickerUploading by mutableStateOf(false)
         private set
@@ -194,10 +191,10 @@ internal class ChatViewModel(
             }
         }
         if (kind == "group") {
-            refreshGroupInfo()
+            viewModelScope.launch { refreshGroupInfo() }
             viewModelScope.launch {
-                container.chat.groupEvents.collect { event ->
-                    if (event?.first == targetId) refreshGroupInfo()
+                container.chat.groupEvents.collect { groupId ->
+                    if (groupId == targetId) refreshGroupInfo()
                 }
             }
         }
@@ -221,14 +218,17 @@ internal class ChatViewModel(
         }
     }
 
-    private fun refreshGroupInfo() {
-        viewModelScope.launch {
-            try {
-                val group: GroupDto = container.service.group(targetId)
-                groupTitle = group.title
-                groupMembers = group.members.size
-                container.chat.updateConversationInfo(account, kind, targetId, group.title, group.avatar)
-            } catch (_: ApiException) {}
+    private suspend fun refreshGroupInfo() {
+        try {
+            container.chat.loadGroupDetails(account, targetId, refresh = true)
+        } catch (_: ApiException) {}
+    }
+
+    fun insertEmoji(emoji: String) {
+        draft.edit {
+            val start = selection.min
+            replace(start, selection.max, emoji)
+            selection = TextRange(start + emoji.length)
         }
     }
 
@@ -368,12 +368,15 @@ internal class ChatViewModel(
     }
 
     fun loadStickers() {
+        if (stickersLoading) return
+        stickersLoading = true
         viewModelScope.launch {
             try {
                 stickers = container.service.stickers()
                 stickerNotice = ""
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { stickerNotice = e.message ?: "加载表情包失败" }
+            finally { stickersLoading = false }
         }
     }
 
@@ -457,6 +460,10 @@ internal class ChatViewModel(
     }
 }
 
+private data class ChatIdentity(val name: String, val avatarUrl: String, val memberCount: Int?) {
+    val title get() = memberCount?.let { "$name ($it)" } ?: name
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun ChatScreen(
@@ -465,7 +472,7 @@ fun ChatScreen(
     targetId: String,
     onBack: () -> Unit,
     onOpenInfo: () -> Unit,
-    onNavigateGroupEdit: () -> Unit = onOpenInfo,
+    isTopDestination: Boolean = true,
     onNavigateGroupAnnouncement: () -> Unit = onOpenInfo,
     onNavigateGroupMembers: () -> Unit = onOpenInfo,
     onNavigateGroupInvite: () -> Unit = onOpenInfo,
@@ -476,6 +483,7 @@ fun ChatScreen(
 ) {
     val vm = appViewModel(key = "$kind-$targetId") { ChatViewModel(it, kind, targetId) }
     val conversation by vm.conversation.collectAsStateWithLifecycle(initialValue = null)
+    val group = vm.groupDetails?.collectAsStateWithLifecycle()?.value
     val messages by vm.messages.collectAsStateWithLifecycle()
     val connection by container.realtime.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -489,9 +497,8 @@ fun ChatScreen(
     var editing by remember { mutableStateOf<MessageEntity?>(null) }
     var editText by remember { mutableStateOf("") }
     var showNew by remember { mutableStateOf(false) }
-    var showStickers by remember { mutableStateOf(false) }
+    var showEmoji by rememberSaveable { mutableStateOf(false) }
     var showAttachments by remember { mutableStateOf(false) }
-    var stickerDeleteTarget by remember { mutableStateOf<StickerDto?>(null) }
     var gameDialogId by remember { mutableStateOf<String?>(null) }
     var initialScrolled by remember { mutableStateOf(false) }
     val orderedMessages = remember(messages) { messages.asReversed() }
@@ -511,9 +518,6 @@ fun ChatScreen(
         if (container.chat.foreground.value) vm.sync()
     }
 
-    LaunchedEffect(showStickers) {
-        if (showStickers) vm.loadStickers()
-    }
     val connNotice = when (connection) {
         ConnectionState.Reconnecting -> "正在重连…"
         ConnectionState.Connecting -> "连接中…"
@@ -543,16 +547,23 @@ fun ChatScreen(
         }
     }
 
-    val baseTitle = vm.groupTitle ?: conversation?.title?.takeIf { it.isNotBlank() } ?: if (kind == "group") "群聊" else "聊天"
-    val displayTitle = if (kind == "group" && vm.groupMembers > 0) "$baseTitle (${vm.groupMembers})" else baseTitle
-    val avatarUrl = conversation?.avatar.orEmpty()
-    var panelOpen by remember { mutableStateOf(false) }
-    val motion = rememberChatPanelMotion(open = panelOpen, onDismiss = { panelOpen = false })
+    val identity = ChatIdentity(
+        name = group?.title ?: conversation?.title?.takeIf { it.isNotBlank() } ?: if (kind == "group") "群聊" else "聊天",
+        avatarUrl = group?.avatar?.takeIf { it.isNotBlank() } ?: conversation?.avatar.orEmpty(),
+        memberCount = group?.members?.size,
+    )
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    val motion = rememberChatPanelMotion(open = panelOpen, handleBack = isTopDestination, onDismiss = { panelOpen = false })
+    var settledIdentity by remember { mutableStateOf(identity) }
+    val sharedTransitionIdle = !motion.transition.isRunning && motion.transition.currentState == panelOpen &&
+        motion.transition.targetState == panelOpen
+    SideEffect { if (sharedTransitionIdle) settledIdentity = identity }
+    val sharedIdentity = if (sharedTransitionIdle) identity else settledIdentity
     val sharedScope = LocalSharedTransitionScope.current
+    val chatBackdrop = rememberLayerBackdrop()
     val avatarSlot: @Composable (Modifier) -> Unit = { mod ->
-        AppAvatar(url = avatarUrl, name = baseTitle, size = 96.dp, modifier = mod)
+        AppAvatar(url = sharedIdentity.avatarUrl, name = sharedIdentity.name, size = 96.dp, modifier = mod)
     }
-    val bottomInset = LocalBottomContentInset.current
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(
@@ -561,6 +572,7 @@ fun ChatScreen(
                 .chatPanelBackdrop(motion),
         ) {
             PageBackdropBox(
+                contentBackdrop = chatBackdrop,
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     // 顶栏完全透明、无羽化，移除右侧三点菜单按钮，仅保留液态玻璃返回键与聊天面板入口
@@ -585,8 +597,8 @@ fun ChatScreen(
                             ChatProfileHeader(
                                 motion = motion,
                                 sharedTransitionScope = sharedScope,
-                                title = displayTitle,
-                                onOpen = { panelOpen = true },
+                                title = sharedIdentity.title,
+                                onOpen = { focusManager.clearFocus(); panelOpen = true },
                                 modifier = Modifier.align(Alignment.TopCenter),
                                 avatar = avatarSlot,
                             )
@@ -599,7 +611,7 @@ fun ChatScreen(
                         ChatComposer(
                             vm, backdrop,
                             onOpenAttachments = { focusManager.clearFocus(); showAttachments = true },
-                            onOpenStickers = { focusManager.clearFocus(); showStickers = true },
+                            onOpenEmoji = { focusManager.clearFocus(); showEmoji = true },
                         )
                     },
                     timeline = { composerHeight ->
@@ -627,18 +639,20 @@ fun ChatScreen(
                                         top = topInset + 108.dp,
                                         bottom = composerHeight + 6.dp,
                                     ),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     if (connNotice.isNotBlank()) {
-                                        item(key = "__conn_notice__") { InlineNotice(connNotice) }
+                                        item(key = "__conn_notice__") { InlineNotice(connNotice, modifier = Modifier.padding(bottom = 8.dp)) }
                                     }
                                     vm.error?.let { err ->
-                                        item(key = "__err_notice__") { InlineNotice(err, isError = true, onRetry = vm::sync) }
+                                        item(key = "__err_notice__") { InlineNotice(err, isError = true, onRetry = vm::sync, modifier = Modifier.padding(bottom = 8.dp)) }
                                     }
                                     itemsIndexed(orderedMessages, key = { _, item -> item.localId }) { index, item ->
                                         val previous = orderedMessages.getOrNull(index - 1)
-                                        val showTime = previous == null || item.createdAt - previous.createdAt > 5 * 60_000L
-                                        Column(Modifier.fillMaxWidth()) {
+                                        val startsRun = !inSameMessageRun(previous, item)
+                                        val endsRun = !inSameMessageRun(item, orderedMessages.getOrNull(index + 1))
+                                        val showTime = previous == null || item.createdAt - previous.createdAt > ChatMessageIntervalMs
+                                        val gap = if (previous == null) 0.dp else if (startsRun) 8.dp else 3.dp
+                                        Column(Modifier.fillMaxWidth().padding(top = gap)) {
                                             if (showTime && item.createdAt > 0) {
                                                 Text(
                                                     formatMessageTime(item.createdAt),
@@ -649,7 +663,8 @@ fun ChatScreen(
                                                 )
                                             }
                                             MessageItem(
-                                                item = item, own = item.senderId == account, kind = kind, showSender = kind == "group",
+                                                item = item, own = item.senderId == account, kind = kind,
+                                                showSender = startsRun, showAvatar = endsRun,
                                                 onLongClick = { actionMessage = item },
                                                 onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
                                                 onOpenGame = { id -> if (id.isNotBlank()) gameDialogId = id },
@@ -687,29 +702,29 @@ fun ChatScreen(
                 ChatPanelOverlay(
                     motion = motion,
                     sharedTransitionScope = sharedScope,
-                    title = displayTitle,
+                    title = sharedIdentity.title,
                     avatar = avatarSlot,
                     onDismiss = { panelOpen = false },
                     edgeFeatherEnabled = false,
+                    backgroundBackdrop = chatBackdrop,
                 ) {
                     if (kind == "group") {
                         GroupOverviewContent(
-                            container = container,
                             groupId = targetId,
-                            modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
-                            onEdit = { panelOpen = false; onNavigateGroupEdit() },
-                            onAnnouncement = { panelOpen = false; onNavigateGroupAnnouncement() },
-                            onMembers = { panelOpen = false; onNavigateGroupMembers() },
-                            onInvite = { panelOpen = false; onNavigateGroupInvite() },
-                            onAi = { panelOpen = false; onNavigateGroupAi() },
-                            onLogs = { panelOpen = false; onNavigateGroupLogs() },
+                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                            onOpenProfile = onOpenInfo,
+                            onAnnouncement = onNavigateGroupAnnouncement,
+                            onMembers = onNavigateGroupMembers,
+                            onInvite = onNavigateGroupInvite,
+                            onAi = onNavigateGroupAi,
+                            onLogs = onNavigateGroupLogs,
                             onExit = { panelOpen = false; onExitGroup() },
                         )
                     } else {
                         FriendProfileContent(
                             container = container,
                             userId = targetId,
-                            modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
+                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                             showHeader = false,
                             showMessageButton = false,
                             onDeleted = { panelOpen = false; onFriendDeleted() },
@@ -783,73 +798,11 @@ fun ChatScreen(
             },
         )
     }
-    if (showStickers) {
-        val sheetState = rememberFloatingBottomSheetState()
-        FloatingBottomSheet(onDismissRequest = { showStickers = false }, sheetState = sheetState) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("表情包", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (vm.stickerUploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = { stickerPicker.launch(arrayOf("image/*")) }, enabled = !vm.stickerUploading) { Icon(Icons.Default.Add, "添加表情") }
-                }
-                if (vm.stickerNotice.isNotBlank()) {
-                    Text(vm.stickerNotice, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if ((vm.stickers?.isNotEmpty() == true)) {
-                    Text("点击发送 · 长按删除", Modifier.padding(horizontal = 20.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                }
-                when (val list = vm.stickers) {
-                    null -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    else -> if (list.isEmpty()) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("还没有自定义表情", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(12.dp))
-                            FilledTonalButton(onClick = { stickerPicker.launch(arrayOf("image/*")) }, enabled = !vm.stickerUploading) { Text("添加表情") }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(4),
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
-                            contentPadding = PaddingValues(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            gridItems(list, key = { it.id }) { sticker ->
-                                Box(
-                                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .combinedClickable(
-                                            onClick = { showStickers = false; vm.sendSticker(sticker.url) },
-                                            onLongClick = { stickerDeleteTarget = sticker },
-                                        ),
-                                ) {
-                                    AsyncImage(
-                                        model = sticker.url, contentDescription = "表情", contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize().padding(6.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-                }
-            }
-        }
-    }
-    stickerDeleteTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { stickerDeleteTarget = null },
-            title = { Text("删除表情") },
-            text = { Text("确定要从表情包中删除这个表情吗？") },
-            confirmButton = { TextButton(onClick = { stickerDeleteTarget = null; vm.deleteSticker(target.id) }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { stickerDeleteTarget = null }) { Text("取消") } },
+    if (showEmoji) {
+        ChatEmojiSheet(
+            vm = vm,
+            onDismiss = { showEmoji = false },
+            onAddSticker = { stickerPicker.launch(arrayOf("image/*")) },
         )
     }
     gameDialogId?.let { id -> GameRoomDialog(container, id, account) { gameDialogId = null } }
@@ -858,7 +811,7 @@ fun ChatScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageItem(
-    item: MessageEntity, own: Boolean, kind: String, showSender: Boolean,
+    item: MessageEntity, own: Boolean, kind: String, showSender: Boolean, showAvatar: Boolean,
     onLongClick: () -> Unit, onOpenUrl: (String) -> Unit, onOpenGame: (String) -> Unit, onRetry: () -> Unit,
 ) {
     if (item.recalled) {
@@ -877,8 +830,9 @@ private fun MessageItem(
             verticalAlignment = Alignment.Top,
         ) {
             if (!own && kind == "group") {
-                AppAvatar(item.senderAvatar, item.senderName.ifBlank { "成员" }, 34.dp)
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.width(42.dp).align(Alignment.Bottom)) {
+                    if (showAvatar) AppAvatar(item.senderAvatar, item.senderName.ifBlank { "成员" }, 34.dp)
+                }
             }
             Column(horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
                 if (!own && kind == "group" && showSender) {

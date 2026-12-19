@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SmartToy
@@ -75,16 +76,19 @@ import com.glassous.brandy.ui.components.SettingRow
 import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.brandy.ui.formatFullTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private open class GroupViewModel(
     protected val container: AppContainer,
     protected val groupId: String,
+    refreshOnOpen: Boolean = true,
 ) : ViewModel() {
     val account = container.session.accountId
-    var group by mutableStateOf<GroupDto?>(null)
-        protected set
-    var loading by mutableStateOf(true)
+    private val details = container.chat.observeGroupDetails(account, groupId)
+    var group by mutableStateOf(details.value)
+        private set
+    var loading by mutableStateOf(group == null)
         protected set
     var error by mutableStateOf<String?>(null)
         protected set
@@ -93,15 +97,21 @@ private open class GroupViewModel(
     var busy by mutableStateOf(false)
         protected set
 
-    init { reload() }
+    private var loadJob: Job? = null
 
-    fun reload() {
-        viewModelScope.launch {
+    init {
+        viewModelScope.launch { details.collect { group = it } }
+        load(refresh = refreshOnOpen)
+    }
+
+    fun reload() = load(refresh = true)
+
+    private fun load(refresh: Boolean) {
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
             loading = true
             try {
-                val fresh = container.service.group(groupId)
-                group = fresh
-                container.chat.updateConversationInfo(account, "group", groupId, fresh.title, fresh.avatar)
+                container.chat.loadGroupDetails(account, groupId, refresh)
                 error = null
             } catch (e: CancellationException) { throw e }
             catch (e: ApiException) { error = e.message ?: "加载群资料失败" }
@@ -109,7 +119,7 @@ private open class GroupViewModel(
         }
     }
 
-    fun act(success: String = "已保存", onDone: (() -> Unit)? = null, block: suspend () -> Unit) {
+    fun act(success: String = "已保存", onDone: (() -> Unit)? = null, refresh: Boolean = true, block: suspend () -> Unit) {
         if (busy) return
         viewModelScope.launch {
             busy = true
@@ -117,7 +127,13 @@ private open class GroupViewModel(
                 block()
                 notice = success
                 error = null
-                group = container.service.group(groupId)
+                if (refresh) {
+                    try {
+                        container.chat.loadGroupDetails(account, groupId, refresh = true)
+                    } catch (e: ApiException) {
+                        error = e.message ?: "刷新群资料失败"
+                    }
+                }
                 onDone?.invoke()
             } catch (e: CancellationException) { throw e }
             catch (e: ApiException) { error = e.message ?: "操作失败" }
@@ -129,40 +145,48 @@ private open class GroupViewModel(
     fun isAdmin(g: GroupDto? = group): Boolean = isOwner(g) || (g != null && account in g.admins)
 }
 
-private class GroupOverviewViewModel(c: AppContainer, id: String) : GroupViewModel(c, id) {
+private class GroupOverviewViewModel(c: AppContainer, id: String) : GroupViewModel(c, id, refreshOnOpen = false) {
     fun muteAll(value: Boolean) = act("群权限已更新") { container.service.muteAll(groupId, value) }
-    fun leave(onDone: () -> Unit) = act("已退出群聊", onDone) { container.service.leaveGroup(groupId, account) }
-    fun dissolve(onDone: () -> Unit) = act("群聊已解散", onDone) { container.service.dissolve(groupId) }
+    fun leave(onDone: () -> Unit) = act("已退出群聊", onDone, refresh = false) { container.service.leaveGroup(groupId, account) }
+    fun dissolve(onDone: () -> Unit) = act("群聊已解散", onDone, refresh = false) { container.service.dissolve(groupId) }
 }
 
 @Composable
-fun GroupOverviewScreen(
-    container: AppContainer, groupId: String, onBack: () -> Unit,
-    onEdit: () -> Unit, onAnnouncement: () -> Unit, onMembers: () -> Unit,
-    onInvite: () -> Unit, onAi: () -> Unit, onLogs: () -> Unit, onExit: () -> Unit,
-) {
-    DetailPage(title = "群聊信息", onBack = onBack) { padding ->
-        GroupOverviewContent(
-            container = container,
-            groupId = groupId,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            onEdit = onEdit,
-            onAnnouncement = onAnnouncement,
-            onMembers = onMembers,
-            onInvite = onInvite,
-            onAi = onAi,
-            onLogs = onLogs,
-            onExit = onExit,
-        )
+fun GroupProfileScreen(groupId: String, onBack: () -> Unit, onEdit: () -> Unit) {
+    val vm = appViewModel(key = "group-profile-$groupId") { GroupViewModel(it, groupId, refreshOnOpen = false) }
+    val group = vm.group
+    DetailPage(title = "群资料", onBack = onBack) { padding ->
+        val pageModifier = Modifier.fillMaxSize().padding(padding)
+        when {
+            group == null && vm.error != null -> ErrorView(vm.error.orEmpty(), vm::reload, pageModifier)
+            group == null -> LoadingView(pageModifier)
+            else -> Column(pageModifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppAvatar(group.avatar, group.title, 72.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(group.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (vm.isAdmin(group)) {
+                        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "编辑群名称") }
+                    }
+                }
+                if (group.announcement.isNotBlank()) {
+                    Spacer(Modifier.height(24.dp))
+                    Text("群公告", style = MaterialTheme.typography.titleSmall)
+                    Text(group.announcement, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun GroupOverviewContent(
-    container: AppContainer,
     groupId: String,
     modifier: Modifier = Modifier,
-    onEdit: () -> Unit,
+    onOpenProfile: () -> Unit,
     onAnnouncement: () -> Unit,
     onMembers: () -> Unit,
     onInvite: () -> Unit,
@@ -177,7 +201,6 @@ fun GroupOverviewContent(
     val error = vm.error
     val owner = vm.isOwner(group)
     val admin = vm.isAdmin(group)
-    LaunchedEffect(Unit) { vm.reload() }
 
     when {
         group == null && error == null && vm.loading -> LoadingView(modifier)
@@ -185,19 +208,11 @@ fun GroupOverviewContent(
         group != null -> Column(modifier.verticalScroll(rememberScrollState())) {
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
             if (error != null) InlineNotice(error, isError = true)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppAvatar(group.avatar, group.title, 56.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(group.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 Column {
-                    SettingRow(Icons.Outlined.Edit, "群名称", group.name.ifBlank { group.title }, onClick = if (admin) onEdit else null, trailing = { Arrow() })
+                    SettingRow(Icons.Outlined.Info, "群资料", onClick = onOpenProfile, trailing = { Arrow() })
                     SettingRow(Icons.Outlined.Campaign, "群公告", group.announcement.ifBlank { "未设置" }, onClick = onAnnouncement, trailing = { Arrow() })
-                    SettingRow(Icons.Outlined.Group, "群成员", "${group.members.size} 人", onClick = onMembers, trailing = { Arrow() })
+                    SettingRow(Icons.Outlined.Group, "群成员", onClick = onMembers, trailing = { Arrow() })
                     SettingRow(Icons.Outlined.PersonAdd, "邀请好友", onClick = onInvite, trailing = { Arrow() })
                     if (admin) SettingRow(Icons.Outlined.SmartToy, "AI 成员", "${group.aiMembers.size} 个", onClick = onAi, trailing = { Arrow() })
                     if (admin) SettingRow(Icons.Outlined.History, "管理日志", onClick = onLogs, trailing = { Arrow() })
@@ -419,7 +434,6 @@ fun GroupInviteScreen(container: AppContainer, groupId: String, onBack: () -> Un
 fun GroupAiScreen(container: AppContainer, groupId: String, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (String) -> Unit) {
     val vm = appViewModel(key = "group-ai-$groupId") { GroupViewModel(it, groupId) }
     val group = vm.group
-    LaunchedEffect(Unit) { vm.reload() }
     DetailPage(
         title = "AI 成员", onBack = onBack,
         floatingActionButton = { if (vm.isAdmin(group)) FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, "添加 AI 成员") } },
@@ -463,7 +477,7 @@ private class GroupAiEditViewModel(private val container: AppContainer, private 
     init {
         if (aiId != null) viewModelScope.launch {
             try {
-                val ai = container.service.group(groupId).aiMembers.firstOrNull { it.id == aiId }
+                val ai = container.chat.loadGroupDetails(container.session.accountId, groupId).aiMembers.firstOrNull { it.id == aiId }
                 if (ai != null) { name = ai.name; personality = ai.personality } else error = "找不到该 AI 成员"
             } catch (e: CancellationException) { throw e }
             catch (e: ApiException) { error = e.message ?: "加载失败" }
@@ -477,6 +491,7 @@ private class GroupAiEditViewModel(private val container: AppContainer, private 
             try {
                 if (aiId == null) container.service.addAi(groupId, name.trim(), personality.trim())
                 else container.service.updateAi(groupId, aiId, name.trim(), personality.trim())
+                refreshGroup()
                 error = null
                 onDone()
             } catch (e: CancellationException) { throw e }
@@ -490,11 +505,20 @@ private class GroupAiEditViewModel(private val container: AppContainer, private 
             busy = true
             try {
                 container.service.removeAi(groupId, id)
+                refreshGroup()
                 error = null
                 onDone()
             } catch (e: CancellationException) { throw e }
             catch (e: ApiException) { error = e.message ?: "移除失败" }
             finally { busy = false }
+        }
+    }
+
+    private suspend fun refreshGroup() {
+        try {
+            container.chat.loadGroupDetails(container.session.accountId, groupId, refresh = true)
+        } catch (_: ApiException) {
+            // The edit has already been saved. Keep the most recent group details until a refresh succeeds.
         }
     }
 }

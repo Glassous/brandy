@@ -292,11 +292,17 @@ fun ConfirmDialog(
 
 
 @Composable
-fun SheetAction(icon: ImageVector, title: String, danger: Boolean = false, onClick: () -> Unit) {
+fun SheetAction(
+    icon: ImageVector,
+    title: String,
+    danger: Boolean = false,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    onClick: () -> Unit,
+) {
     ListItem(
         headlineContent = { Text(title, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) },
         leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = ListItemDefaults.colors(containerColor = containerColor),
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

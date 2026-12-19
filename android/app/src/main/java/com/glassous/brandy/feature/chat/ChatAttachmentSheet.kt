@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,15 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.repository.BrandyService
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatFileSize
-import com.glassous.glescompose.glass.SheetGlassSurface
 import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -57,19 +55,15 @@ internal fun ChatAttachmentSheet(
 ) {
     var showCloud by remember { mutableStateOf(false) }
     FloatingBottomSheet(onDismissRequest = onDismiss) {
-        SheetGlassSurface(
-            shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset + 6.dp, bottom = 14.dp),
         ) {
             if (showCloud) {
                 ChatCloudPicker(service, onBack = { showCloud = false }, onPick = onPickCloud)
             } else {
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    SheetAction(Icons.Outlined.Image, "从相册选择图片", onClick = onPickPhotos)
-                    SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", onClick = onPickFiles)
-                    SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择") { showCloud = true }
-                }
+                SheetAction(Icons.Outlined.Image, "从相册选择图片", containerColor = Color.Transparent, onClick = onPickPhotos)
+                SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
+                SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
             }
         }
     }
@@ -154,7 +148,7 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
                 }
             }
         }
-        Button(onClick = { onPick(selected.values.toList()) }, enabled = selected.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        TextButton(onClick = { onPick(selected.values.toList()) }, enabled = selected.isNotEmpty(), modifier = Modifier.align(Alignment.End).padding(top = 6.dp)) {
             Text(if (selected.isEmpty()) "添加附件" else "添加 ${selected.size} 个附件")
         }
     }

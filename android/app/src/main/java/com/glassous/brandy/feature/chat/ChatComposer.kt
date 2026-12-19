@@ -102,7 +102,7 @@ internal fun ChatComposer(
     vm: ChatViewModel,
     backdrop: Backdrop,
     onOpenAttachments: () -> Unit,
-    onOpenStickers: () -> Unit,
+    onOpenEmoji: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val tint = colors.surfaceContainerHigh.copy(alpha = 0.55f)
@@ -132,7 +132,7 @@ internal fun ChatComposer(
                         PendingAttachments(vm, backdrop, tint, Modifier.padding(bottom = SegmentGap))
                     }
                 }
-                ComposerControls(vm, backdrop, tint, showSend, onOpenAttachments, onOpenStickers)
+                ComposerControls(vm, backdrop, tint, showSend, onOpenAttachments, onOpenEmoji)
             },
         ) { (accessories, controls), constraints ->
             val main = controls.measure(constraints.copy(minHeight = 0))
@@ -152,7 +152,7 @@ private fun ComposerControls(
     tint: Color,
     showSend: Boolean,
     onOpenAttachments: () -> Unit,
-    onOpenStickers: () -> Unit,
+    onOpenEmoji: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
@@ -198,8 +198,8 @@ private fun ComposerControls(
                     },
                 )
                 Box(segment) {
-                    IconButton(onClick = onOpenStickers, modifier = Modifier.size(ControlSize)) {
-                        Icon(Icons.Outlined.EmojiEmotions, "表情包")
+                    IconButton(onClick = onOpenEmoji, modifier = Modifier.size(ControlSize)) {
+                        Icon(Icons.Outlined.EmojiEmotions, "表情")
                     }
                 }
                 Row(segment) {

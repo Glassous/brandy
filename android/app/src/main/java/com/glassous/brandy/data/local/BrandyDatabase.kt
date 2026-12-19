@@ -104,6 +104,9 @@ interface ConversationDao {
     @Query("UPDATE conversations SET muted = :muted WHERE accountId = :accountId AND id = :id")
     suspend fun updateMuted(accountId: String, id: String, muted: Boolean)
 
+    @Query("UPDATE conversations SET title = :title, avatar = CASE WHEN :avatar = '' THEN avatar ELSE :avatar END WHERE accountId = :accountId AND id = :id")
+    suspend fun updateInfo(accountId: String, id: String, title: String, avatar: String)
+
     @Query("DELETE FROM conversations WHERE accountId = :accountId AND id = :id")
     suspend fun delete(accountId: String, id: String)
 }

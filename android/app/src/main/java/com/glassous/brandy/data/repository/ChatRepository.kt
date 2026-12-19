@@ -11,11 +11,13 @@ import com.glassous.brandy.data.local.MessageDao
 import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.data.local.MessageStatus
 import com.glassous.brandy.data.model.ChatSessionDto
+import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.MessageDto
 import com.glassous.brandy.data.model.Times
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -24,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 class ChatRepository(
@@ -39,11 +42,17 @@ class ChatRepository(
     private val messages = db.messages()
     private val syncMutex = Mutex()
 
+    private class GroupDetails {
+        val state = MutableStateFlow<GroupDto?>(null)
+        val request = Mutex()
+    }
+    private val groupDetails = ConcurrentHashMap<Pair<String, String>, GroupDetails>()
+
     private val _activeConversation = MutableStateFlow<String?>(null)
     val activeConversation: StateFlow<String?> = _activeConversation
     private val _foreground = MutableStateFlow(false)
     val foreground: StateFlow<Boolean> = _foreground
-    val groupEvents = MutableStateFlow<Pair<String, String>?>(null)
+    val groupEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     init {
         scope.launch {
@@ -67,6 +76,25 @@ class ChatRepository(
 
     fun observeConversations(account: String) = conversations.observeAll(account)
     fun observeConversation(account: String, id: String) = conversations.observe(account, id)
+    fun observeGroupDetails(account: String, groupId: String): StateFlow<GroupDto?> =
+        groupDetails.getOrPut(account to groupId, ::GroupDetails).state
+
+    suspend fun loadGroupDetails(account: String, groupId: String, refresh: Boolean = false): GroupDto {
+        val entry = groupDetails.getOrPut(account to groupId, ::GroupDetails)
+        return entry.request.withLock {
+            if (!refresh) entry.state.value?.let { return@withLock it }
+            val group = service.group(groupId)
+            if (account == accountId()) {
+                entry.state.value = group
+                updateConversationInfo(account, "group", groupId, group.title, group.avatar)
+            }
+            group
+        }
+    }
+
+    fun clearGroupDetails(account: String) {
+        groupDetails.keys.removeAll { it.first == account }
+    }
     fun observeMessages(account: String, conversationId: String, limit: Int, offset: Int = 0) =
         messages.observePage(account, conversationId, limit, offset)
     suspend fun messageCount(account: String, conversationId: String) = messages.count(account, conversationId)
@@ -262,12 +290,12 @@ class ChatRepository(
             "group_announcement_update", "group_mute_all", "group_mute_member", "group_dissolved" -> {
                 val groupId = data.get("group_id")?.asString.orEmpty()
                 if (groupId.isNotBlank()) {
-                    groupEvents.value = groupId to event.name
                     if (event.name == "group_dissolved") {
+                        groupDetails.remove(account to groupId)?.state?.value = null
                         val id = conversationId("group", groupId)
                         messages.deleteConversation(account, id)
                         conversations.delete(account, id)
-                    }
+                    } else groupEvents.tryEmit(groupId)
                 }
             }
             else -> Unit
@@ -361,7 +389,6 @@ class ChatRepository(
 
     suspend fun updateConversationInfo(account: String, kind: String, targetId: String, title: String, avatar: String = "") {
         val id = conversationId(kind, targetId)
-        val conv = conversations.get(account, id) ?: return
-        conversations.upsert(conv.copy(title = title, avatar = avatar.ifBlank { conv.avatar }))
+        conversations.updateInfo(account, id, title, avatar.ifBlank { "" })
     }
 }
