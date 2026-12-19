@@ -1,0 +1,19 @@
+{
+  "name": "Brandy",
+  "slug": "brandy",
+  "identifier": "com.glassous.brandy",
+  "copyright": "© 2026 Glassous",
+  "main": ".",
+  "icon": "resources/icon.png",
+  "out": "dist",
+  "windows": {
+    "displayName": "Brandy"
+  },
+  "linux": {
+    "categories": [
+      "Network",
+      "InstantMessaging"
+    ],
+    "comment": "Brandy 即时通讯与云盘桌面端"
+  }
+}

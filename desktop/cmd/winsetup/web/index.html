@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brandy 安装程序</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar__glow sidebar__glow--one"></div>
+      <div class="sidebar__glow sidebar__glow--two"></div>
+      <div class="brand">
+        <img class="brand__icon" src="./cloud-brandy.svg" alt="Brandy" />
+        <div class="brand__name">Brandy</div>
+        <div class="brand__tagline">即时通讯 · 云盘 · 团队协作</div>
+      </div>
+      <div class="sidebar__footer">
+        <div class="sidebar__role" id="side-role">桌面端安装程序</div>
+        <div class="sidebar__version" id="side-version">版本 1.0.0</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- 安装欢迎页 -->
+      <section class="screen active" id="screen-welcome">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-2.9 8.4-7 10-4.1-1.6-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2.2 2.2L15.2 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          安装到所有用户 · 需要管理员权限
+        </div>
+        <h1 class="title">安装 Brandy 桌面端</h1>
+        <p class="desc">将 Brandy 安装到这台电脑的所有用户账户，并创建开始菜单与桌面快捷方式。</p>
+
+        <div class="notice notice--warn hidden" id="existing-banner"></div>
+
+        <div class="field">
+          <label class="field__label" for="install-dir">安装目录</label>
+          <div class="field__row">
+            <input class="input" id="install-dir" type="text" spellcheck="false" autocomplete="off" />
+            <button class="btn btn--ghost" id="browse-btn" type="button">浏览…</button>
+          </div>
+          <div class="field__hint">默认安装到 Program Files\Brandy，需要管理员权限写入。</div>
+          <div class="field__error hidden" id="dir-error"></div>
+        </div>
+
+        <div class="options">
+          <label class="option">
+            <input type="checkbox" id="chk-desktop" checked />
+            <span class="option__body">
+              <span class="option__title">创建桌面快捷方式</span>
+              <span class="option__desc">在公共桌面放置 Brandy 快捷方式</span>
+            </span>
+          </label>
+          <label class="option">
+            <input type="checkbox" id="chk-startmenu" checked />
+            <span class="option__body">
+              <span class="option__title">创建开始菜单快捷方式</span>
+              <span class="option__desc">在所有用户的开始菜单中显示 Brandy</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="spacer"></div>
+        <div class="actions">
+          <button class="btn btn--ghost" id="cancel-btn" type="button">取消</button>
+          <button class="btn btn--primary" id="install-btn" type="button">开始安装</button>
+        </div>
+      </section>
+
+      <!-- 卸载确认页 -->
+      <section class="screen" id="screen-confirm">
+        <div class="eyebrow eyebrow--danger">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          卸载所有用户中的 Brandy
+        </div>
+        <h1 class="title">卸载 Brandy</h1>
+        <p class="desc">卸载程序将移除 Brandy 的程序文件、快捷方式与注册信息。你的云端聊天记录和云盘文件不会受到影响。</p>
+
+        <div class="info-card">
+          <div class="info-card__label">安装目录</div>
+          <div class="info-card__value" id="uninstall-dir">—</div>
+        </div>
+
+        <label class="option option--danger">
+          <input type="checkbox" id="chk-cleardata" />
+          <span class="option__body">
+            <span class="option__title">同时删除应用数据</span>
+            <span class="option__desc">删除本机缓存、登录状态与设置；此操作不可撤销。</span>
+          </span>
+        </label>
+
+        <div class="spacer"></div>
+        <div class="actions">
+          <button class="btn btn--ghost" id="uninstall-cancel-btn" type="button">取消</button>
+          <button class="btn btn--danger" id="uninstall-btn" type="button">卸载 Brandy</button>
+        </div>
+      </section>
+
+      <!-- 进度页 -->
+      <section class="screen" id="screen-progress">
+        <div class="eyebrow" id="progress-eyebrow">正在安装</div>
+        <h1 class="title" id="progress-title">正在安装 Brandy</h1>
+        <div class="progress-status" id="progress-status">准备中…</div>
+        <div class="progress-row">
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <div class="progress-percent" id="progress-percent">0%</div>
+        </div>
+        <ul class="steps" id="steps-list"></ul>
+      </section>
+
+      <!-- 完成页 -->
+      <section class="screen screen--center" id="screen-done">
+        <div class="result-icon result-icon--success">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h1 class="title title--center" id="done-title">Brandy 已安装完成</h1>
+        <p class="desc desc--center" id="done-desc">已安装到这台电脑的所有用户。</p>
+        <div class="info-card info-card--full hidden" id="done-path-card">
+          <div class="info-card__label" id="done-path-label">安装目录</div>
+          <div class="info-card__value" id="done-path">—</div>
+        </div>
+        <label class="option option--inline hidden" id="launch-row">
+          <input type="checkbox" id="chk-launch" checked />
+          <span class="option__body">
+            <span class="option__title">启动 Brandy</span>
+          </span>
+        </label>
+        <div class="spacer"></div>
+        <div class="actions actions--center">
+          <button class="btn btn--primary" id="finish-btn" type="button">完成</button>
+        </div>
+      </section>
+
+      <!-- 错误页 -->
+      <section class="screen screen--center" id="screen-error">
+        <div class="result-icon result-icon--error">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        </div>
+        <h1 class="title title--center" id="error-title">操作未完成</h1>
+        <p class="desc desc--center" id="error-lead">遇到错误，请重试或关闭安装程序。</p>
+        <div class="error-box" id="error-message"></div>
+        <div class="spacer"></div>
+        <div class="actions actions--center">
+          <button class="btn btn--ghost" id="error-close-btn" type="button">关闭</button>
+          <button class="btn btn--primary" id="error-retry-btn" type="button">重试</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+
+</html>

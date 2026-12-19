@@ -39,3 +39,6 @@ android/app/release/
 local.properties
 *.jks
 *.keystore
+
+# Local tooling artifacts
+.trae-html-share-packages/

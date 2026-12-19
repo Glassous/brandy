@@ -1,0 +1,12 @@
+{
+  "name": "Brandy Setup",
+  "slug": "brandy-setup",
+  "identifier": "com.glassous.brandy.setup",
+  "copyright": "© 2026 Glassous",
+  "main": "github.com/Glassous/brandy/desktop/cmd/winsetup",
+  "icon": "../../../resources/icon.png",
+  "out": "../../../dist/winsetup",
+  "windows": {
+    "displayName": "Brandy 安装程序"
+  }
+}
