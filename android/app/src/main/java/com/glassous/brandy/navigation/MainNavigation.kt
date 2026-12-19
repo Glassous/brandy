@@ -29,7 +29,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.feature.chat.ChatScreen
+import com.glassous.brandy.feature.chat.ChatThumbnails
+import com.glassous.brandy.feature.chat.LocalChatThumbnails
 import com.glassous.brandy.feature.chats.ChatsScreen
+import com.glassous.brandy.ui.components.ChatOverlayHost
+import com.glassous.glescompose.glass.rememberLiquidGlassActionMenuState
 import com.glassous.brandy.feature.contacts.AddFriendScreen
 import com.glassous.brandy.feature.contacts.ContactRequestsScreen
 import com.glassous.brandy.feature.contacts.ContactsScreen
@@ -115,12 +119,14 @@ fun MainNavigation(
             state = hostState,
             modifier = Modifier.fillMaxSize(),
             main = {
-                MainPagerScreen(
-                    container = container,
-                    unread = unread,
-                    dockCollapseState = dockCollapseState,
-                    hostState = hostState,
-                )
+                ChatOverlayHost {
+                    MainPagerScreen(
+                        container = container,
+                        unread = unread,
+                        dockCollapseState = dockCollapseState,
+                        hostState = hostState,
+                    )
+                }
             },
         ) { destination ->
             val owner = remember(destination.sessionKey) {
@@ -153,6 +159,7 @@ private fun MainPagerScreen(
     dockCollapseState: com.glassous.glescompose.dock.NavigationDockCollapseState,
     hostState: SecondaryPageHostState,
 ) {
+    val menuState = rememberLiquidGlassActionMenuState()
     val pagerState = rememberPagerState(pageCount = { 5 })
     val invitations by container.transfer.invitations.collectAsStateWithLifecycle()
     val openTransfer by container.transfer.openPage.collectAsStateWithLifecycle()
@@ -187,6 +194,7 @@ private fun MainPagerScreen(
     ) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !menuState.expanded,
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(collapseConnection)
@@ -195,10 +203,12 @@ private fun MainPagerScreen(
         ) { page ->
             when (page) {
                 0 -> ChatsScreen(
+                    menuState = menuState,
                     container = container,
                     bottomPadding = bottomInset,
-                    onOpenChat = { kind, id ->
-                        hostState.open(BrandyRoute.Chat(kind, id), BrandyOrigins.chat("$kind:$id"))
+                    active = pagerState.currentPage == 0 && hostState.stack.isEmpty(),
+                    onOpenChat = { item ->
+                        hostState.open(BrandyRoute.Chat(item.kind, item.targetId, item.title, item.avatar), BrandyOrigins.chat(item.id))
                     },
                     onOpenContacts = { scope.launch { pagerState.animateScrollToPage(1) } },
                     onOpenSearch = { hostState.open(BrandyRoute.Search, BrandyOrigins.Search) },
@@ -245,7 +255,7 @@ private fun MainPagerScreen(
 
         // 不传入 leadingAction（无 AI 助手，不分体）；独立采样 HorizontalPager，避免自引用循环
         CompositionLocalProvider(LocalRootBackdrop provides dockBackdrop) {
-            NavigationDock(
+            if (!menuState.expanded) NavigationDock(
                 destinations = destinations,
                 selectedIndex = pagerState.targetPage,
                 onSelected = { index ->
@@ -280,23 +290,31 @@ private fun BrandySecondaryDestination(
             onOpenFriend = { hostState.push(BrandyRoute.Friend(it), BrandyOrigins.friend(it)) },
         )
 
-        is BrandyRoute.Chat -> ChatScreen(
-            container = container,
-            kind = route.kind,
-            targetId = route.id,
-            onBack = pop,
-            isTopDestination = hostState.stack.lastOrNull()?.sessionKey == destination.sessionKey,
-            onOpenInfo = {
-                if (route.kind == "group") hostState.push(BrandyRoute.Group(route.id), BrandyOrigins.group(route.id, "profile"))
-                else hostState.push(BrandyRoute.Friend(route.id), null)
-            },
-            onNavigateGroupAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.id), BrandyOrigins.group(route.id, "announcement")) },
-            onNavigateGroupMembers = { hostState.push(BrandyRoute.GroupMembers(route.id), BrandyOrigins.group(route.id, "members")) },
-            onNavigateGroupAi = { hostState.push(BrandyRoute.GroupAi(route.id), BrandyOrigins.group(route.id, "ai")) },
-            onNavigateGroupLogs = { hostState.push(BrandyRoute.GroupLogs(route.id), BrandyOrigins.group(route.id, "logs")) },
-            onExitGroup = { onExitGroup(route.id) },
-            onFriendDeleted = { hostState.closeAll() },
-        )
+        is BrandyRoute.Media -> com.glassous.brandy.feature.chat.MediaPreview(route.gallery, pop)
+
+        is BrandyRoute.Chat -> ChatOverlayHost {
+            CompositionLocalProvider(LocalChatThumbnails provides remember { ChatThumbnails() }) {
+                ChatScreen(
+                    container = container,
+                    kind = route.kind,
+                    targetId = route.id,
+                    initialName = route.name,
+                    initialAvatar = route.avatar,
+                    onBack = pop,
+                    isTopDestination = hostState.stack.lastOrNull()?.sessionKey == destination.sessionKey,
+                    onOpenInfo = {
+                        if (route.kind == "group") hostState.push(BrandyRoute.Group(route.id), BrandyOrigins.group(route.id, "profile"))
+                        else hostState.push(BrandyRoute.Friend(route.id), null)
+                    },
+                    onNavigateGroupAnnouncement = { hostState.push(BrandyRoute.GroupAnnouncement(route.id), BrandyOrigins.group(route.id, "announcement")) },
+                    onNavigateGroupMembers = { hostState.push(BrandyRoute.GroupMembers(route.id), BrandyOrigins.group(route.id, "members")) },
+                    onNavigateGroupAi = { hostState.push(BrandyRoute.GroupAi(route.id), BrandyOrigins.group(route.id, "ai")) },
+                    onNavigateGroupLogs = { hostState.push(BrandyRoute.GroupLogs(route.id), BrandyOrigins.group(route.id, "logs")) },
+                    onExitGroup = { onExitGroup(route.id) },
+                    onFriendDeleted = { hostState.closeAll() },
+                )
+            }
+        }
 
         is BrandyRoute.Friend -> FriendProfileScreen(
             container = container,

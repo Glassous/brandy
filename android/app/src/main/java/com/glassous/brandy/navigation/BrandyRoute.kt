@@ -2,7 +2,8 @@ package com.glassous.brandy.navigation
 
 sealed interface BrandyRoute {
     data object Search : BrandyRoute
-    data class Chat(val kind: String, val id: String) : BrandyRoute
+    data class Chat(val kind: String, val id: String, val name: String = "", val avatar: String = "") : BrandyRoute
+    class Media internal constructor(internal val gallery: com.glassous.brandy.feature.chat.ChatGallery) : BrandyRoute
     data class Friend(val userId: String) : BrandyRoute
     data object ContactRequests : BrandyRoute
     data object ContactAdd : BrandyRoute

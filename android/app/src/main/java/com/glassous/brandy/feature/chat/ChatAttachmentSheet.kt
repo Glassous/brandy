@@ -80,7 +80,7 @@ internal fun ChatAttachmentSheet(
                     SheetAction(Icons.Outlined.SportsEsports, "随机小游戏", containerColor = Color.Transparent) { onCreateGame("random") }
                 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-                    SheetAction(Icons.Outlined.Image, "从相册选择图片", containerColor = Color.Transparent, onClick = onPickPhotos)
+                    SheetAction(Icons.Outlined.Image, "从相册选择图片或视频", containerColor = Color.Transparent, onClick = onPickPhotos)
                     SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
                     SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
                     if (onCreateGame != null) {

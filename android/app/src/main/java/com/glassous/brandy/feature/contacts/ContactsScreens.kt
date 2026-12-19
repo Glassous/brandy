@@ -74,7 +74,6 @@ import com.glassous.brandy.ui.formatTime
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.topbar.FixedPageTopBar
-import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.google.gson.reflect.TypeToken
@@ -153,11 +152,6 @@ fun ContactsScreen(
                 title = "联系人",
                 onBack = null,
                 edgeFeatherEnabled = false,
-                actions = {
-                    GlassTopBarIconButton(onClick = onOpenAdd, size = 40.dp) {
-                        Icon(Icons.Default.PersonAdd, "添加朋友", modifier = Modifier.size(20.dp))
-                    }
-                },
             )
         },
     ) {

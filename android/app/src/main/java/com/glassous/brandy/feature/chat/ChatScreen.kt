@@ -12,8 +12,19 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.withFrameNanos
+import com.glassous.brandy.navigation.BrandyRoute
+import com.glassous.brandy.ui.components.ChatAnchor
+import com.glassous.brandy.ui.components.ChatHeaderGlass
+import com.glassous.brandy.ui.components.ConnectionIndicator
+import com.glassous.brandy.ui.components.LocalChatOverlay
+import com.glassous.brandy.ui.components.chatPress
+import com.glassous.brandy.core.realtime.ConnectionState
+import com.glassous.glescompose.navigation.LocalSecondaryPageNavigator
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,16 +42,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -93,13 +101,14 @@ import coil.compose.AsyncImage
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.CosUpload
 import com.glassous.brandy.core.network.ApiException
-import com.glassous.brandy.core.realtime.ConnectionState
 import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.data.local.MessageStatus
 import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.model.GameDto
 import com.glassous.brandy.data.model.StickerDto
 import com.glassous.brandy.feature.contacts.FriendProfileContent
+import com.glassous.brandy.feature.chats.conversationAvatar
+import com.glassous.glescompose.navigation.LocalSecondaryAnimatedVisibilityScope
 import com.glassous.brandy.feature.groups.GroupOverviewContent
 import com.glassous.brandy.ui.MessageBody
 import com.glassous.brandy.ui.MessageFile
@@ -118,8 +127,6 @@ import com.glassous.glescompose.panel.ChatPanelOverlay
 import com.glassous.glescompose.panel.ChatProfileHeader
 import com.glassous.glescompose.panel.chatPanelBackdrop
 import com.glassous.glescompose.panel.rememberChatPanelMotion
-import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -474,6 +481,8 @@ fun ChatScreen(
     onBack: () -> Unit,
     onOpenInfo: () -> Unit,
     isTopDestination: Boolean = true,
+    initialName: String = "",
+    initialAvatar: String = "",
     onNavigateGroupAnnouncement: () -> Unit = onOpenInfo,
     onNavigateGroupMembers: () -> Unit = onOpenInfo,
     onNavigateGroupAi: () -> Unit = onOpenInfo,
@@ -493,7 +502,15 @@ fun ChatScreen(
     val uriHandler = LocalUriHandler.current
     val account = container.session.accountId
     val focusManager = LocalFocusManager.current
-    var actionMessage by remember { mutableStateOf<MessageEntity?>(null) }
+    val overlay = LocalChatOverlay.current
+    val navigator = LocalSecondaryPageNavigator.current
+    val thumbnails = LocalChatThumbnails.current
+    var gallery by remember { mutableStateOf<ChatGallery?>(null) }
+    val preview = gallery?.takeUnless { it.closed }
+    LaunchedEffect(gallery?.closed) {
+        if (gallery?.closed == true) gallery = null
+    }
+    var listTop by remember { mutableStateOf(0f) }
     var editing by remember { mutableStateOf<MessageEntity?>(null) }
     var editText by remember { mutableStateOf("") }
     var showNew by remember { mutableStateOf(false) }
@@ -518,15 +535,45 @@ fun ChatScreen(
         if (container.chat.foreground.value) vm.sync()
     }
 
-    val connNotice = when (connection) {
-        ConnectionState.Reconnecting -> "正在重连…"
-        ConnectionState.Connecting -> "连接中…"
-        ConnectionState.Disconnected -> "未连接"
-        else -> ""
+    fun openMedia(id: MediaKey) {
+        if (!isTopDestination || navigator == null) return
+        val next = ChatGallery.open(orderedMessages, id, thumbnails) ?: return
+        focusManager.clearFocus()
+        gallery = next
+        navigator.push(BrandyRoute.Media(next), null)
     }
-    val latestIndex = orderedMessages.lastIndex + (if (connNotice.isNotBlank()) 1 else 0) + (if (vm.error != null) 1 else 0)
+
+    val errorRows = if (vm.error == null) 0 else 1
+    val latestIndex = orderedMessages.lastIndex + errorRows
+    LaunchedEffect(preview, preview?.current, orderedMessages, errorRows) {
+        if (preview == null || preview.closed) return@LaunchedEffect
+        val available = orderedMessages.filterNot { it.recalled }.mapTo(hashSetOf()) { it.localId }
+        preview.unavailable = preview.items.map { it.key.message }.filterNot { it in available }.toSet()
+        // Keep the tapped thumbnail still during entry, even when it is partially visible.
+        if (!preview.hasPaged) return@LaunchedEffect
+        val id = preview.current
+        val index = orderedMessages.indexOfFirst { it.localId == id.message && !it.recalled }
+        if (index < 0) return@LaunchedEffect
+        if (listState.layoutInfo.visibleItemsInfo.none { it.key == id.message }) {
+            listState.scrollToItem(index + errorRows)
+        }
+        // A bundle can be taller than the viewport. Align the selected attachment, not its first row.
+        val rect = snapshotFlow { preview.targetBounds }.filterNotNull().first { it.first == id }.second
+        withFrameNanos { }
+        val actual = preview.targetBounds?.takeIf { it.first == id }?.second ?: rect
+        val layout = listState.layoutInfo
+        val top = listTop + layout.beforeContentPadding
+        val bottom = listTop + layout.viewportSize.height - layout.afterContentPadding
+        if (actual.top < top || actual.bottom > bottom) {
+            listState.scrollBy(actual.center.y - (top + bottom) / 2f)
+        }
+    }
     LaunchedEffect(orderedMessages.lastOrNull()?.localId) {
         if (orderedMessages.isEmpty()) return@LaunchedEffect
+        if (preview != null || overlay.visible) {
+            showNew = true
+            return@LaunchedEffect
+        }
         val total = listState.layoutInfo.totalItemsCount
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
         val wasNearBottom = total == 0 || lastVisible >= total - 3
@@ -548,8 +595,8 @@ fun ChatScreen(
     }
 
     val identity = ChatIdentity(
-        name = group?.title ?: conversation?.title?.takeIf { it.isNotBlank() } ?: if (kind == "group") "群聊" else "聊天",
-        avatarUrl = group?.avatar?.takeIf { it.isNotBlank() } ?: conversation?.avatar.orEmpty(),
+        name = group?.title ?: conversation?.title?.takeIf { it.isNotBlank() } ?: initialName.ifBlank { if (kind == "group") "群聊" else "聊天" },
+        avatarUrl = group?.avatar?.takeIf { it.isNotBlank() } ?: conversation?.avatar ?: initialAvatar,
         memberCount = group?.members?.size,
     )
     var panelOpen by rememberSaveable { mutableStateOf(false) }
@@ -560,6 +607,7 @@ fun ChatScreen(
     SideEffect { if (sharedTransitionIdle) settledIdentity = identity }
     val sharedIdentity = if (sharedTransitionIdle) identity else settledIdentity
     val sharedScope = LocalSharedTransitionScope.current
+    val pageScope = LocalSecondaryAnimatedVisibilityScope.current
     val chatBackdrop = rememberLayerBackdrop()
     val avatarSlot: @Composable (Modifier) -> Unit = { mod ->
         AppAvatar(url = sharedIdentity.avatarUrl, name = sharedIdentity.name, size = 96.dp, modifier = mod)
@@ -575,7 +623,9 @@ fun ChatScreen(
                 contentBackdrop = chatBackdrop,
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    // 顶栏完全透明、无羽化，移除右侧三点菜单按钮，仅保留液态玻璃返回键与聊天面板入口
+                    val inset = com.glassous.glescompose.layout.LocalTopContentInset.current
+                    ChatHeaderGlass(inset + 120.dp)
+                    ConnectionIndicator(connection, inset + 10.dp, showOffline = true, alignment = Alignment.TopEnd)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -600,7 +650,12 @@ fun ChatScreen(
                                 title = sharedIdentity.title,
                                 onOpen = { focusManager.clearFocus(); panelOpen = true },
                                 modifier = Modifier.align(Alignment.TopCenter),
-                                avatar = avatarSlot,
+                                avatar = { modifier ->
+                                    val travel = if (initialName.isNotBlank() && pageScope != null) {
+                                        with(pageScope) { conversationAvatar(vm.conversationId) }
+                                    } else Modifier
+                                    avatarSlot(travel.then(modifier))
+                                },
                             )
                         }
                     }
@@ -622,7 +677,7 @@ fun ChatScreen(
                             val behindPanel = panelOpen || motion.active
                             val wasAtBottom = remember(composerHeight) { !listState.canScrollForward }
                             LaunchedEffect(composerHeight, behindPanel) {
-                                if (!behindPanel && initialScrolled && wasAtBottom && orderedMessages.isNotEmpty()) {
+                                if (preview == null && !overlay.visible && !behindPanel && initialScrolled && wasAtBottom && orderedMessages.isNotEmpty()) {
                                     listState.scrollToItem(latestIndex)
                                 }
                             }
@@ -637,7 +692,7 @@ fun ChatScreen(
                             } else {
                                 LazyColumn(
                                     state = listState,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().onGloballyPositioned { listTop = it.positionInRoot().y },
                                     contentPadding = PaddingValues(
                                         start = 12.dp,
                                         end = 12.dp,
@@ -645,9 +700,6 @@ fun ChatScreen(
                                         bottom = composerHeight + 6.dp,
                                     ),
                                 ) {
-                                    if (connNotice.isNotBlank()) {
-                                        item(key = "__conn_notice__") { InlineNotice(connNotice, modifier = Modifier.padding(bottom = 8.dp)) }
-                                    }
                                     vm.error?.let { err ->
                                         item(key = "__err_notice__") { InlineNotice(err, isError = true, onRetry = vm::sync, modifier = Modifier.padding(bottom = 8.dp)) }
                                     }
@@ -670,7 +722,36 @@ fun ChatScreen(
                                             MessageItem(
                                                 item = item, own = item.senderId == account, kind = kind,
                                                 showSender = startsRun, showAvatar = endsRun,
-                                                onLongClick = { actionMessage = item },
+                                                gallery = preview.takeUnless { isTopDestination },
+                                                onMedia = ::openMedia,
+                                                onLongClick = { anchor, fileIndex ->
+                                                    overlay.show(anchor) {
+                                                        val message = messages.firstOrNull { it.localId == item.localId }
+                                                        if (message == null || message.recalled) {
+                                                            LaunchedEffect(Unit) { overlay.dismiss() }
+                                                        } else {
+                                                            MessageActions(
+                                                                message, fileIndex, account, container,
+                                                                onCopy = { text ->
+                                                                    screenScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("消息", text))) }
+                                                                },
+                                                                onQuote = { vm.quote = message },
+                                                                onEdit = { editText = message.content; editing = message },
+                                                                onRecall = { vm.recall(message) },
+                                                                onPreview = ::openMedia,
+                                                                onTransfer = { file ->
+                                                                    screenScope.launch {
+                                                                        val result = runCatching {
+                                                                            container.service.saveChatFileToDisk(file.cosKey, file.name, file.size)
+                                                                        }
+                                                                        val notice = result.exceptionOrNull()?.let { it.message ?: "转存失败" } ?: "已转存到云盘"
+                                                                        android.widget.Toast.makeText(context, notice, android.widget.Toast.LENGTH_SHORT).show()
+                                                                    }
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                },
                                                 onOpenUrl = { url ->
                                                     if (url.startsWith("http")) {
                                                         try { uriHandler.openUri(url) } catch (_: IllegalArgumentException) { }
@@ -683,9 +764,8 @@ fun ChatScreen(
                                     }
                                 }
                             }
-                            if (messages.isEmpty() && (connNotice.isNotBlank() || vm.error != null)) {
+                            if (messages.isEmpty() && vm.error != null) {
                                 Column(Modifier.fillMaxWidth().padding(top = topInset + 108.dp)) {
-                                    if (connNotice.isNotBlank()) InlineNotice(connNotice)
                                     vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::sync, modifier = Modifier.padding(top = 4.dp)) }
                                 }
                             }
@@ -743,68 +823,6 @@ fun ChatScreen(
         }
     }
 
-    actionMessage?.let { message ->
-        val sheetState = rememberFloatingBottomSheetState()
-        FloatingBottomSheet(onDismissRequest = { actionMessage = null }, sheetState = sheetState) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    if (!message.recalled) {
-                        SheetAction(Icons.Default.ContentCopy, "复制") {
-                            val text = parseMessage(message.content).text.ifBlank { message.content }
-                            screenScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("消息", text))) }
-                            actionMessage = null
-                        }
-                        SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") {
-                            vm.quote = message
-                            actionMessage = null
-                        }
-                        val parsedAction = parseMessage(message.content)
-                        val chatCosFile = parsedAction.files.firstOrNull { it.cosKey.startsWith("chat/") }
-                        if (chatCosFile != null) {
-                            var transferred by remember(chatCosFile.cosKey) { mutableStateOf<Boolean?>(null) }
-                            LaunchedEffect(chatCosFile.cosKey) {
-                                transferred = runCatching { container.service.checkChatTransfer(chatCosFile.cosKey) }.getOrNull()
-                            }
-                            SheetAction(
-                                Icons.Outlined.CloudUpload,
-                                if (transferred == true) "已转存到云盘" else "转存到云盘",
-                            ) {
-                                actionMessage = null
-                                if (transferred != true) {
-                                    screenScope.launch {
-                                        runCatching {
-                                            container.service.saveChatFileToDisk(
-                                                cosKey = chatCosFile.cosKey,
-                                                name = chatCosFile.name,
-                                                size = chatCosFile.size,
-                                            )
-                                        }.onSuccess {
-                                            android.widget.Toast.makeText(context, "已转存到云盘", android.widget.Toast.LENGTH_SHORT).show()
-                                        }.onFailure { e ->
-                                            android.widget.Toast.makeText(context, e.message ?: "转存失败", android.widget.Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (message.senderId == account && message.serverId != null && !message.recalled) {
-                        SheetAction(Icons.Outlined.DeleteOutline, "撤回", danger = true) { actionMessage = null; vm.recall(message) }
-                        if (parseMessage(message.content).kind == "text") {
-                            SheetAction(Icons.Default.Edit, "编辑") {
-                                actionMessage = null
-                                editText = message.content
-                                editing = message
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     if (editing != null) {
         val target = editing!!
         LiquidGlassAlertDialog(
@@ -821,7 +839,7 @@ fun ChatScreen(
             onDismiss = { showAttachments = false },
             onPickPhotos = {
                 showAttachments = false
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             },
             onPickFiles = {
                 showAttachments = false
@@ -859,7 +877,8 @@ fun ChatScreen(
 @Composable
 private fun MessageItem(
     item: MessageEntity, own: Boolean, kind: String, showSender: Boolean, showAvatar: Boolean,
-    onLongClick: () -> Unit, onOpenUrl: (String) -> Unit, onOpenGame: (String) -> Unit, onRetry: () -> Unit,
+    gallery: ChatGallery?, onMedia: (MediaKey) -> Unit,
+    onLongClick: (ChatAnchor, Int?) -> Unit, onOpenUrl: (String) -> Unit, onOpenGame: (String) -> Unit, onRetry: () -> Unit,
 ) {
     if (item.recalled) {
         Text(
@@ -869,7 +888,8 @@ private fun MessageItem(
         )
         return
     }
-    val body = parseMessage(item.content)
+    val body = remember(item.content) { parseMessage(item.content) }
+    val attachments = body.attachments()
     val isSticker = body.kind == "sticker"
     Box(Modifier.fillMaxWidth()) {
         Row(
@@ -886,7 +906,7 @@ private fun MessageItem(
                     Text(item.senderName.ifBlank { "成员" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 }
                 if (isSticker) {
-                    Column(modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick)) {
+                    Column(modifier = Modifier.chatPress({}) { onLongClick(it, null) }) {
                         if (item.quoteContent.isNotBlank()) QuoteBlock(item)
                         if (body.url.isNotBlank()) {
                             AsyncImage(
@@ -897,35 +917,24 @@ private fun MessageItem(
                             FileCard(Icons.Outlined.Image, "表情", "图片地址无效")
                         }
                     }
+                } else if (attachments.isNotEmpty()) {
+                    if (item.quoteContent.isNotBlank()) QuoteBlock(item)
+                    AttachmentList(item, body, attachments, own, gallery, onMedia, onLongClick)
                 } else {
                     Surface(
                         shape = if (own) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
                         color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.combinedClickable(onClick = { if (body.url.isNotBlank()) onOpenUrl(body.url) }, onLongClick = onLongClick),
+                        modifier = Modifier.chatPress({ if (body.url.isNotBlank()) onOpenUrl(body.url) }) { onLongClick(it, null) },
                     ) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             if (item.quoteContent.isNotBlank()) QuoteBlock(item)
                             when (body.kind) {
-                                "image" -> {
-                                    if (body.url.isNotBlank()) {
-                                        AsyncImage(
-                                            model = body.url, contentDescription = body.title, contentScale = ContentScale.Crop,
-                                            modifier = Modifier.width(220.dp).heightIn(min = 120.dp, max = 280.dp).clip(RoundedCornerShape(12.dp)),
-                                        )
-                                        if (body.uploading) Text("正在发送 ${body.progress}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                                    } else {
-                                        FileCard(Icons.Outlined.Image, body.title.ifBlank { "图片" }, formatFileSize(body.fileSize))
-                                    }
-                                }
-                                "video" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "视频" }, formatFileSize(body.fileSize))
-                                "audio" -> FileCard(Icons.Outlined.PlayCircleOutline, body.title.ifBlank { "语音" }, formatFileSize(body.fileSize))
-                                "file" -> FileCard(Icons.Outlined.Description, body.title.ifBlank { "文件" }, formatFileSize(body.fileSize))
                                 "share" -> FileCard(
                                     if (body.isFolder) Icons.Outlined.Folder else Icons.Outlined.Description,
                                     body.title.ifBlank { if (body.isFolder) "文件夹" else "文件分享" },
                                     listOf(if (body.isFolder) "文件夹" else "文件", formatFileSize(body.fileSize)).filter { it.isNotBlank() }.joinToString(" · "),
                                 )
-                                "bundle" -> BundleCard(body, onOpenUrl)
+                                "bundle" -> FileCard(Icons.Outlined.Description, "文件合集", "暂无可用文件")
                                 "game" -> GameCard(body, own, onOpenGame)
                                 "unsupported" -> Text("暂不支持的消息类型", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 else -> Text(body.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -962,9 +971,9 @@ private fun QuoteBlock(item: MessageEntity) {
 }
 
 @Composable
-private fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
+internal fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, iconModifier: Modifier = Modifier) {
     Row(Modifier.widthIn(min = 160.dp, max = 240.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = iconModifier.size(36.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -973,53 +982,93 @@ private fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
     }
 }
 
-private fun bundleFileIcon(file: MessageFile) = when (file.fileType) {
+internal fun bundleFileIcon(file: MessageFile) = when (file.fileType) {
     "image" -> Icons.Outlined.Image
     "video", "audio" -> Icons.Outlined.PlayCircleOutline
     else -> Icons.Outlined.Description
 }
 
 @Composable
-private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
-    var showAll by remember { mutableStateOf(false) }
-    Column(Modifier.widthIn(min = 200.dp, max = 276.dp)) {
-        if (body.bundleText.isNotBlank()) {
-            Text(body.bundleText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        body.files.take(4).forEach { BundleFileRow(it, onOpenUrl) }
-        if (body.files.size > 4) {
-            TextButton(shapes = ButtonDefaults.shapes(), onClick = { showAll = true }) { Text("查看全部 ${body.files.size} 个文件") }
-        }
-        if (body.files.isEmpty() && body.fileCount > 0) {
-            FileCard(Icons.Outlined.Description, "文件合集", "${body.fileCount} 个文件")
+private fun MessageActions(
+    message: MessageEntity, fileIndex: Int?, account: String, container: AppContainer,
+    onCopy: (String) -> Unit, onQuote: () -> Unit, onEdit: () -> Unit, onRecall: () -> Unit,
+    onPreview: (MediaKey) -> Unit, onTransfer: (MessageFile) -> Unit,
+) {
+    val overlay = LocalChatOverlay.current
+    val body = remember(message.content) { parseMessage(message.content) }
+    val file = fileIndex?.let { body.attachments().getOrNull(it) }
+    val text = when {
+        body.kind == "text" -> body.text
+        body.kind == "bundle" && file == null -> body.bundleText
+        else -> ""
+    }
+    if (text.isNotBlank()) {
+        SheetAction(Icons.Default.ContentCopy, "复制") { overlay.dismiss(); onCopy(text) }
+    }
+    if (file != null && !file.uploading) {
+        SheetAction(bundleFileIcon(file), "预览") {
+            overlay.dismiss()
+            onPreview(MediaKey(message.localId, fileIndex))
         }
     }
-    if (showAll) {
-        LiquidGlassAlertDialog(
-            onDismissRequest = { showAll = false },
-            title = { Text("文件合集") },
-            text = {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                    items(body.files) { BundleFileRow(it, onOpenUrl) }
-                }
-            },
-            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showAll = false }) { Text("关闭") } },
-        )
+    SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") { overlay.dismiss(); onQuote() }
+    if (file != null && !file.uploading && file.cosKey.startsWith("chat/")) {
+        var saved by remember(file.cosKey) { mutableStateOf(false) }
+        LaunchedEffect(file.cosKey) {
+            try {
+                saved = container.service.checkChatTransfer(file.cosKey)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep the save action available when the status request fails.
+            }
+        }
+        SheetAction(Icons.Outlined.CloudUpload, if (saved) "已转存到云盘" else "转存到云盘") {
+            overlay.dismiss()
+            if (!saved) onTransfer(file)
+        }
+    }
+    if (message.senderId == account && message.serverId != null) {
+        if (body.kind == "text") {
+            SheetAction(Icons.Default.Edit, "编辑") { overlay.dismiss(); onEdit() }
+        }
+        SheetAction(Icons.Outlined.DeleteOutline, if (body.kind == "bundle") "撤回整条合集" else "撤回", danger = true) {
+            overlay.dismiss()
+            onRecall()
+        }
     }
 }
 
 @Composable
-private fun BundleFileRow(file: MessageFile, onOpenUrl: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = file.url.startsWith("http")) { onOpenUrl(file.url) }.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun AttachmentList(
+    item: MessageEntity, body: MessageBody, files: List<MessageFile>, own: Boolean,
+    gallery: ChatGallery?, onMedia: (MediaKey) -> Unit,
+    onHold: (ChatAnchor, Int?) -> Unit,
+) {
+    var expanded by rememberSaveable(item.localId) { mutableStateOf(false) }
+    val selected = gallery?.current?.takeIf { it.message == item.localId }
+    LaunchedEffect(selected) {
+        if (selected != null && selected.index >= 4) expanded = true
+    }
+    Column(
+        horizontalAlignment = if (own) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(bundleFileIcon(file), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(file.name.ifBlank { "文件" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = if (file.uploading) "上传中 ${file.progress}%" else formatFileSize(file.size)
-            if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (body.bundleText.isNotBlank()) {
+            Surface(Modifier.chatPress({}) { onHold(it, null) }, shape = RoundedCornerShape(16.dp),
+                color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(body.bundleText, Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+            }
+        }
+        files.take(if (expanded) files.size else 4).forEachIndexed { index, file ->
+            val id = MediaKey(item.localId, index)
+            AttachmentTile(id, file, gallery, onClick = { if (!file.uploading) onMedia(id) },
+                onHold = { onHold(it, index) })
+        }
+        if (files.size > 4) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "收起合集" else "查看全部 ${files.size} 个文件")
+            }
         }
     }
 }

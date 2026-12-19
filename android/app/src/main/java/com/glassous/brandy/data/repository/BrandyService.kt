@@ -70,6 +70,8 @@ class BrandyService(val api: ApiClient) {
     private val apiBase: String get() = api.baseUrlValue
     private val apiToken: String get() = api.tokenValue().orEmpty()
 
+    suspend fun userById(id: String): User = api.get("/api/users/search?id=" + enc(id))
+
     suspend fun searchUsers(q: String): List<User> {
         // 后端按完整用户名精确查找并返回单个对象；不存在时返回空结果。
         val raw = try { api.text("/api/users/search?username=" + enc(q.trim().lowercase())) }

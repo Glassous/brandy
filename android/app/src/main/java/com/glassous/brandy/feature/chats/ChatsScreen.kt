@@ -1,8 +1,33 @@
 package com.glassous.brandy.feature.chats
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import com.glassous.brandy.ui.components.ChatAnchor
+import com.glassous.brandy.ui.components.ChatHeaderGlass
+import com.glassous.brandy.ui.components.ConnectionIndicator
+import com.glassous.brandy.ui.components.LocalChatOverlay
+import com.glassous.brandy.ui.components.chatPress
+import com.glassous.brandy.ui.components.chatBlur
+import com.glassous.glescompose.glass.LiquidGlassActionMenuItem
+import com.glassous.glescompose.glass.LiquidGlassActionMenuOverlay
+import com.glassous.glescompose.glass.LiquidGlassActionMenuState
+import com.glassous.glescompose.layout.LocalTopContentInset
+import com.glassous.glescompose.navigation.LocalSecondaryActiveOriginsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.CircularProgressIndicator
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,19 +40,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -66,10 +86,7 @@ import com.glassous.brandy.ui.formatTime
 import com.glassous.brandy.ui.previewOf
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
-import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.FixedPageTopBar
-import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import kotlinx.coroutines.CancellationException
@@ -83,6 +100,29 @@ private class ChatsViewModel(private val container: AppContainer) : ViewModel() 
         private set
     var refreshing by mutableStateOf(false)
         private set
+
+    private val requests = Semaphore(4)
+    private val profiles = android.util.LruCache<String, Pair<Long, QuickProfile>>(64)
+
+    // Visible rows load before a tap. Off-screen work is cancelled by produceState.
+    suspend fun preload(item: ConversationEntity): QuickProfile {
+        val cached = profiles.get(item.id)
+        if (cached != null && android.os.SystemClock.elapsedRealtime() - cached.first < 60_000) return cached.second
+        val result = try {
+            requests.withPermit {
+                withTimeoutOrNull(4_000) {
+                    if (item.kind == "group") QuickProfile(group = container.service.group(item.targetId))
+                    else QuickProfile(friend = container.service.userById(item.targetId))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (result != null) profiles.put(item.id, android.os.SystemClock.elapsedRealtime() to result)
+        return result ?: cached?.second ?: QuickProfile()
+    }
 
     init { refresh() }
 
@@ -109,7 +149,9 @@ private class ChatsViewModel(private val container: AppContainer) : ViewModel() 
 fun ChatsScreen(
     container: AppContainer,
     bottomPadding: androidx.compose.ui.unit.Dp,
-    onOpenChat: (String, String) -> Unit,
+    menuState: LiquidGlassActionMenuState,
+    active: Boolean,
+    onOpenChat: (ConversationEntity) -> Unit,
     onOpenContacts: () -> Unit,
     onOpenSearch: () -> Unit,
     onNewGroup: () -> Unit,
@@ -119,62 +161,88 @@ fun ChatsScreen(
     val vm = appViewModel { ChatsViewModel(it) }
     val list by vm.conversations.collectAsStateWithLifecycle(initialValue = null)
     val connection by vm.connection.collectAsStateWithLifecycle()
-    var actionTarget by remember { mutableStateOf<ConversationEntity?>(null) }
+    val overlay = LocalChatOverlay.current
+    var pending by remember { mutableStateOf<String?>(null) }
+    BackHandler(pending != null) { pending = null }
+    LaunchedEffect(active, menuState.expanded, overlay.visible) {
+        if (!active || menuState.expanded || overlay.visible) pending = null
+    }
     var deleting by remember { mutableStateOf<ConversationEntity?>(null) }
-    var showCreateSheet by remember { mutableStateOf(false) }
-
+    val backdrop = rememberLayerBackdrop()
     val topPadding = pageTopBarTopPadding(extra = 4.dp)
-    PageBackdropBox(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        topBar = {
-            FixedPageTopBar(
-                title = "聊天",
-                onBack = null,
-                edgeFeatherEnabled = false,
-                actions = {
-                    SharedCardOriginContainer(origin = BrandyOrigins.Search, shape = CircleShape) { _ ->
-                        GlassTopBarIconButton(onClick = onOpenSearch, size = 40.dp) {
-                            Icon(Icons.Default.Search, "搜索", modifier = Modifier.size(20.dp))
-                        }
+    Box(Modifier.fillMaxSize()) {
+        PageBackdropBox(
+            contentBackdrop = backdrop,
+            modifier = Modifier.fillMaxSize().chatBlur(menuState.expanded),
+            topBar = {
+                ChatHeaderGlass(topPadding + 24.dp)
+                FixedPageTopBar(title = "聊天", edgeFeatherEnabled = false)
+                ConnectionIndicator(connection, LocalTopContentInset.current + 10.dp)
+            },
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                val refreshError = vm.error
+                val data = list
+                when {
+                    data == null && refreshError == null -> LoadingView(Modifier.padding(top = topPadding))
+                    data == null && refreshError != null -> ErrorView(refreshError, vm::refresh, Modifier.padding(top = topPadding))
+                    data.orEmpty().isEmpty() && refreshError != null && !vm.refreshing -> ErrorView(refreshError, vm::refresh, Modifier.padding(top = topPadding))
+                    data.orEmpty().isEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 24.dp)) {
+                        item { EmptyView("还没有会话", "从联系人中找一位朋友，或者新建一个群聊", "去联系人", onOpenContacts) }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    GlassTopBarIconButton(onClick = { showCreateSheet = true }, size = 40.dp) {
-                        Icon(Icons.Default.Add, "发起聊天", modifier = Modifier.size(20.dp))
-                    }
-                },
-            )
-        },
-    ) {
-        Column(Modifier.fillMaxSize().padding(top = topPadding)) {
-            if (connection == ConnectionState.Reconnecting || connection == ConnectionState.Connecting) {
-                InlineNotice("正在连接消息服务…")
-            }
-            val refreshError = vm.error
-            val data = list
-            when {
-                data == null && refreshError == null -> LoadingView()
-                data == null && refreshError != null -> ErrorView(refreshError, vm::refresh)
-                data.orEmpty().isEmpty() && refreshError != null && !vm.refreshing -> ErrorView(refreshError, vm::refresh)
-                data.orEmpty().isEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 24.dp)) {
-                    item { EmptyView("还没有会话", "从联系人中找一位朋友，或者新建一个群聊", "去联系人", onOpenContacts) }
-                }
-                else -> {
-                    val rows = data.orEmpty()
-                    if (refreshError != null) InlineNotice("刷新失败：$refreshError", isError = true, onRetry = vm::refresh)
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
-                    ) {
-                        items(rows, key = { it.id }) { item ->
-                            SharedCardOriginContainer(
-                                origin = BrandyOrigins.chat("${item.kind}:${item.targetId}"),
-                                shape = RoundedCornerShape(16.dp),
-                            ) { titleModifier ->
+                    else -> {
+                        val rows = data.orEmpty()
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 24.dp),
+                        ) {
+                            if (refreshError != null) item {
+                                InlineNotice("刷新失败：$refreshError", isError = true, onRetry = vm::refresh)
+                            }
+                            items(rows, key = { it.id }) { item ->
+                                val profile by produceState<QuickProfile?>(null, vm, item.id, item.avatar, item.title, connection == ConnectionState.Connected) {
+                                    value = vm.preload(item)
+                                }
+                                val requested = pending == item.id
+                                LaunchedEffect(profile, requested, active) {
+                                    val ready = profile ?: return@LaunchedEffect
+                                    if (!active || pending != item.id || overlay.visible || menuState.expanded) return@LaunchedEffect
+                                    pending = null
+                                    overlay.show(avatar = item.id) {
+                                        val live = list?.firstOrNull { it.id == item.id } ?: item
+                                        ProfileQuickCard(
+                                            ready, item.copy(muted = live.muted, pinnedAt = live.pinnedAt),
+                                            onPin = { vm.togglePin(item.id) },
+                                            onMute = { vm.toggleMute(item.id) },
+                                            onChat = { overlay.dismiss(); onOpenChat(live) },
+                                        )
+                                    }
+                                }
+                                androidx.compose.runtime.DisposableEffect(item.id) {
+                                    onDispose { if (pending == item.id) pending = null }
+                                }
                                 ConversationRow(
                                     item = item,
-                                    titleModifier = titleModifier,
-                                    onClick = { onOpenChat(item.kind, item.targetId) },
-                                    onLongClick = { actionTarget = item },
+                                    loading = requested && profile == null,
+                                    onClick = { pending = null; onOpenChat(item) },
+                                    onAvatar = { pending = item.id },
+                                    onLongClick = { anchor ->
+                                        overlay.show(anchor) {
+                                            val live = list?.firstOrNull { it.id == item.id } ?: item
+                                            SheetAction(Icons.Outlined.PushPin, if (live.pinnedAt > 0) "取消置顶" else "置顶会话") {
+                                                overlay.dismiss()
+                                                vm.togglePin(item.id)
+                                            }
+                                            SheetAction(Icons.Outlined.NotificationsOff, if (live.muted) "关闭免打扰" else "消息免打扰") {
+                                                overlay.dismiss()
+                                                vm.toggleMute(item.id)
+                                            }
+                                            SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
+                                                overlay.dismiss()
+                                                deleting = item
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -182,32 +250,25 @@ fun ChatsScreen(
                 }
             }
         }
-    }
 
-    actionTarget?.let { target ->
-        val sheetState = rememberFloatingBottomSheetState()
-        FloatingBottomSheet(
-            onDismissRequest = { actionTarget = null },
-            sheetState = sheetState,
-        ) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    SheetAction(
-                        icon = Icons.Outlined.PushPin,
-                        title = if (target.pinnedAt > 0) "取消置顶" else "置顶会话",
-                    ) { actionTarget = null; vm.togglePin(target.id) }
-                    SheetAction(
-                        icon = Icons.Outlined.NotificationsOff,
-                        title = if (target.muted) "关闭免打扰" else "消息免打扰",
-                    ) { actionTarget = null; vm.toggleMute(target.id) }
-                    SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
-                        actionTarget = null
-                        deleting = target
-                    }
+        LiquidGlassActionMenuOverlay(
+            items = listOf(
+                LiquidGlassActionMenuItem.Action("发起群聊", onClick = onNewGroup),
+                LiquidGlassActionMenuItem.Action("添加朋友", onClick = onAddFriend),
+                LiquidGlassActionMenuItem.Action("扫码", onClick = onQrScan),
+            ),
+            backdrop = backdrop,
+            state = menuState,
+            topPadding = LocalTopContentInset.current + 4.dp,
+            endPadding = 14.dp,
+        ) { state ->
+            SharedCardOriginContainer(origin = BrandyOrigins.Search, shape = CircleShape) {
+                IconButton(onClick = onOpenSearch, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Search, "搜索", Modifier.size(22.dp))
                 }
+            }
+            IconButton(onClick = state::expand, interactionSource = state.triggerInteractionSource, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Add, "发起聊天", Modifier.size(23.dp))
             }
         }
     }
@@ -220,65 +281,66 @@ fun ChatsScreen(
             dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleting = null }) { Text("取消") } },
         )
     }
-    if (showCreateSheet) {
-        val sheetState = rememberFloatingBottomSheetState()
-        FloatingBottomSheet(
-            onDismissRequest = { showCreateSheet = false },
-            sheetState = sheetState,
-        ) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ConversationRow(
+    item: ConversationEntity, loading: Boolean, onClick: () -> Unit,
+    onAvatar: () -> Unit, onLongClick: (ChatAnchor) -> Unit,
+) {
+    val overlay = LocalChatOverlay.current
+    val origin = BrandyOrigins.chat(item.id)
+    val opened = origin in LocalSecondaryActiveOriginsState.current.value
+    Box(Modifier.fillMaxWidth().chatPress(onClick, onLongClick)) {
+        SharedCardOriginContainer(origin, RoundedCornerShape(16.dp)) { titleModifier ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(66.dp).height(52.dp))
+                ConversationSummary(item, titleModifier)
+            }
+        }
+        Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp).size(52.dp)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !opened && overlay.avatarId != item.id, enter = EnterTransition.None, exit = ExitTransition.None,
             ) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
-                    SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
-                    SheetAction(Icons.Outlined.QrCodeScanner, "扫码") { showCreateSheet = false; onQrScan() }
+                BadgedBox(badge = {
+                    if (item.unread > 0 && !item.muted) {
+                        Badge { Text(if (item.unread > 99) "99+" else item.unread.toString()) }
+                    }
+                }) {
+                    AppAvatar(item.avatar, item.title, 52.dp,
+                        conversationAvatar(item.id).clip(CircleShape).clickable(onClick = onAvatar))
                 }
             }
+            if (loading) CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(item: ConversationEntity, titleModifier: Modifier = Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BadgedBox(
-            badge = {
-                if (item.unread > 0 && !item.muted) {
-                    Badge { Text(if (item.unread > 99) "99+" else item.unread.toString()) }
-                }
-            }
-        ) {
-            AppAvatar(item.avatar, item.title, 52.dp)
+private fun androidx.compose.foundation.layout.RowScope.ConversationSummary(item: ConversationEntity, titleModifier: Modifier) {
+    Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                item.title, modifier = Modifier.weight(1f).then(titleModifier), style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (item.unread > 0) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(formatTime(item.lastAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    item.title, modifier = Modifier.weight(1f).then(titleModifier), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (item.unread > 0) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(formatTime(item.lastAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(3.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (item.pinnedAt > 0) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(6.dp)) {}
+                Spacer(Modifier.width(6.dp))
             }
-            Spacer(Modifier.height(3.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (item.pinnedAt > 0) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(6.dp)) {}
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    previewOf(item.lastPreview), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (item.unread > 0 && !item.muted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (item.muted) Icon(Icons.Outlined.NotificationsOff, "免打扰", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.outline)
-            }
+            Text(
+                previewOf(item.lastPreview), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (item.unread > 0 && !item.muted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (item.muted) Icon(Icons.Outlined.NotificationsOff, "免打扰", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.outline)
         }
     }
 }

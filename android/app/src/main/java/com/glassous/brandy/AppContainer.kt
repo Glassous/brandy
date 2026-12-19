@@ -24,7 +24,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class BrandyApplication : Application() {
+class BrandyApplication : Application(), coil.ImageLoaderFactory {
+    override fun newImageLoader() = coil.ImageLoader.Builder(this)
+        .components {
+            add(coil.decode.ImageDecoderDecoder.Factory())
+            add(coil.decode.VideoFrameDecoder.Factory())
+        }
+        .build()
+
     lateinit var container: AppContainer
         private set
 
