@@ -39,6 +39,9 @@ import com.glassous.brandy.navigation.MainNavigation
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.theme.BrandyTheme
+import com.glassous.glescompose.dialog.LiquidGlassDialogHost
+import com.glassous.glescompose.dialog.LocalLiquidGlassDialogHost
+import com.glassous.glescompose.dialog.rememberLiquidGlassDialogHostState
 import com.glassous.glescompose.dock.navigationDockInset
 import com.glassous.glescompose.glass.LocalLiquidGlassEnabled
 import com.glassous.glescompose.glass.LocalRootBackdrop
@@ -83,6 +86,7 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
     val liquidGlassEnabled by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val sheetHostState = rememberFloatingBottomSheetHostState()
+    val dialogHostState = rememberLiquidGlassDialogHostState()
     val rootBackdrop = rememberLayerBackdrop()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = navigationDockInset()
@@ -92,6 +96,7 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
         CompositionLocalProvider(
             LocalLiquidGlassEnabled provides liquidGlassEnabled,
             LocalFloatingBottomSheetHost provides sheetHostState,
+            LocalLiquidGlassDialogHost provides dialogHostState,
             LocalTopContentInset provides statusTop,
             LocalBottomContentInset provides bottomInset,
         ) {
@@ -113,6 +118,10 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
                 CompositionLocalProvider(LocalRootBackdrop provides rootBackdrop) {
                     FloatingBottomSheetHost(
                         hostState = sheetHostState,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    LiquidGlassDialogHost(
+                        hostState = dialogHostState,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

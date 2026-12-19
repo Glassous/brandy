@@ -51,7 +51,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,14 +111,13 @@ import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatMessageTime
 import com.glassous.brandy.ui.parseMessage
 import com.glassous.brandy.ui.previewOf
-import com.glassous.glescompose.glass.SheetGlassSurface
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
 import com.glassous.glescompose.panel.ChatPanelOverlay
 import com.glassous.glescompose.panel.ChatProfileHeader
 import com.glassous.glescompose.panel.chatPanelBackdrop
 import com.glassous.glescompose.panel.rememberChatPanelMotion
 import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
@@ -751,31 +749,25 @@ fun ChatScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
             ) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        if (!message.recalled) {
-                            SheetAction(Icons.Default.ContentCopy, "复制") {
-                                val text = parseMessage(message.content).text.ifBlank { message.content }
-                                screenScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("消息", text))) }
-                                actionMessage = null
-                            }
-                            SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") {
-                                vm.quote = message
-                                actionMessage = null
-                            }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    if (!message.recalled) {
+                        SheetAction(Icons.Default.ContentCopy, "复制") {
+                            val text = parseMessage(message.content).text.ifBlank { message.content }
+                            screenScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("消息", text))) }
+                            actionMessage = null
                         }
-                        if (message.senderId == account && message.serverId != null && !message.recalled) {
-                            SheetAction(Icons.Outlined.DeleteOutline, "撤回", danger = true) { actionMessage = null; vm.recall(message) }
-                            if (parseMessage(message.content).kind == "text") {
-                                SheetAction(Icons.Default.Edit, "编辑") {
-                                    actionMessage = null
-                                    editText = message.content
-                                    editing = message
-                                }
+                        SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") {
+                            vm.quote = message
+                            actionMessage = null
+                        }
+                    }
+                    if (message.senderId == account && message.serverId != null && !message.recalled) {
+                        SheetAction(Icons.Outlined.DeleteOutline, "撤回", danger = true) { actionMessage = null; vm.recall(message) }
+                        if (parseMessage(message.content).kind == "text") {
+                            SheetAction(Icons.Default.Edit, "编辑") {
+                                actionMessage = null
+                                editText = message.content
+                                editing = message
                             }
                         }
                     }
@@ -785,7 +777,7 @@ fun ChatScreen(
     }
     if (editing != null) {
         val target = editing!!
-        AlertDialog(
+        LiquidGlassAlertDialog(
             onDismissRequest = { editing = null },
             title = { Text("编辑消息") },
             text = { FormTextField(editText, { editText = it }, "消息内容", singleLine = false, minLines = 2) },
@@ -961,7 +953,7 @@ private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
         }
     }
     if (showAll) {
-        AlertDialog(
+        LiquidGlassAlertDialog(
             onDismissRequest = { showAll = false },
             title = { Text("文件合集") },
             text = {
@@ -1091,7 +1083,7 @@ private fun GameRoomDialog(container: AppContainer, gameId: String, account: Str
         }
     }
 
-    AlertDialog(
+    LiquidGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(when (game?.type) { "rps" -> "猜拳对战室"; "dice" -> "骰子点数室"; else -> "游戏" }) },
         text = {

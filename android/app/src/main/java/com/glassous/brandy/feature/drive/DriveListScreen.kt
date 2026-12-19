@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -84,10 +83,10 @@ import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatTime
-import com.glassous.glescompose.glass.SheetGlassSurface
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
+import com.glassous.glescompose.navigation.SecondarySharedOrigin
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
@@ -282,10 +281,10 @@ fun DriveListScreen(
             Column(Modifier.fillMaxSize().padding(top = topPadding)) {
                 if (onBack == null) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onTrash) { Text("回收站") }
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onShares) { Text("我的分享") }
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOffline) { Text("离线下载") }
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onTransfer) { Text("转存分享") }
+                        DriveShortcut(BrandyOrigins.DriveTrash, "回收站", onTrash)
+                        DriveShortcut(BrandyOrigins.DriveShares, "我的分享", onShares)
+                        DriveShortcut(BrandyOrigins.DriveOffline, "离线下载", onOffline)
+                        DriveShortcut(BrandyOrigins.DriveTransfer, "转存分享", onTransfer)
                     }
                 }
                 if (vm.uploading) InlineNotice("正在上传文件…")
@@ -334,26 +333,20 @@ fun DriveListScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
             ) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        SheetAction(Icons.Outlined.Description, if (vm.uploading) "上传中…" else "上传文件") { showFabSheet = false; if (!vm.uploading) picker.launch(arrayOf("*/*")) }
-                        SheetAction(Icons.Outlined.Folder, "新建文件夹") { showFabSheet = false; folderNameInput = ""; newFolder = true }
-                        if (onBack != null) {
-                            SheetAction(Icons.Outlined.DeleteOutline, "回收站") { showFabSheet = false; onTrash() }
-                            SheetAction(Icons.AutoMirrored.Outlined.Send, "我的分享") { showFabSheet = false; onShares() }
-                            SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "离线下载") { showFabSheet = false; onOffline() }
-                            SheetAction(Icons.Outlined.ContentCopy, "转存分享") { showFabSheet = false; onTransfer() }
-                        }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    SheetAction(Icons.Outlined.Description, if (vm.uploading) "上传中…" else "上传文件") { showFabSheet = false; if (!vm.uploading) picker.launch(arrayOf("*/*")) }
+                    SheetAction(Icons.Outlined.Folder, "新建文件夹") { showFabSheet = false; folderNameInput = ""; newFolder = true }
+                    if (onBack != null) {
+                        SheetAction(Icons.Outlined.DeleteOutline, "回收站") { showFabSheet = false; onTrash() }
+                        SheetAction(Icons.AutoMirrored.Outlined.Send, "我的分享") { showFabSheet = false; onShares() }
+                        SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "离线下载") { showFabSheet = false; onOffline() }
+                        SheetAction(Icons.Outlined.ContentCopy, "转存分享") { showFabSheet = false; onTransfer() }
                     }
                 }
             }
         }
     }
-    if (newFolder) AlertDialog(
+    if (newFolder) LiquidGlassAlertDialog(
         onDismissRequest = { newFolder = false }, title = { Text("新建文件夹") },
         text = { FormTextField(folderNameInput, { folderNameInput = it }, "文件夹名称") },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { newFolder = false; vm.createFolder(folderNameInput.trim()) }, enabled = folderNameInput.isNotBlank()) { Text("创建") } },
@@ -366,24 +359,18 @@ fun DriveListScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
             ) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        SheetAction(Icons.Outlined.DriveFileRenameOutline, "重命名") { actionItem = null; renameInput = item.name; renaming = item }
-                        SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "移动到…") { actionItem = null; onPicker("move", item.id) }
-                        SheetAction(Icons.Outlined.FolderCopy, "复制到…") { actionItem = null; onPicker("copy", item.id) }
-                        SheetAction(Icons.Outlined.ContentCopy, "复制分享链接") { actionItem = null; vm.createShare(item) }
-                        SheetAction(Icons.AutoMirrored.Outlined.Send, "发送给好友") { actionItem = null; friendTarget = item }
-                        SheetAction(Icons.Outlined.DeleteOutline, "移到回收站", danger = true) { actionItem = null; deleting = item }
-                    }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    SheetAction(Icons.Outlined.DriveFileRenameOutline, "重命名") { actionItem = null; renameInput = item.name; renaming = item }
+                    SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "移动到…") { actionItem = null; onPicker("move", item.id) }
+                    SheetAction(Icons.Outlined.FolderCopy, "复制到…") { actionItem = null; onPicker("copy", item.id) }
+                    SheetAction(Icons.Outlined.ContentCopy, "复制分享链接") { actionItem = null; vm.createShare(item) }
+                    SheetAction(Icons.AutoMirrored.Outlined.Send, "发送给好友") { actionItem = null; friendTarget = item }
+                    SheetAction(Icons.Outlined.DeleteOutline, "移到回收站", danger = true) { actionItem = null; deleting = item }
                 }
             }
         }
     }
-    renaming?.let { item -> AlertDialog(
+    renaming?.let { item -> LiquidGlassAlertDialog(
         onDismissRequest = { renaming = null }, title = { Text("重命名") },
         text = { FormTextField(renameInput, { renameInput = it }, "新名称") },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { val name = renameInput.trim(); renaming = null; if (name.isNotBlank()) vm.rename(item, name) }) { Text("保存") } },
@@ -399,26 +386,29 @@ private fun FriendPickerSheet(title: String, friends: List<FriendDto>, onPick: (
     val sheetState = rememberFloatingBottomSheetState()
     FloatingBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset)) {
-            SheetGlassSurface(
-                shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text("发送“$title”给", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-                    if (friends.isEmpty()) Text("没有可用好友", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else LazyColumn(Modifier.fillMaxWidth().height(320.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                        items(friends, key = { it.id }) { friend ->
-                            ListItem(
-                                content = { Text(friend.displayName) },
-                                leadingContent = { AppAvatar(friend.avatar, friend.displayName, 42.dp) },
-                                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                onClick = { onPick(item, friend); onDismiss() },
-                            )
-                        }
+            Column(Modifier.fillMaxWidth()) {
+                Text("发送“$title”给", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+                if (friends.isEmpty()) Text("没有可用好友", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else LazyColumn(Modifier.fillMaxWidth().height(320.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    items(friends, key = { it.id }) { friend ->
+                        ListItem(
+                            content = { Text(friend.displayName) },
+                            leadingContent = { AppAvatar(friend.avatar, friend.displayName, 42.dp) },
+                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            onClick = { onPick(item, friend); onDismiss() },
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DriveShortcut(origin: SecondarySharedOrigin, label: String, onClick: () -> Unit) {
+    SharedCardOriginContainer(origin = origin, shape = RoundedCornerShape(origin.cornerRadius)) { titleModifier ->
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onClick) {
+            Text(label, modifier = titleModifier)
         }
     }
 }
@@ -548,7 +538,7 @@ fun DriveFileScreen(
             }
         }
     }
-    if (renaming) AlertDialog(
+    if (renaming) LiquidGlassAlertDialog(
         onDismissRequest = { renaming = false }, title = { Text("重命名") },
         text = { FormTextField(renameInput, { renameInput = it }, "新名称") },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { renaming = false; vm.rename(renameInput.trim()) }, enabled = renameInput.isNotBlank()) { Text("保存") } },

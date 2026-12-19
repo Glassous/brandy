@@ -61,11 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.previewOf
+import com.glassous.glescompose.dialog.LiquidGlassDialog
 import com.glassous.glescompose.glass.glassSurface
 import com.glassous.glescompose.topbar.BottomEdgeFeather
 import com.kyant.backdrop.Backdrop
@@ -319,18 +318,16 @@ private fun PendingAttachments(
         }
     }
     preview?.let { file ->
-        Dialog(onDismissRequest = { preview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp).fillMaxWidth()) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(file.name, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { preview = null }) { Icon(Icons.Filled.Close, "关闭预览") }
-                    }
-                    AsyncImage(
-                        model = file.previewModel, contentDescription = file.name, contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 480.dp),
-                    )
+        LiquidGlassDialog(onDismissRequest = { preview = null }) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(file.name, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { preview = null }) { Icon(Icons.Filled.Close, "关闭预览") }
                 }
+                AsyncImage(
+                    model = file.previewModel, contentDescription = file.name, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 480.dp),
+                )
             }
         }
     }

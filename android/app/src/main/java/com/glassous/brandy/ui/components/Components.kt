@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
@@ -204,6 +204,7 @@ fun SettingRow(
     subtitle: String = "",
     onClick: (() -> Unit)? = null,
     danger: Boolean = false,
+    titleModifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
     val leading: (@Composable () -> Unit)? = icon?.let {
@@ -211,7 +212,7 @@ fun SettingRow(
     }
     val hint: (@Composable () -> Unit)? = if (subtitle.isBlank()) null else { { Text(subtitle) } }
     val label: @Composable () -> Unit = {
-        Text(title, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        Text(title, modifier = titleModifier, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     }
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     if (onClick != null) {
@@ -297,7 +298,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     danger: Boolean = false,
 ) {
-    AlertDialog(
+    LiquidGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -314,7 +315,7 @@ fun SheetAction(
     icon: ImageVector,
     title: String,
     danger: Boolean = false,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = Color.Transparent,
     onClick: () -> Unit,
 ) {
     ListItem(

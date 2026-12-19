@@ -209,7 +209,8 @@ private fun MainPagerScreen(
                 3 -> MeScreen(
                     container = container,
                     bottomPadding = bottomInset,
-                    onEdit = { hostState.open(BrandyRoute.MeEdit, BrandyOrigins.MeEdit) },
+                    onEditCard = { hostState.open(BrandyRoute.MeEdit, BrandyOrigins.MeEdit) },
+                    onEdit = { hostState.open(BrandyRoute.MeEdit, BrandyOrigins.MeEditRow) },
                     onSecurity = { hostState.open(BrandyRoute.MeSecurity, BrandyOrigins.MeSecurity) },
                     onVip = { hostState.open(BrandyRoute.MeVip, BrandyOrigins.MeVip) },
                     onAppearance = { hostState.open(BrandyRoute.MeAppearance, BrandyOrigins.MeAppearance) },

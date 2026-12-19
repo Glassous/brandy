@@ -56,6 +56,7 @@ object BrandyOrigins {
     val GroupNew = BrandySharedOrigin("group_new", "brandy_group_new", "brandy_group_new_title", 16.dp)
 
     val MeEdit = BrandySharedOrigin("me_edit", "brandy_me_edit_container", "brandy_me_edit_title", 22.dp)
+    val MeEditRow = BrandySharedOrigin("me_edit_row", "brandy_me_edit_row_container", "brandy_me_edit_row_title", 18.dp)
     val MeSecurity = BrandySharedOrigin("me_security", "brandy_me_security_container", "brandy_me_security_title", 18.dp)
     val MeVip = BrandySharedOrigin("me_vip", "brandy_me_vip_container", "brandy_me_vip_title", 18.dp)
     val MeAppearance = BrandySharedOrigin("me_appearance", "brandy_me_appearance_container", "brandy_me_appearance_title", 18.dp)

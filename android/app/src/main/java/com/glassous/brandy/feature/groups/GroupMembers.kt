@@ -192,7 +192,8 @@ private fun MemberActions(vm: GroupViewModel, container: AppContainer, group: Gr
     FloatingBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = handleTopInset, bottom = 16.dp)) {
             ListItem(leadingContent = { AppAvatar(user.avatar, user.displayName, 44.dp) },
-                supportingContent = { Text("@${user.username}") }) { Text(user.displayName) }
+                supportingContent = { Text("@${user.username}") },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) { Text(user.displayName) }
             if (vm.canChangeMute(group, user.id)) {
                 SettingRow(Icons.Outlined.NotificationsOff, if (muted) "解除禁言" else "禁言", onClick = {
                     onDismiss()
@@ -237,7 +238,7 @@ internal fun AddMembersSheet(vm: GroupViewModel, group: GroupDto, dismiss: () ->
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("添加成员", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { vm.addMembers(ids, dismiss) }, enabled = ids.isNotEmpty() && !vm.busy) {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.addMembers(ids, dismiss) }, enabled = ids.isNotEmpty() && !vm.busy) {
                     Text(if (vm.busy) "添加中…" else "添加 (${ids.size})")
                 }
             }

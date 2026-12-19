@@ -53,6 +53,7 @@ import com.glassous.brandy.BuildConfig
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.data.model.User
 import com.glassous.brandy.data.repository.SessionState
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.ConfirmDialog
@@ -66,6 +67,7 @@ import com.glassous.glescompose.glass.LiquidGlassSegmentedControl
 import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.glescompose.glass.LocalPageContentBackdrop
 import com.glassous.glescompose.glass.rememberSolidColorBackdrop
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
@@ -76,7 +78,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MeScreen(
     container: AppContainer, bottomPadding: Dp,
-    onEdit: () -> Unit, onSecurity: () -> Unit, onVip: () -> Unit, onAppearance: () -> Unit, onAbout: () -> Unit,
+    onEditCard: () -> Unit, onEdit: () -> Unit, onSecurity: () -> Unit, onVip: () -> Unit, onAppearance: () -> Unit, onAbout: () -> Unit,
 ) {
     val state by container.session.state.collectAsStateWithLifecycle()
     val user = (state as? SessionState.LoggedIn)?.user
@@ -94,16 +96,22 @@ fun MeScreen(
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = topPadding)) {
             if (user != null) {
-                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onEdit)) {
-                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppAvatar(user.avatar, user.displayName, 64.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(user.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("@" + user.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
-                            if (user.bio.isNotBlank()) Text(user.bio, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                SharedCardOriginContainer(
+                    origin = BrandyOrigins.MeEdit,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { titleModifier ->
+                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCard)) {
+                        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AppAvatar(user.avatar, user.displayName, 64.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(user.displayName, modifier = titleModifier, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("@" + user.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                                if (user.bio.isNotBlank()) Text(user.bio, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                            }
+                            Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
-                        Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }
@@ -119,11 +127,21 @@ fun MeScreen(
             Spacer(Modifier.height(8.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 Column {
-                    SettingRow(Icons.Outlined.Edit, "编辑资料", onClick = onEdit)
-                    SettingRow(Icons.Outlined.Lock, "账号安全", onClick = onSecurity)
-                    SettingRow(Icons.Outlined.WorkspacePremium, "会员兑换", onClick = onVip)
-                    SettingRow(Icons.Outlined.Palette, "外观", onClick = onAppearance)
-                    SettingRow(Icons.Outlined.Info, "关于与更新", onClick = onAbout)
+                    SharedCardOriginContainer(origin = BrandyOrigins.MeEditRow, shape = RoundedCornerShape(18.dp)) { titleModifier ->
+                        SettingRow(Icons.Outlined.Edit, "编辑资料", onClick = onEdit, titleModifier = titleModifier)
+                    }
+                    SharedCardOriginContainer(origin = BrandyOrigins.MeSecurity, shape = RoundedCornerShape(18.dp)) { titleModifier ->
+                        SettingRow(Icons.Outlined.Lock, "账号安全", onClick = onSecurity, titleModifier = titleModifier)
+                    }
+                    SharedCardOriginContainer(origin = BrandyOrigins.MeVip, shape = RoundedCornerShape(18.dp)) { titleModifier ->
+                        SettingRow(Icons.Outlined.WorkspacePremium, "会员兑换", onClick = onVip, titleModifier = titleModifier)
+                    }
+                    SharedCardOriginContainer(origin = BrandyOrigins.MeAppearance, shape = RoundedCornerShape(18.dp)) { titleModifier ->
+                        SettingRow(Icons.Outlined.Palette, "外观", onClick = onAppearance, titleModifier = titleModifier)
+                    }
+                    SharedCardOriginContainer(origin = BrandyOrigins.MeAbout, shape = RoundedCornerShape(18.dp)) { titleModifier ->
+                        SettingRow(Icons.Outlined.Info, "关于与更新", onClick = onAbout, titleModifier = titleModifier)
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

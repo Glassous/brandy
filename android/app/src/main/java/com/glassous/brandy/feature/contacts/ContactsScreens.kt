@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAddAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +68,7 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.formatTime
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
@@ -153,14 +153,14 @@ fun ContactsScreen(
             ) {
                 item {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { _ ->
-                            ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }) { onOpenRequests() }
+                        SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                            ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }, titleModifier = titleModifier) { onOpenRequests() }
                         }
-                        SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { _ ->
-                            ShortcutRow(Icons.Default.PersonAdd, "添加朋友") { onOpenAdd() }
+                        SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                            ShortcutRow(Icons.Default.PersonAdd, "添加朋友", titleModifier = titleModifier) { onOpenAdd() }
                         }
-                        SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { _ ->
-                            ShortcutRow(Icons.Default.GroupAdd, "发起群聊") { onNewGroup() }
+                        SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                            ShortcutRow(Icons.Default.GroupAdd, "发起群聊", titleModifier = titleModifier) { onNewGroup() }
                         }
                     }
                 }
@@ -190,7 +190,7 @@ fun ContactsScreen(
 }
 
 @Composable
-private fun ShortcutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, badge: Int? = null, onClick: () -> Unit) {
+private fun ShortcutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, badge: Int? = null, titleModifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = onClick) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(38.dp)) {
@@ -199,7 +199,7 @@ private fun ShortcutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, t
                 }
             }
             Spacer(Modifier.width(14.dp))
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(title, Modifier.weight(1f).then(titleModifier), style = MaterialTheme.typography.bodyLarge)
             if (badge != null) Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.error) {
                 Text(badge.toString(), Modifier.padding(horizontal = 7.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelSmall)
             }
@@ -508,7 +508,7 @@ fun FriendProfileContent(
         }
     }
     if (editingRemark && canEdit) {
-        AlertDialog(
+        LiquidGlassAlertDialog(
             onDismissRequest = { editingRemark = false },
             title = { Text("设置备注") },
             text = { FormTextField(remark, { remark = it }, "备注名") },

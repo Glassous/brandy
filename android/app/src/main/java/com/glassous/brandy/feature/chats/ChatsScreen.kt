@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -64,10 +63,9 @@ import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatTime
 import com.glassous.brandy.ui.previewOf
-import com.glassous.glescompose.glass.SheetGlassSurface
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
-import com.glassous.glescompose.sheet.FloatingSheetSectionPosition
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
@@ -132,8 +130,10 @@ fun ChatsScreen(
                 onBack = null,
                 edgeFeatherEnabled = false,
                 actions = {
-                    GlassTopBarIconButton(onClick = onOpenSearch, size = 40.dp) {
-                        Icon(Icons.Default.Search, "搜索", modifier = Modifier.size(20.dp))
+                    SharedCardOriginContainer(origin = BrandyOrigins.Search, shape = CircleShape) { _ ->
+                        GlassTopBarIconButton(onClick = onOpenSearch, size = 40.dp) {
+                            Icon(Icons.Default.Search, "搜索", modifier = Modifier.size(20.dp))
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     GlassTopBarIconButton(onClick = { showCreateSheet = true }, size = 40.dp) {
@@ -167,9 +167,10 @@ fun ChatsScreen(
                             SharedCardOriginContainer(
                                 origin = BrandyOrigins.chat("${item.kind}:${item.targetId}"),
                                 shape = RoundedCornerShape(16.dp),
-                            ) { _ ->
+                            ) { titleModifier ->
                                 ConversationRow(
                                     item = item,
+                                    titleModifier = titleModifier,
                                     onClick = { onOpenChat(item.kind, item.targetId) },
                                     onLongClick = { actionTarget = item },
                                 )
@@ -191,31 +192,25 @@ fun ChatsScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
             ) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        SheetAction(
-                            icon = Icons.Outlined.PushPin,
-                            title = if (target.pinnedAt > 0) "取消置顶" else "置顶会话",
-                        ) { actionTarget = null; vm.togglePin(target.id) }
-                        SheetAction(
-                            icon = Icons.Outlined.NotificationsOff,
-                            title = if (target.muted) "关闭免打扰" else "消息免打扰",
-                        ) { actionTarget = null; vm.toggleMute(target.id) }
-                        SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
-                            actionTarget = null
-                            deleting = target
-                        }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    SheetAction(
+                        icon = Icons.Outlined.PushPin,
+                        title = if (target.pinnedAt > 0) "取消置顶" else "置顶会话",
+                    ) { actionTarget = null; vm.togglePin(target.id) }
+                    SheetAction(
+                        icon = Icons.Outlined.NotificationsOff,
+                        title = if (target.muted) "关闭免打扰" else "消息免打扰",
+                    ) { actionTarget = null; vm.toggleMute(target.id) }
+                    SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
+                        actionTarget = null
+                        deleting = target
                     }
                 }
             }
         }
     }
     deleting?.let { target ->
-        AlertDialog(
+        LiquidGlassAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("删除本地记录") },
             text = { Text("仅删除本机上的聊天记录，服务器上的消息仍然保留；再次打开会话会重新获取历史。") },
@@ -233,15 +228,9 @@ fun ChatsScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
             ) {
-                SheetGlassSurface(
-                    shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
-                        SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
-                    }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
+                    SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
                 }
             }
         }
@@ -250,7 +239,7 @@ fun ChatsScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(item: ConversationEntity, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ConversationRow(item: ConversationEntity, titleModifier: Modifier = Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +257,7 @@ private fun ConversationRow(item: ConversationEntity, onClick: () -> Unit, onLon
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    item.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    item.title, modifier = Modifier.weight(1f).then(titleModifier), style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (item.unread > 0) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
