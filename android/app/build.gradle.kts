@@ -18,6 +18,18 @@ val appName = "Brandy"
 android {
     namespace = "com.glassous.brandy"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
+    // Compress the APK download. Android extracts the native library for the installed ABI.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        dex.useLegacyPackaging = true
+    }
+    // Optional per-ABI packages alongside the universal APK. Keep normal IDE builds single-output.
+    splits.abi {
+        isEnable = providers.gradleProperty("brandySplitApks").orNull == "true"
+        reset()
+        include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        isUniversalApk = true
+    }
     defaultConfig {
         applicationId = "com.glassous.brandy"
         minSdk = 33
@@ -79,9 +91,11 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
             val version = output.versionName.orNull ?: "2.0"
+            val abi = output.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
+                ?.let { "-${it.identifier}" }.orEmpty()
             (output as? com.android.build.api.variant.impl.VariantOutputImpl)
                 ?.outputFileName
-                ?.set("$appName-release-$version.apk")
+                ?.set("$appName-release-$version$abi.apk")
         }
     }
 }
