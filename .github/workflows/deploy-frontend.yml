@@ -29,6 +29,14 @@ jobs:
           cache: 'npm'
           cache-dependency-path: web/package-lock.json
 
+      - name: Prepare @gles/m3e (local file dependency)
+        run: |
+          LIB="$GITHUB_WORKSPACE/../../UI/GlesExpressive"
+          mkdir -p "$(dirname "$LIB")"
+          git clone --depth 1 https://github.com/Glassous/GlesExpressive.git "$LIB"
+          cd "$LIB/library"
+          npm install --no-audit --no-fund
+          npm run build
       - name: Install Frontend Dependencies
         working-directory: web
         run: npm ci

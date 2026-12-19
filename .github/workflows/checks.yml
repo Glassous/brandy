@@ -22,6 +22,15 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - if: matrix.app == 'web'
+        name: Prepare @gles/m3e (local file dependency)
+        run: |
+          LIB="$GITHUB_WORKSPACE/../../UI/GlesExpressive"
+          mkdir -p "$(dirname "$LIB")"
+          git clone --depth 1 https://github.com/Glassous/GlesExpressive.git "$LIB"
+          cd "$LIB/library"
+          npm install --no-audit --no-fund
+          npm run build
       - run: npm ci
       - run: npm run build
       - if: matrix.app == 'web'
