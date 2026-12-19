@@ -148,6 +148,11 @@ func main() {
 		return
 	}
 
+	transfer := newTransferBridge()
+	defer transfer.close()
+	mygo.BindAs("Transfer", transfer)
+	offline, closeOffline := offlinePage()
+	defer closeOffline()
 	var win *mygo.Window
 	mygo.App.OnSecondInstance(func(_ []string, _ string) {
 		if win != nil && !win.IsDestroyed() {
@@ -165,6 +170,9 @@ func main() {
 		if origin := trustedOrigin(targetURL); origin != "" {
 			page.TrustedOrigins = []string{origin}
 		}
+		if offline != "" {
+			page.TrustedOrigins = append(page.TrustedOrigins, trustedOrigin(offline))
+		}
 
 		win = mygo.NewWindow(mygo.WindowOptions{
 			Title:             appName,
@@ -179,6 +187,13 @@ func main() {
 			BackgroundColor:   "light-dark(#f5f6fa, #0e1117)",
 			Page:              page,
 		})
+		if offline != "" {
+			win.Page().OnDidFailLoad(func(_ *mygo.LoadError) {
+				if !strings.HasPrefix(win.Page().URL(), offline) {
+					_ = win.Page().LoadURL(offline)
+				}
+			})
+		}
 	})
 
 	if err := mygo.App.Run(); err != nil {

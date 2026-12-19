@@ -1,5 +1,6 @@
 # Preserve generic type signatures and annotations needed by Gson, Room, and Retrofit-style reflection.
 -keepattributes Signature
+-keep class org.webrtc.** { *; }
 -keepattributes *Annotation*
 -keepattributes EnclosingMethod
 -keepattributes InnerClasses

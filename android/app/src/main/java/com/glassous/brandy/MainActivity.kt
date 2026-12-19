@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleQrIntent(intent: android.content.Intent?) {
+        if (intent?.action == "com.glassous.brandy.OPEN_TRANSFER") {
+            (application as BrandyApplication).container.transfer.openPage.value = true
+        }
         val data = intent?.data ?: return
         if (data.scheme == "brandy" && data.host == "qr-login") {
             val uuid = data.getQueryParameter("uuid")?.trim()

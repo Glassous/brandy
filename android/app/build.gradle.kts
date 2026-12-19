@@ -87,6 +87,8 @@ androidComponents {
 }
 
 dependencies {
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    testImplementation("org.json:json:20240303")
     implementation(project(":gles-ui"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

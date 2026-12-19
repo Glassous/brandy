@@ -39,6 +39,7 @@ class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val prefs = AppPreferences(context)
     val sessionStore = SessionStore(context)
+    val transfer = com.glassous.brandy.feature.transfer.TransferHost(this)
     private var sessionRef: SessionRepository? = null
     val api = ApiClient(
         baseUrl = BuildConfig.API_BASE,
@@ -65,6 +66,7 @@ class AppContainer(context: Context) {
             session.state.collectLatest { state ->
                 when (state) {
                     is SessionState.LoggedIn -> {
+                        withContext(Dispatchers.Main) { transfer.start(state.user.id) }
                         val token = sessionStore.current()
                         if (token != null) realtime.connect(token)
                         val changed = lastAccount != state.user.id
@@ -72,6 +74,7 @@ class AppContainer(context: Context) {
                         if (changed) scope.launch { chat.catchUp(state.user.id) }
                     }
                     SessionState.LoggedOut -> {
+                        withContext(Dispatchers.Main) { transfer.shutdown() }
                         realtime.disconnect()
                         if (lastAccount.isNotBlank()) {
                             chat.clearGroupDetails(lastAccount)
@@ -96,6 +99,7 @@ class AppContainer(context: Context) {
     }
 
     fun onForeground() {
+        transfer.foreground(true)
         chat.setForeground(true)
         val account = session.accountId
         if (account.isNotBlank() && sessionStore.current() != null) {
@@ -104,6 +108,7 @@ class AppContainer(context: Context) {
     }
 
     fun onBackground() {
+        transfer.foreground(false)
         chat.setForeground(false)
     }
 }

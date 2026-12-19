@@ -25,9 +25,15 @@ class SessionStore(context: Context) {
     }
 
     fun clear() {
-        prefs.edit().remove("token").apply()
+        prefs.edit().remove("token").remove("transfer").apply()
         _token.value = null
     }
+
+    fun saveTransfer(value: String) {
+        prefs.edit().putString("transfer", encrypt(value)).apply()
+    }
+
+    fun transfer(): String? = runCatching { decrypt(prefs.getString("transfer", null)) }.getOrNull()
 
     private fun encrypt(token: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }

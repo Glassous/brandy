@@ -7,6 +7,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
@@ -152,7 +153,15 @@ private fun MainPagerScreen(
     dockCollapseState: com.glassous.glescompose.dock.NavigationDockCollapseState,
     hostState: SecondaryPageHostState,
 ) {
-    val pagerState = rememberPagerState(pageCount = { 4 })
+    val pagerState = rememberPagerState(pageCount = { 5 })
+    val invitations by container.transfer.invitations.collectAsStateWithLifecycle()
+    val openTransfer by container.transfer.openPage.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(openTransfer) {
+        if (openTransfer) {
+            pagerState.scrollToPage(3)
+            container.transfer.openPage.value = false
+        }
+    }
     val scope = rememberCoroutineScope()
     val isTablet = isTabletDevice()
     val collapseConnection = rememberNavigationDockCollapseConnection(dockCollapseState)
@@ -161,11 +170,12 @@ private fun MainPagerScreen(
     // 单独录制 HorizontalPager 内容给 NavigationDock 采样，避免 NavigationDock 采样包含自身的 backdrop 导致 RenderNode 循环栈溢出。
     val dockBackdrop = rememberLayerBackdrop()
 
-    val destinations = remember(unread) {
+    val destinations = remember(unread, invitations) {
         listOf(
             NavigationDockDestination(glyph = Icons.Rounded.ChatBubble, label = "聊天", badgeCount = unread),
             NavigationDockDestination(glyph = Icons.Rounded.Contacts, label = "联系人"),
             NavigationDockDestination(glyph = Icons.Rounded.Cloud, label = "云盘"),
+            NavigationDockDestination(glyph = Icons.Rounded.SwapHoriz, label = "文件传输", badgeCount = invitations),
             NavigationDockDestination(glyph = Icons.Rounded.Person, label = "我的"),
         )
     }
@@ -219,7 +229,8 @@ private fun MainPagerScreen(
                     onTransfer = { hostState.open(BrandyRoute.DriveTransfer, BrandyOrigins.DriveTransfer) },
                     onPicker = { op, id -> hostState.open(BrandyRoute.DrivePicker(op, id), null) },
                 )
-                3 -> MeScreen(
+                3 -> com.glassous.brandy.feature.transfer.TransferPage(container, pagerState.currentPage == 3, bottomInset)
+                4 -> MeScreen(
                     container = container,
                     bottomPadding = bottomInset,
                     onEditCard = { hostState.open(BrandyRoute.MeEdit, BrandyOrigins.MeEdit) },
