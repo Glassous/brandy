@@ -141,6 +141,8 @@ func main() {
 	api := r.Group("/api")
 	api.Use(middleware.AuthMiddleware())
 	api.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
+	api.POST("/transfer/ticket", handlers.TransferTicket)
+	r.GET("/api/transfer/ws", handlers.TransferSocket)
 	{
 		// System settings (public to logged-in users)
 		api.GET("/system/settings", handlers.GetSystemSettingsPublic)
