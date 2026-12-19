@@ -100,6 +100,20 @@ class TransferProtocolTest {
         assertEquals("", history.files.single().source)
     }
 
+    @Test fun interruptedTransferAutoResumesAfterRestart() {
+        val file = TransferFile("恢复.bin", 4096)
+        val moving = TransferTask("moving", "设备", false, listOf(file), false, null)
+        moving.phase = Phase.Moving
+        assertTrue(TransferTask.restore(moving.snapshot()).autoResume)
+        moving.phase = Phase.Paused
+        moving.autoResume = true
+        assertTrue(TransferTask.restore(moving.snapshot()).autoResume)
+        moving.autoResume = false
+        assertFalse(TransferTask.restore(moving.snapshot()).autoResume)
+        moving.phase = Phase.Done
+        assertFalse(TransferTask.restore(moving.snapshot()).autoResume)
+    }
+
     @Test fun remoteFileCannotSpecifyLocalSource() {
         val file = TransferFile("说明.txt", 0, 8, "content://private/example")
         assertFalse(file.json().has("source"))

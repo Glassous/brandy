@@ -139,6 +139,8 @@ internal class TransferSession(
     private fun disconnected() {
         state = state.copy(online = false)
         tasks.values.filter { it.tunnel != null }.forEach(::retry)
+        tasks.values.filter { it.phase == Phase.Connecting && it.deadline > now + 5000 }
+            .forEach { it.deadline = now + 5000 }
         devices = emptyList()
         friendPresence = null
         waitingFor = null
@@ -239,7 +241,19 @@ internal class TransferSession(
             wsRelay = msg.optBoolean("relay")
             ice = msg.getJSONArray("ice")
             state = state.copy(online = true, notice = "")
-            tasks.values.filter { !it.local && it.phase == Phase.Paused }.forEach { tell(it, "credentials") }
+            val resumed = mutableListOf<TransferTask>()
+            for (task in tasks.values.toList()) {
+                if (task.phase.terminal || task.phase == Phase.Invite) continue
+                if (task.phase == Phase.Paused && task.autoResume) {
+                    resumed.add(task)
+                    continue
+                }
+                if (task.peer != null) {
+                    if (!task.local) tell(task, "credentials")
+                    if (task.phase == Phase.Retry && task.retryAt > now) task.retryAt = now
+                }
+            }
+            resumed.forEach(::resumeTask)
             refresh()
             render()
             return
@@ -292,20 +306,28 @@ internal class TransferSession(
                 if (t.outgoing) t.files.forEach(storage::retain)
                 begin(t)
             }
-            "credentials" -> t.ice = msg.getJSONArray("ice")
-            "signal" -> if (t.phase.busy) {
+            "credentials" -> msg.optJSONArray("ice")?.let { t.ice = it }
+            "signal" -> if (t.phase.busy || (t.phase == Phase.Paused && t.autoResume && !t.outgoing)) {
                 val key = network.crypto.shared(t.peer!!.getString("key"))
                 val signal = TransferCrypto.open(key, msg.getString("payload"), "signal:$id")
                 val sdp = signal.getJSONObject("sdp")
                 val round = signal.getInt("round")
                 if (!t.outgoing && sdp.getString("type") == "offer" && round > t.round) {
+                    if (t.phase == Phase.Paused) {
+                        t.autoResume = false
+                        if (!t.local) tell(t, "credentials")
+                    }
                     t.round = round
                     negotiate(t, sdp, signal.optBoolean("relay"))
-                } else if (t.outgoing && sdp.getString("type") == "answer" && round == t.round) {
+                } else if (t.outgoing && t.phase.busy && sdp.getString("type") == "answer" && round == t.round) {
                     t.connection?.answer(sdp.getString("sdp"))
                 }
             }
-            "resume" -> if (t.phase == Phase.Paused) begin(t)
+            "resume" -> if (t.phase == Phase.Paused) {
+                t.autoResume = false
+                if (!t.local) tell(t, "credentials")
+                begin(t)
+            }
             "pause" -> if (t.phase.busy) pause(t)
             "done" -> if (t.outgoing) end(t, Phase.Done)
             "cancel" -> end(t, Phase.Cancel)
@@ -350,11 +372,7 @@ internal class TransferSession(
                     end(t, Phase.Cancel)
                 }
                 "pause" -> if (t.phase.busy) { notifyPeer(t, action); pause(t) }
-                "resume" -> if (t.phase == Phase.Paused) {
-                    if (!t.local) tell(t, "credentials")
-                    tell(t, "resume")
-                    begin(t)
-                }
+                "resume" -> if (t.phase == Phase.Paused) resumeTask(t)
             }
         }
     }
@@ -391,9 +409,10 @@ internal class TransferSession(
         render()
     }
 
-    private fun pause(t: TransferTask, reason: String = "") {
+    private fun pause(t: TransferTask, reason: String = "", auto: Boolean = false) {
         t.disconnect()
         t.releaseFiles()
+        t.autoResume = auto
         t.phase = Phase.Paused
         t.note = reason
         save(t)
@@ -404,22 +423,40 @@ internal class TransferSession(
         t.useSocket = false
         t.lostAt = 0
         t.attempts = 0
+        t.autoResume = false
         t.note = ""
         t.phase = Phase.Connecting
         t.deadline = now + 18000
         if (t.outgoing) negotiate(t) else { save(t); render() }
     }
 
+    private fun resumeTask(t: TransferTask) {
+        if (t.phase.terminal || t.phase == Phase.Invite) return
+        t.disconnect()
+        t.useSocket = false
+        t.lostAt = 0
+        t.attempts = 0
+        t.autoResume = false
+        t.note = ""
+        t.phase = Phase.Connecting
+        t.deadline = now + 18000
+        save(t)
+        if (!t.local) tell(t, "credentials")
+        tell(t, "resume")
+        if (t.outgoing) negotiate(t) else render()
+    }
+
     private fun retry(t: TransferTask) {
         if (!t.phase.busy) return
         t.disconnect()
         if (t.lostAt == 0L) t.lostAt = now
-        if (now - t.lostAt >= 120000) {
+        if (now - t.lostAt >= 180000) {
             tell(t, "pause")
-            pause(t, "长时间未连接，点击继续重试")
+            pause(t, "长时间未连接，点击继续或等待网络恢复后自动重试", auto = true)
             return
         }
         t.phase = Phase.Retry
+        t.autoResume = false
         t.retryAt = now + minOf(15000L, 1000L shl minOf(t.attempts++, 4))
         if (!t.local) tell(t, "credentials")
         render()

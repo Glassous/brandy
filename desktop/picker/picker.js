@@ -46,6 +46,7 @@ function kind(item){
 const selected=new Map(), historyStack=[];
 let multiple=true, trail=[], entries=[], matching=[], inCart=false, request=0, sort='name', dir=1, type='all', shown=0, anchor=-1, busy=false;
 const compare=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
+const hanStart=/^\p{Script=Han}/u;
 const date=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'});
 const fail=error=>{$('message').textContent=error.message||String(error)};
 const current=()=>trail[0]?.path||'';
@@ -120,7 +121,11 @@ function render(){
  crumbs.scrollLeft=crumbs.scrollWidth;
  for(const p of $('places').querySelectorAll('button'))p.setAttribute('aria-current',!inCart&&p.title===current());
  const q=$('query').value.trim().toLowerCase();
- const byName=(a,b)=>compare.compare(a.name,b.name);
+ const byName=(a,b)=>{
+  const ah=hanStart.test(a.name),bh=hanStart.test(b.name);
+  if(ah!==bh)return ah?1:-1;
+  return compare.compare(a.name,b.name);
+ };
  matching=inCart?[...selected.values()]:entries.filter(e=>e.name.toLowerCase().includes(q)&&(e.folder||type==='all'||type===kind(e)))
    .sort((a,b)=>Number(b.folder)-Number(a.folder)||dir*((sort==='name'?0:a[sort]-b[sort])||byName(a,b)));
  for(const b of document.querySelectorAll('[data-sort]')){

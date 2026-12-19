@@ -1,6 +1,10 @@
 # Preserve generic type signatures and annotations needed by Gson, Room, and Retrofit-style reflection.
 -keepattributes Signature
 -keep class org.webrtc.** { *; }
+# WebRTC native JNI_OnLoad looks up org.jni_zero.JniZero through FindClass. Without this keep rule R8
+# removes the class and System.loadLibrary aborts in JNI_OnLoad on release builds.
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.JniZeroJni
 -keepattributes *Annotation*
 -keepattributes EnclosingMethod
 -keepattributes InnerClasses

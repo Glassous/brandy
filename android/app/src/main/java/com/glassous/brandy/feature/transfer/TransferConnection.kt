@@ -38,6 +38,7 @@ internal class TransferConnection(
     private var opened = false
     private var published = false
     private var localSet = false
+    @Volatile private var iceState = PeerConnection.IceConnectionState.NEW
 
     private fun dispatch(block: () -> Unit) {
         scope.launch {
@@ -151,7 +152,15 @@ internal class TransferConnection(
         if (state == PeerConnection.IceGatheringState.COMPLETE) dispatch { publish() }
     }
     override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-        if (state == PeerConnection.IceConnectionState.FAILED) dispatch(onLost)
+        iceState = state
+        when (state) {
+            PeerConnection.IceConnectionState.FAILED -> dispatch(onLost)
+            PeerConnection.IceConnectionState.DISCONNECTED -> scope.launch {
+                delay(4500)
+                if (!closed && iceState == PeerConnection.IceConnectionState.DISCONNECTED) dispatch(onLost)
+            }
+            else -> Unit
+        }
     }
     override fun onDataChannel(channel: DataChannel) = dispatch { bind(channel) }
     override fun onIceCandidate(candidate: IceCandidate) = Unit

@@ -35,6 +35,7 @@ internal class TransferTask(
     var retryAt = 0L
     var lostAt = 0L
     var attempts = 0
+    var autoResume = false
     var ice = JSONArray()
     var connection: TransferConnection? = null
     var tunnel: RelayChannel? = null
@@ -69,7 +70,8 @@ internal class TransferTask(
     fun snapshot() = obj("id" to id, "label" to label, "out" to outgoing, "local" to local,
         "peer" to peer, "index" to index, "offset" to offset, "round" to round,
         "saved" to JSONArray(saved), "files" to JSONArray(files.map { it.json(outgoing && !phase.terminal) }),
-        "uris" to JSONArray(savedUris), "updated" to System.currentTimeMillis(), "phase" to phase.name, "note" to note)
+        "uris" to JSONArray(savedUris), "updated" to System.currentTimeMillis(), "phase" to phase.name, "note" to note,
+        "autoResume" to autoResume)
 
     companion object {
         fun restore(json: JSONObject): TransferTask {
@@ -79,8 +81,10 @@ internal class TransferTask(
                 index = json.getInt("index")
                 offset = json.getLong("offset")
                 round = json.getInt("round")
-                phase = Phase.valueOf(json.getString("phase")).takeIf { it.terminal } ?: Phase.Paused
-                note = json.optString("note")
+                val savedPhase = runCatching { Phase.valueOf(json.getString("phase")) }.getOrDefault(Phase.Paused)
+                phase = savedPhase.takeIf { it.terminal } ?: Phase.Paused
+                autoResume = !phase.terminal && (savedPhase.busy || json.optBoolean("autoResume", false))
+                note = if (autoResume) "网络恢复后将自动继续" else json.optString("note")
                 val paths = json.getJSONArray("saved")
                 repeat(paths.length()) {
                     saved.add(paths.getString(it))
