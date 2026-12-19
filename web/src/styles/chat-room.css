@@ -743,14 +743,7 @@ color: var(--md-sys-color-primary);
 background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
 }
 
-/* Fix emoji-picker-react search icon overlap caused by global input styles */
-.cr-sticker-panel input.epr-search,
-.cr-sticker-panel .epr-search-container input,
-.cr-sticker-panel input[placeholder*="搜索"],
-.cr-sticker-panel .EmojiPickerReact input {
-padding-left: 55px !important;
-padding-right: 30px !important;
-}
+
 
 
 }

@@ -14,7 +14,6 @@
     "@gles/m3e": "file:../../../UI/GlesExpressive/library",
     "@gsap/react": "^2.1.2",
     "cos-js-sdk-v5": "^1.10.1",
-    "emoji-picker-react": "^4.19.1",
     "gsap": "^3.15.0",
     "lucide-react": "^1.17.0",
     "marked": "^18.0.4",

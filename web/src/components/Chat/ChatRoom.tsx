@@ -14,7 +14,7 @@ import MediaPreviewModal from './MediaPreviewModal';
 import { ChatMediaContext, type MediaItem } from './ChatMediaContext';
 import { Folder, File, Trash2, Upload, Plus, Edit3, ArrowLeft } from 'lucide-react';
 import GameRoomModal from './GameRoomModal';
-import EmojiPicker, { Theme } from 'emoji-picker-react';
+import EmojiPicker from '../EmojiPicker/EmojiPicker';
 import { AnimatedPortal } from '../shared/AnimatedPortal';
 import { Portal } from '../shared/Portal';
 import '../../styles/chat-room.css';
@@ -2476,15 +2476,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
 
                     <div className="cr-sticker-content" style={stickerPanelTab === 'emoji' ? { padding: 0, overflow: 'hidden' } : undefined}>
                       {stickerPanelTab === 'emoji' ? (
-                        <EmojiPicker
-                          onEmojiClick={(emojiData) => handleEmojiClick(emojiData.emoji)}
-                          width="100%"
-                          height="100%"
-                          theme={document.documentElement.getAttribute('data-theme') === 'dark' ? Theme.DARK : Theme.LIGHT}
-                          searchPlaceholder="搜索表情..."
-                          lazyLoadEmojis={true}
-                          skinTonesDisabled={true}
-                        />
+                        <EmojiPicker onSelect={handleEmojiClick} />
                       ) : (
                         <div className="cr-sticker-grid">
                           {/* Add Sticker Button */}
