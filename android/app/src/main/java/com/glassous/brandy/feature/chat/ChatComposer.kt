@@ -31,14 +31,16 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +127,7 @@ internal fun ChatComposer(
                                 Text("引用 ${quote.senderName.ifBlank { "消息" }}", style = MaterialTheme.typography.labelSmall, color = colors.primary)
                                 Text(previewOf(quote.content, quote.recalled), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton(onClick = { vm.quote = null }) { Icon(Icons.Filled.Close, "取消引用") }
+                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.quote = null }) { Icon(Icons.Filled.Close, "取消引用") }
                         }
                     }
                     if (vm.pendingAttachments.isNotEmpty() || vm.readingAttachments || vm.attachmentError != null) {
@@ -198,17 +200,17 @@ private fun ComposerControls(
                     },
                 )
                 Box(segment) {
-                    IconButton(onClick = onOpenEmoji, modifier = Modifier.size(ControlSize)) {
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = onOpenEmoji, modifier = Modifier.size(ControlSize)) {
                         Icon(Icons.Outlined.EmojiEmotions, "表情")
                     }
                 }
                 Row(segment) {
-                    IconButton(onClick = onOpenAttachments, modifier = Modifier.size(ControlSize)) {
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = onOpenAttachments, modifier = Modifier.size(ControlSize)) {
                         Icon(Icons.Filled.Add, "添加附件")
                     }
                     if (showSend) {
                         val enabled = !vm.sending && !vm.readingAttachments
-                        IconButton(onClick = vm::send, enabled = enabled, modifier = Modifier.size(ControlSize)) {
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = vm::send, enabled = enabled, modifier = Modifier.size(ControlSize)) {
                             Box(
                                 Modifier.size(36.dp).background(
                                     if (enabled) colors.primary else colors.surfaceContainerHighest, CircleShape,
@@ -262,18 +264,20 @@ private fun PendingAttachments(
         if (vm.readingAttachments || vm.attachmentError != null) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (vm.readingAttachments) {
-                    CircularProgressIndicator(Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(Modifier.padding(end = 8.dp).size(18.dp))
                     Text("正在读取附件…", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text(vm.attachmentError.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.error)
-                    IconButton(onClick = vm::clearAttachmentError) { Icon(Icons.Filled.Close, "关闭附件提示") }
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = vm::clearAttachmentError) { Icon(Icons.Filled.Close, "关闭附件提示") }
                 }
             }
         }
         if (files.size > 1) {
-            Row(Modifier.padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = !vm.combineAttachments, onClick = { vm.combineAttachments = false }, label = { Text("分开发送") }, enabled = !vm.sending)
-                FilterChip(selected = vm.combineAttachments, onClick = { vm.combineAttachments = true }, label = { Text("合并发送") }, enabled = !vm.sending)
+            Row(Modifier.padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                ToggleButton(checked = !vm.combineAttachments, onCheckedChange = { vm.combineAttachments = false },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(), enabled = !vm.sending) { Text("分开发送") }
+                ToggleButton(checked = vm.combineAttachments, onCheckedChange = { vm.combineAttachments = true },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(), enabled = !vm.sending) { Text("合并发送") }
             }
         }
         if (files.isNotEmpty()) {
@@ -300,13 +304,13 @@ private fun PendingAttachments(
                                     )
                                 }
                                 if (!vm.sending) {
-                                    IconButton(onClick = { vm.removeAttachment(file.id) }, modifier = Modifier.size(40.dp)) {
+                                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.removeAttachment(file.id) }, modifier = Modifier.size(40.dp)) {
                                         Icon(Icons.Filled.Close, "移除 ${file.name}", Modifier.size(18.dp))
                                     }
                                 }
                             }
                             file.progress?.let { percent ->
-                                LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                                LinearWavyProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                             }
                         }
                     }
@@ -320,7 +324,7 @@ private fun PendingAttachments(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(file.name, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = { preview = null }) { Icon(Icons.Filled.Close, "关闭预览") }
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { preview = null }) { Icon(Icons.Filled.Close, "关闭预览") }
                     }
                     AsyncImage(
                         model = file.previewModel, contentDescription = file.name, contentScale = ContentScale.Fit,

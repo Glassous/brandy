@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AttachFile
@@ -18,10 +21,12 @@ import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,14 +61,16 @@ internal fun ChatAttachmentSheet(
     var showCloud by remember { mutableStateOf(false) }
     FloatingBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset + 6.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset + 6.dp),
         ) {
             if (showCloud) {
                 ChatCloudPicker(service, onBack = { showCloud = false }, onPick = onPickCloud)
             } else {
-                SheetAction(Icons.Outlined.Image, "从相册选择图片", containerColor = Color.Transparent, onClick = onPickPhotos)
-                SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
-                SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                    SheetAction(Icons.Outlined.Image, "从相册选择图片", containerColor = Color.Transparent, onClick = onPickPhotos)
+                    SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
+                    SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
+                }
             }
         }
     }
@@ -96,7 +103,7 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = {
+            IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
                 if (path.isEmpty()) onBack() else {
                     loading = true
                     path = path.dropLast(1)
@@ -108,14 +115,14 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
             }
         }
         when {
-            loading -> Box(Modifier.fillMaxWidth().heightIn(min = 132.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            loading -> Box(Modifier.fillMaxWidth().heightIn(min = 132.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
             error != null -> Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { reload++ }) { Text("重新加载") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text("重新加载") }
             }
             entries.isEmpty() -> Text("此文件夹为空", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> key(folder?.id) {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 300.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     items(entries, key = { it.id }) { entry ->
                         val isFolder = entry.type == "folder"
                         val isSelectable = entry.type == "file" && entry.url.isNotBlank()
@@ -148,7 +155,7 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
                 }
             }
         }
-        TextButton(onClick = { onPick(selected.values.toList()) }, enabled = selected.isNotEmpty(), modifier = Modifier.align(Alignment.End).padding(top = 6.dp)) {
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(selected.values.toList()) }, enabled = selected.isNotEmpty(), modifier = Modifier.align(Alignment.End).padding(top = 6.dp)) {
             Text(if (selected.isEmpty()) "添加附件" else "添加 ${selected.size} 个附件")
         }
     }

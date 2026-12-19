@@ -106,7 +106,13 @@ class BrandyService(val api: ApiClient) {
     suspend fun groups(): List<GroupDto> = api.getList("/api/groups")
     suspend fun createGroup(name: String, members: List<String>): GroupDto =
         api.post("/api/groups", mapOf("name" to name, "members" to members))
-    suspend fun updateGroupName(id: String, name: String) { api.text("/api/groups/$id", "PUT", mapOf("name" to name)) }
+    suspend fun updateGroup(id: String, name: String?, avatar: String?) {
+        val changes = buildMap {
+            if (name != null) put("name", name)
+            if (avatar != null) put("avatar", avatar)
+        }
+        if (changes.isNotEmpty()) api.text("/api/groups/$id", "PUT", changes)
+    }
     suspend fun updateAnnouncement(id: String, text: String) { api.text("/api/groups/$id/announcement", "PUT", mapOf("announcement" to text)) }
     suspend fun addMembers(id: String, members: List<String>) { api.text("/api/groups/$id/members", "POST", mapOf("members" to members)) }
     suspend fun removeMember(id: String, userId: String) { api.text("/api/groups/$id/members/$userId", "DELETE") }

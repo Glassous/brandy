@@ -1,17 +1,15 @@
 package com.glassous.brandy.feature.contacts
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,27 +21,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PersonSearch
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,23 +44,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.google.gson.reflect.TypeToken
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.data.model.FriendDto
 import com.glassous.brandy.data.model.FriendRequestDto
 import com.glassous.brandy.data.model.User
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.ConfirmDialog
+import com.glassous.brandy.ui.components.DangerButton
 import com.glassous.brandy.ui.components.DetailPage
 import com.glassous.brandy.ui.components.EmptyView
 import com.glassous.brandy.ui.components.ErrorView
@@ -75,15 +68,15 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
-import com.glassous.brandy.ui.components.SettingRow
-import com.glassous.brandy.navigation.BrandyOrigins
+import com.glassous.brandy.ui.formatTime
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
-import com.glassous.brandy.ui.formatTime
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private class ContactsViewModel(private val container: AppContainer) : ViewModel() {
@@ -97,11 +90,13 @@ private class ContactsViewModel(private val container: AppContainer) : ViewModel
 
     init {
         viewModelScope.launch {
-            container.cache.get(account, "friends", object : TypeToken<List<FriendDto>>() {})?.let { friends = it }
-            refresh()
-        }
-        viewModelScope.launch {
-            try { requestCount = container.service.friendRequests().size } catch (_: ApiException) {}
+            container.db.cache().observeJson(account, "friends").distinctUntilChanged().collect { json ->
+                if (json != null) {
+                    val type = object : TypeToken<List<FriendDto>>() {}.type
+                    runCatching { container.api.gson.fromJson<List<FriendDto>>(json, type) }
+                        .getOrNull()?.let { friends = it }
+                }
+            }
         }
     }
 
@@ -180,11 +175,11 @@ fun ContactsScreen(
                     items(list, key = { it.id }) { friend ->
                         SharedCardOriginContainer(origin = BrandyOrigins.friend(friend.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
                             ListItem(
-                                headlineContent = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
+                                content = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
                                 supportingContent = { if (friend.remark.isNotBlank() && friend.nickname.isNotBlank()) Text(friend.nickname) },
                                 leadingContent = { AppAvatar(friend.avatar, friend.displayName, 46.dp) },
-                                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
-                                modifier = Modifier.clickable { onOpenFriend(friend.id) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                onClick = { onOpenFriend(friend.id) },
                             )
                         }
                     }
@@ -252,17 +247,17 @@ fun ContactRequestsScreen(container: AppContainer, onBack: () -> Unit) {
             vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
             when {
                 items == null -> LoadingView()
-                items!!.isEmpty() -> EmptyView("没有新的好友申请")
+                items.isEmpty() -> EmptyView("没有新的好友申请")
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(items!!, key = { it.requestId }) { req ->
+                    items(items, key = { it.requestId }) { req ->
                         ListItem(
-                            headlineContent = { Text(req.senderNickname.ifBlank { req.senderUsername }) },
+                            content = { Text(req.senderNickname.ifBlank { req.senderUsername }) },
                             supportingContent = { Text("@" + req.senderUsername + " · " + formatTime(com.glassous.brandy.data.model.Times.parse(req.createdAt))) },
                             leadingContent = { AppAvatar(req.senderAvatar, req.senderNickname, 46.dp) },
                             trailingContent = {
                                 Row {
-                                    TextButton(onClick = { vm.handle(req.requestId, "rejected") }, enabled = vm.working.isBlank()) { Text("拒绝") }
-                                    TextButton(onClick = { vm.handle(req.requestId, "accepted") }, enabled = vm.working.isBlank()) { Text("接受") }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "rejected") }, enabled = vm.working.isBlank()) { Text("拒绝") }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "accepted") }, enabled = vm.working.isBlank()) { Text("接受") }
                                 }
                             },
                         )
@@ -324,7 +319,7 @@ fun AddFriendScreen(container: AppContainer, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormTextField(vm.query, { vm.query = it }, "用户名", modifier = Modifier.weight(1f))
-                TextButton(onClick = vm::search, enabled = !vm.busy) { Text("搜索") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = vm::search, enabled = !vm.busy) { Text("搜索") }
             }
             Spacer(Modifier.height(8.dp))
             vm.notice.takeIf { it.isNotBlank() }?.let { InlineNotice(it) }
@@ -342,7 +337,7 @@ fun AddFriendScreen(container: AppContainer, onBack: () -> Unit) {
                             Text(user.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                             Text("@" + user.username, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { vm.add(user.username) }, enabled = !vm.busy) { Text("加好友") }
+                        TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.add(user.username) }, enabled = !vm.busy) { Text("加好友") }
                     }
                 }
             }
@@ -362,18 +357,44 @@ private class FriendViewModel(private val container: AppContainer, private val u
     var notice by mutableStateOf("")
     var busy by mutableStateOf(false)
         private set
-    init {
+    private val cacheType = object : TypeToken<List<FriendDto>>() {}
+    var loading by mutableStateOf(false)
+        private set
+    var missing by mutableStateOf(false)
+        private set
+    var fallback by mutableStateOf<FriendDto?>(null)
+        private set
+
+    fun reload() {
+        if (loading || busy) return
+        loading = true
+        error = null
+        notice = ""
         viewModelScope.launch {
             try {
+                if (friend == null && !missing) {
+                    friend = container.cache.get(account, "friends", cacheType)?.firstOrNull { it.id == userId }
+                }
+                val chatId = container.chat.conversationId("friend", userId)
+                fallback = container.chat.conversation(account, chatId)?.let {
+                    FriendDto(id = userId, nickname = it.title, avatar = it.avatar)
+                }
                 val list = container.service.friends()
-                container.cache.put(account, "friends", container.api.gson.toJson(list))
                 friend = list.firstOrNull { it.id == userId }
-                if (friend == null) error = "找不到该好友"
-            }
-            catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "加载失败" }
+                missing = friend == null
+                container.cache.put(account, "friends", container.api.gson.toJson(list))
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.message ?: "好友资料加载失败" }
+            finally { loading = false }
         }
     }
+
+    private suspend fun updateCachedFriend(updated: FriendDto?) {
+        val list = container.cache.get(account, "friends", cacheType) ?: return
+        val newList = list.mapNotNull { if (it.id == userId) updated else it }
+        container.cache.put(account, "friends", container.api.gson.toJson(newList))
+    }
+
     fun prepareChat(value: FriendDto, onDone: () -> Unit) {
         viewModelScope.launch {
             container.chat.ensureConversation(account, "friend", userId, value.displayName, value.avatar)
@@ -381,26 +402,36 @@ private class FriendViewModel(private val container: AppContainer, private val u
         }
     }
     fun setRemark(remark: String) {
-        if (busy) return
+        if (busy || loading || friend == null) return
         viewModelScope.launch {
             busy = true
             try {
                 container.service.updateRemark(userId, remark.trim())
                 friend = friend?.copy(remark = remark.trim())
+                friend?.let {
+                    container.chat.updateConversationInfo(account, "friend", userId, it.displayName, it.avatar)
+                    updateCachedFriend(it)
+                }
                 notice = "备注已更新"
                 error = null
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "保存失败" }
+            catch (e: Exception) { error = e.message ?: "保存失败" }
             finally { busy = false }
         }
     }
     fun delete(onDone: () -> Unit) {
+        if (busy || loading || friend == null) return
         viewModelScope.launch {
+            busy = true
             try {
                 container.service.deleteFriend(userId)
+                friend = null
+                missing = true
+                updateCachedFriend(null)
                 onDone()
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "删除失败" }
+            catch (e: Exception) { error = e.message ?: "删除失败" }
+            finally { busy = false }
         }
     }
 }
@@ -430,60 +461,62 @@ fun FriendProfileContent(
     onOpenChat: (String, String) -> Unit = { _, _ -> },
     onDeleted: () -> Unit,
 ) {
-    val vm = appViewModel(key = "friend-$userId") { FriendViewModel(it, userId) }
+    val vm = appViewModel(key = "friend-profile:${container.session.accountId}:$userId") { FriendViewModel(it, userId) }
     var remark by remember { mutableStateOf("") }
     var editingRemark by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val friend = vm.friend
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        vm.error?.let { InlineNotice(it, isError = true) }
+    androidx.compose.runtime.LaunchedEffect(vm) { vm.reload() }
+    val friend = vm.friend ?: vm.fallback
+    val canEdit = vm.friend != null && !vm.loading && !vm.busy
+    Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp)) {
+        vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::reload) }
         if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-        if (friend == null) {
-            if (vm.error == null) LoadingView(Modifier.height(280.dp))
-        } else {
-            if (showHeader) {
-                Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppAvatar(friend.avatar, friend.displayName, 72.dp)
-                    Spacer(Modifier.width(18.dp))
-                    Column {
-                        Text(friend.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                        Text("@" + friend.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-            } else {
-                Spacer(Modifier.height(8.dp))
-                Text("@" + friend.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
+        if (friend != null && showHeader) {
+            Row(Modifier.padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppAvatar(friend.avatar, friend.displayName, 72.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(friend.displayName, style = MaterialTheme.typography.headlineSmallEmphasized)
             }
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingRow(Icons.Outlined.Edit, "备注", friend.remark.ifBlank { "未设置" }, onClick = {
-                        remark = friend.remark; editingRemark = true
-                    })
-                    if (showMessageButton) {
-                        SettingRow(Icons.AutoMirrored.Filled.Message, "发消息", onClick = {
-                            vm.prepareChat(friend) { onOpenChat("friend", userId) }
-                        })
-                    }
-                }
+        }
+        if (vm.missing) {
+            InlineNotice("对方已不在好友列表中", onRetry = vm::reload)
+        } else if (friend == null || vm.friend == null) {
+            if (vm.error == null) LoadingView(Modifier.height(200.dp))
+        } else {
+            val count = if (showMessageButton) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(0, count),
+                    supportingContent = { Text("@${friend.username}") },
+                ) { Text(friend.nickname.ifBlank { friend.username }) }
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(1, count),
+                    enabled = canEdit,
+                    leadingContent = { Icon(Icons.Outlined.Edit, null) },
+                    supportingContent = { Text(friend.remark.ifBlank { "未设置" }) },
+                    onClick = { remark = friend.remark; editingRemark = true },
+                ) { Text("备注") }
+                if (showMessageButton) SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(2, count),
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Message, null) },
+                    onClick = { vm.prepareChat(friend) { onOpenChat("friend", userId) } },
+                ) { Text("发消息") }
             }
             Spacer(Modifier.height(24.dp))
-            PrimaryActionButton("删除好友", { confirmDelete = true }, enabled = !vm.busy)
+            DangerButton("删除好友", { confirmDelete = true }, enabled = canEdit)
             Spacer(Modifier.height(24.dp))
         }
     }
-    if (editingRemark) {
+    if (editingRemark && canEdit) {
         AlertDialog(
             onDismissRequest = { editingRemark = false },
             title = { Text("设置备注") },
             text = { FormTextField(remark, { remark = it }, "备注名") },
-            confirmButton = { TextButton(onClick = { vm.setRemark(remark); editingRemark = false }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { editingRemark = false }) { Text("取消") } },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.setRemark(remark); editingRemark = false }) { Text("保存") } },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { editingRemark = false }) { Text("取消") } },
         )
     }
-    if (confirmDelete) ConfirmDialog("删除好友", "删除后将无法再直接聊天，历史关系不会自动恢复。", "删除", { confirmDelete = false; vm.delete(onDeleted) }, { confirmDelete = false }, danger = true)
+    if (confirmDelete && canEdit) ConfirmDialog("删除好友", "删除后将无法再直接聊天，历史关系不会自动恢复。", "删除", { confirmDelete = false; vm.delete(onDeleted) }, { confirmDelete = false }, danger = true)
 }
 
 private class NewGroupViewModel(private val container: AppContainer) : ViewModel() {
@@ -538,10 +571,10 @@ fun NewGroupScreen(container: AppContainer, onBack: () -> Unit, onCreated: (com.
             else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(friends, key = { it.id }) { friend ->
                     ListItem(
-                        headlineContent = { Text(friend.displayName) },
+                        content = { Text(friend.displayName) },
                         leadingContent = { AppAvatar(friend.avatar, friend.displayName, 44.dp) },
                         trailingContent = { Checkbox(checked = friend.id in selected, onCheckedChange = { vm.toggle(friend.id) }) },
-                        modifier = Modifier.clickable { vm.toggle(friend.id) },
+                        onClick = { vm.toggle(friend.id) },
                     )
                 }
             }

@@ -1,16 +1,12 @@
 package com.glassous.brandy.feature.chats
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
@@ -33,21 +30,14 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +54,7 @@ import com.glassous.brandy.AppContainer
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.core.realtime.ConnectionState
 import com.glassous.brandy.data.local.ConversationEntity
-import com.glassous.brandy.data.repository.SessionState
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.EmptyView
@@ -72,7 +62,8 @@ import com.glassous.brandy.ui.components.ErrorView
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
-import com.glassous.brandy.navigation.BrandyOrigins
+import com.glassous.brandy.ui.formatTime
+import com.glassous.brandy.ui.previewOf
 import com.glassous.glescompose.glass.SheetGlassSurface
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
@@ -82,8 +73,6 @@ import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
-import com.glassous.brandy.ui.formatTime
-import com.glassous.brandy.ui.previewOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -198,7 +187,10 @@ fun ChatsScreen(
             onDismissRequest = { actionTarget = null },
             sheetState = sheetState,
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
+            ) {
                 SheetGlassSurface(
                     shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -227,8 +219,8 @@ fun ChatsScreen(
             onDismissRequest = { deleting = null },
             title = { Text("删除本地记录") },
             text = { Text("仅删除本机上的聊天记录，服务器上的消息仍然保留；再次打开会话会重新获取历史。") },
-            confirmButton = { TextButton(onClick = { vm.deleteLocal(target.id); deleting = null }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.deleteLocal(target.id); deleting = null }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleting = null }) { Text("取消") } },
         )
     }
     if (showCreateSheet) {
@@ -237,7 +229,10 @@ fun ChatsScreen(
             onDismissRequest = { showCreateSheet = false },
             sheetState = sheetState,
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
+            ) {
                 SheetGlassSurface(
                     shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,

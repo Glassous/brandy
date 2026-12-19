@@ -1,7 +1,6 @@
 package com.glassous.brandy.feature.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,7 +152,7 @@ fun AuthScreen() {
                         FormTextField(ui.email, vm::email, "邮箱", keyboardType = KeyboardType.Email)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FormTextField(ui.code, vm::code, "邮箱验证码", modifier = Modifier.weight(1f))
-                            TextButton(onClick = vm::sendCode, enabled = !ui.sending) { Text(if (ui.sending) "发送中…" else "发送验证码") }
+                            TextButton(shapes = ButtonDefaults.shapes(), onClick = vm::sendCode, enabled = !ui.sending) { Text(if (ui.sending) "发送中…" else "发送验证码") }
                         }
                     }
                     if (ui.mode != AuthMode.Code) {

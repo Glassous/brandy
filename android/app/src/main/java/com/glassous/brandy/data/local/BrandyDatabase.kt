@@ -161,6 +161,9 @@ interface MessageDao {
 
 @Dao
 interface CacheDao {
+    @Query("SELECT json FROM cache_entries WHERE accountId = :accountId AND cacheKey = :key")
+    fun observeJson(accountId: String, key: String): Flow<String?>
+
     @Query("SELECT * FROM cache_entries WHERE accountId = :accountId AND cacheKey = :key")
     suspend fun get(accountId: String, key: String): CacheEntity?
 

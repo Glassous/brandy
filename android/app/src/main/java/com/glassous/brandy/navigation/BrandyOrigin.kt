@@ -29,6 +29,13 @@ object BrandyOrigins {
         cornerRadius = 16.dp,
     )
 
+    fun group(groupId: String, section: String) = BrandySharedOrigin(
+        id = "group_${groupId}_$section",
+        containerKey = "brandy_group_${groupId}_$section",
+        titleKey = "brandy_group_title_${groupId}_$section",
+        cornerRadius = 20.dp,
+    )
+
     fun driveItem(itemId: String) = BrandySharedOrigin(
         id = "drive_$itemId",
         containerKey = "brandy_drive_container_$itemId",

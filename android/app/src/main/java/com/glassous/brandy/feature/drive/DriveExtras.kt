@@ -16,8 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -92,7 +91,7 @@ fun DriveTrashScreen(container: AppContainer, onBack: () -> Unit) {
     var deleteTarget by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     var confirmClear by androidx.compose.runtime.remember { mutableStateOf(false) }
     DetailPage(title = "回收站", onBack = onBack, actions = {
-        TextButton(onClick = { confirmClear = true }, enabled = vm.items?.isNotEmpty() == true) { Text("清空") }
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = true }, enabled = vm.items?.isNotEmpty() == true) { Text("清空") }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
@@ -105,12 +104,12 @@ fun DriveTrashScreen(container: AppContainer, onBack: () -> Unit) {
                 else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                     items(items, key = { it.id }) { item ->
                         ListItem(
-                            headlineContent = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            content = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(listOf(formatFileSize(item.size), item.deletedAt?.let { "删除于 " + formatFullTime(Times.parse(it)) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")) },
                             trailingContent = {
                                 Row {
-                                    TextButton(onClick = { vm.restore(item.id) }, enabled = !vm.busy) { Text("恢复") }
-                                    TextButton(onClick = { deleteTarget = item.id }, enabled = !vm.busy) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.restore(item.id) }, enabled = !vm.busy) { Text("恢复") }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleteTarget = item.id }, enabled = !vm.busy) { Text("删除", color = MaterialTheme.colorScheme.error) }
                                 }
                             },
                         )
@@ -168,14 +167,14 @@ fun DriveSharesScreen(container: AppContainer, onBack: () -> Unit) {
                 else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                     items(items, key = { it.id }) { share ->
                         ListItem(
-                            headlineContent = { Text(share.name.ifBlank { "未命名" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            content = { Text(share.name.ifBlank { "未命名" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 Text((if (share.type == "folder") "文件夹" else "文件") + " · ${formatFileSize(share.size)} · 分享码 ${share.code}".replace(" ·  · ", " · "))
                             },
                             trailingContent = {
                                 Row {
-                                    TextButton(onClick = { vm.copy(share.code) }) { Text("复制") }
-                                    TextButton(onClick = { cancelTarget = share }) { Text("取消", color = MaterialTheme.colorScheme.error) }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.copy(share.code) }) { Text("复制") }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { cancelTarget = share }) { Text("取消", color = MaterialTheme.colorScheme.error) }
                                 }
                             },
                         )
@@ -248,7 +247,7 @@ fun DriveOfflineScreen(container: AppContainer, onBack: () -> Unit) {
                     Column(Modifier.padding(16.dp)) {
                         Text("任务状态：" + when (task.status) { "completed" -> "已完成"; "error", "failed" -> "失败"; "pending", "queued" -> "排队中"; else -> "下载中" }, style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(10.dp))
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                        LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(6.dp))
                         Text("${task.progress.coerceIn(0, 100)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

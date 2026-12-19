@@ -1,11 +1,6 @@
 package com.glassous.brandy.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,25 +16,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,9 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -65,7 +65,7 @@ fun AppAvatar(url: String, name: String, size: Dp = 48.dp, modifier: Modifier = 
         modifier = modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        if (url.startsWith("http")) {
+        if (url.startsWith("http") || url.startsWith("content://")) {
             AsyncImage(
                 model = url, contentDescription = name, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -84,7 +84,7 @@ fun AppAvatar(url: String, name: String, size: Dp = 48.dp, modifier: Modifier = 
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        LoadingIndicator()
     }
 }
 
@@ -104,7 +104,7 @@ fun EmptyView(title: String, subtitle: String = "", actionLabel: String? = null,
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(actionLabel) }
         }
     }
 }
@@ -117,7 +117,7 @@ fun ErrorView(message: String, onRetry: () -> Unit, modifier: Modifier = Modifie
             Spacer(Modifier.height(12.dp))
             Text(if (message.isBlank()) "加载失败" else message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onRetry) { Text("重试") }
+            Button(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("重试") }
         }
     }
 }
@@ -136,7 +136,7 @@ fun InlineNotice(text: String, isError: Boolean = false, onRetry: (() -> Unit)? 
                 color = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (onRetry != null) TextButton(onClick = onRetry) { Text("重试") }
+            if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("重试") }
         }
     }
 }
@@ -206,19 +206,20 @@ fun SettingRow(
     danger: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(16.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        trailing()
+    val leading: (@Composable () -> Unit)? = icon?.let {
+        { Icon(it, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+    }
+    val hint: (@Composable () -> Unit)? = if (subtitle.isBlank()) null else { { Text(subtitle) } }
+    val label: @Composable () -> Unit = {
+        Text(title, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    }
+    val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    if (onClick != null) {
+        ListItem(onClick = onClick, leadingContent = leading, trailingContent = trailing,
+            supportingContent = hint, colors = colors, content = label)
+    } else {
+        ListItem(leadingContent = leading, trailingContent = trailing,
+            supportingContent = hint, colors = colors, content = label)
     }
 }
 
@@ -242,20 +243,37 @@ fun FormTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     enabled: Boolean = true,
 ) {
-    OutlinedTextField(
-        value = value, onValueChange = onValueChange, label = { Text(label) }, modifier = modifier.fillMaxWidth(),
-        singleLine = singleLine, minLines = if (singleLine) 1 else minLines, enabled = enabled,
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        shape = RoundedCornerShape(14.dp),
-    )
+    val state = remember(password) { TextFieldState(value) }
+    val currentValue by rememberUpdatedState(value)
+    val update by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state, value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue) update(text)
+        }
+    }
+    if (password) {
+        OutlinedSecureTextField(
+            state = state, enabled = enabled, modifier = modifier.fillMaxWidth(),
+            label = { Text(label) }, shape = MaterialTheme.shapes.medium,
+        )
+    } else {
+        OutlinedTextField(
+            state = state, enabled = enabled, modifier = modifier.fillMaxWidth(),
+            label = { Text(label) }, shape = MaterialTheme.shapes.medium,
+            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        )
+    }
 }
 
 @Composable
 fun PrimaryActionButton(text: String, onClick: () -> Unit, enabled: Boolean = true, loading: Boolean = false, modifier: Modifier = Modifier) {
-    Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+    Button(shapes = ButtonDefaults.shapesFor(52.dp), onClick = onClick, enabled = enabled && !loading, modifier = modifier.fillMaxWidth().height(52.dp)) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(10.dp))
         }
         Text(text, style = MaterialTheme.typography.titleMedium)
@@ -265,7 +283,7 @@ fun PrimaryActionButton(text: String, onClick: () -> Unit, enabled: Boolean = tr
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
+        shapes = ButtonDefaults.shapes(), onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
     ) { Text(text) }
 }
@@ -284,9 +302,9 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirmLabel, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = onConfirm) { Text(confirmLabel, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("取消") } },
     )
 }
 
@@ -300,9 +318,9 @@ fun SheetAction(
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(title, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) },
+        content = { Text(title, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) },
         leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = containerColor),
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
     )
 }

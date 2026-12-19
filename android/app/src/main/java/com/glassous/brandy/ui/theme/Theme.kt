@@ -3,18 +3,19 @@ package com.glassous.brandy.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-private val LightColors = lightColorScheme(
+private val LightColors = expressiveLightColorScheme().copy(
     primary = Color(0xFF1F6F5C),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFC8EFE1),
@@ -79,14 +80,18 @@ fun BrandyTheme(darkTheme: Boolean = isSystemInDarkTheme(), dynamicColor: Boolea
         darkTheme -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(
+    MaterialExpressiveTheme(
+        motionScheme = MotionScheme.expressive(),
         colorScheme = colors,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(6.dp),
             small = RoundedCornerShape(10.dp),
             medium = RoundedCornerShape(14.dp),
             large = RoundedCornerShape(20.dp),
+            largeIncreased = RoundedCornerShape(24.dp),
             extraLarge = RoundedCornerShape(28.dp),
+            extraLargeIncreased = RoundedCornerShape(32.dp),
+            extraExtraLarge = RoundedCornerShape(48.dp),
         ),
         content = content,
     )

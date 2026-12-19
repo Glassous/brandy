@@ -1,10 +1,15 @@
 package com.glassous.brandy.feature.chat
 
+import android.content.ClipData
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,18 +27,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
@@ -41,12 +53,11 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,8 +67,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,10 +78,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,28 +99,19 @@ import com.glassous.brandy.data.local.MessageStatus
 import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.model.GameDto
 import com.glassous.brandy.data.model.StickerDto
+import com.glassous.brandy.feature.contacts.FriendProfileContent
+import com.glassous.brandy.feature.groups.GroupOverviewContent
 import com.glassous.brandy.ui.MessageBody
 import com.glassous.brandy.ui.MessageFile
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.FormTextField
-import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.components.InlineNotice
+import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatMessageTime
 import com.glassous.brandy.ui.parseMessage
 import com.glassous.brandy.ui.previewOf
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import com.glassous.brandy.feature.contacts.FriendProfileContent
-import com.glassous.brandy.feature.groups.GroupOverviewContent
 import com.glassous.glescompose.glass.SheetGlassSurface
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
 import com.glassous.glescompose.panel.ChatPanelOverlay
@@ -122,21 +124,20 @@ import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import org.json.JSONArray
-import kotlin.random.Random
+import org.json.JSONObject
 
 internal class ChatViewModel(
     private val container: AppContainer,
@@ -147,6 +148,7 @@ internal class ChatViewModel(
     val conversationId = container.chat.conversationId(kind, targetId)
     val conversation = container.chat.observeConversation(account, conversationId)
     private val limit = MutableStateFlow(80)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val messages = limit.flatMapLatest { container.chat.observeMessages(account, conversationId, it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -475,13 +477,12 @@ fun ChatScreen(
     isTopDestination: Boolean = true,
     onNavigateGroupAnnouncement: () -> Unit = onOpenInfo,
     onNavigateGroupMembers: () -> Unit = onOpenInfo,
-    onNavigateGroupInvite: () -> Unit = onOpenInfo,
     onNavigateGroupAi: () -> Unit = onOpenInfo,
     onNavigateGroupLogs: () -> Unit = onOpenInfo,
     onExitGroup: () -> Unit = onBack,
     onFriendDeleted: () -> Unit = onBack,
 ) {
-    val vm = appViewModel(key = "$kind-$targetId") { ChatViewModel(it, kind, targetId) }
+    val vm = appViewModel(key = "chat:${container.session.accountId}:$kind:$targetId") { ChatViewModel(it, kind, targetId) }
     val conversation by vm.conversation.collectAsStateWithLifecycle(initialValue = null)
     val group = vm.groupDetails?.collectAsStateWithLifecycle()?.value
     val messages by vm.messages.collectAsStateWithLifecycle()
@@ -489,7 +490,7 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val screenScope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val uriHandler = LocalUriHandler.current
     val account = container.session.accountId
     val focusManager = LocalFocusManager.current
@@ -617,9 +618,14 @@ fun ChatScreen(
                     timeline = { composerHeight ->
                         Box(Modifier.fillMaxSize()) {
                             val topInset = com.glassous.glescompose.layout.LocalTopContentInset.current
+                            // IME dismissal changes the composer height on every frame. Keep the
+                            // timeline still while the profile transition owns the foreground.
+                            val behindPanel = panelOpen || motion.active
                             val wasAtBottom = remember(composerHeight) { !listState.canScrollForward }
-                            LaunchedEffect(composerHeight) {
-                                if (initialScrolled && wasAtBottom && orderedMessages.isNotEmpty()) listState.scrollToItem(latestIndex)
+                            LaunchedEffect(composerHeight, behindPanel) {
+                                if (!behindPanel && initialScrolled && wasAtBottom && orderedMessages.isNotEmpty()) {
+                                    listState.scrollToItem(latestIndex)
+                                }
                             }
                             if (messages.isEmpty()) {
                                 Column(
@@ -666,7 +672,11 @@ fun ChatScreen(
                                                 item = item, own = item.senderId == account, kind = kind,
                                                 showSender = startsRun, showAvatar = endsRun,
                                                 onLongClick = { actionMessage = item },
-                                                onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
+                                                onOpenUrl = { url ->
+                                                    if (url.startsWith("http")) {
+                                                        try { uriHandler.openUri(url) } catch (_: IllegalArgumentException) { }
+                                                    }
+                                                },
                                                 onOpenGame = { id -> if (id.isNotBlank()) gameDialogId = id },
                                                 onRetry = { vm.retry(item) },
                                             )
@@ -711,11 +721,10 @@ fun ChatScreen(
                     if (kind == "group") {
                         GroupOverviewContent(
                             groupId = targetId,
-                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                            modifier = Modifier.fillMaxSize(),
                             onOpenProfile = onOpenInfo,
                             onAnnouncement = onNavigateGroupAnnouncement,
                             onMembers = onNavigateGroupMembers,
-                            onInvite = onNavigateGroupInvite,
                             onAi = onNavigateGroupAi,
                             onLogs = onNavigateGroupLogs,
                             onExit = { panelOpen = false; onExitGroup() },
@@ -724,7 +733,7 @@ fun ChatScreen(
                         FriendProfileContent(
                             container = container,
                             userId = targetId,
-                            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                            modifier = Modifier.fillMaxSize(),
                             showHeader = false,
                             showMessageButton = false,
                             onDeleted = { panelOpen = false; onFriendDeleted() },
@@ -738,7 +747,10 @@ fun ChatScreen(
     actionMessage?.let { message ->
         val sheetState = rememberFloatingBottomSheetState()
         FloatingBottomSheet(onDismissRequest = { actionMessage = null }, sheetState = sheetState) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
+            ) {
                 SheetGlassSurface(
                     shape = sheetMetrics.concentricCardShape(FloatingSheetSectionPosition.Full),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -747,10 +759,11 @@ fun ChatScreen(
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         if (!message.recalled) {
                             SheetAction(Icons.Default.ContentCopy, "复制") {
-                                clipboard.setText(AnnotatedString(parseMessage(message.content).text.ifBlank { message.content }))
+                                val text = parseMessage(message.content).text.ifBlank { message.content }
+                                screenScope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("消息", text))) }
                                 actionMessage = null
                             }
-                            SheetAction(Icons.Default.Reply, "引用") {
+                            SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") {
                                 vm.quote = message
                                 actionMessage = null
                             }
@@ -776,8 +789,8 @@ fun ChatScreen(
             onDismissRequest = { editing = null },
             title = { Text("编辑消息") },
             text = { FormTextField(editText, { editText = it }, "消息内容", singleLine = false, minLines = 2) },
-            confirmButton = { TextButton(onClick = { vm.edit(target, editText.trim()); editing = null }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("取消") } },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.edit(target, editText.trim()); editing = null }) { Text("保存") } },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { editing = null }) { Text("取消") } },
         )
     }
     if (showAttachments) {
@@ -941,7 +954,7 @@ private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
         }
         body.files.take(4).forEach { BundleFileRow(it, onOpenUrl) }
         if (body.files.size > 4) {
-            TextButton(onClick = { showAll = true }) { Text("查看全部 ${body.files.size} 个文件") }
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = { showAll = true }) { Text("查看全部 ${body.files.size} 个文件") }
         }
         if (body.files.isEmpty() && body.fileCount > 0) {
             FileCard(Icons.Outlined.Description, "文件合集", "${body.fileCount} 个文件")
@@ -956,7 +969,7 @@ private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
                     items(body.files) { BundleFileRow(it, onOpenUrl) }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAll = false }) { Text("关闭") } },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showAll = false }) { Text("关闭") } },
         )
     }
 }
@@ -1015,7 +1028,7 @@ private fun GameCard(body: MessageBody, own: Boolean, onOpenGame: (String) -> Un
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (body.gameId.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            FilledTonalButton(onClick = { onOpenGame(body.gameId) }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onOpenGame(body.gameId) }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
                 Text(if (body.gameStatus == "pending" && !own) "加入对战" else "查看详情")
             }
         }
@@ -1086,7 +1099,7 @@ private fun GameRoomDialog(container: AppContainer, gameId: String, account: Str
                 error?.let { InlineNotice(it, isError = true) }
                 val current = game
                 when {
-                    loading && current == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    loading && current == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     current == null -> if (error == null) Text("游戏房间不存在", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1101,7 +1114,7 @@ private fun GameRoomDialog(container: AppContainer, gameId: String, account: Str
                                 Text("游戏正在等待挑战者加入。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (me == null && current.players.size < 2) {
                                     Spacer(Modifier.height(12.dp))
-                                    Button(onClick = join, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "加入中…" else "加入对战") }
+                                    Button(shapes = ButtonDefaults.shapes(), onClick = join, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "加入中…" else "加入对战") }
                                 } else if (me != null) {
                                     Text("等待另一位玩家加入后开始对战…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                                 }
@@ -1118,12 +1131,12 @@ private fun GameRoomDialog(container: AppContainer, gameId: String, account: Str
                                 } else if (current.type == "rps") {
                                     Text("请选择：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        FilledTonalButton(onClick = { submitMove("rock") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✊ 石头") }
-                                        FilledTonalButton(onClick = { submitMove("scissors") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✌️ 剪刀") }
-                                        FilledTonalButton(onClick = { submitMove("paper") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✋ 布") }
+                                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { submitMove("rock") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✊ 石头") }
+                                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { submitMove("scissors") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✌️ 剪刀") }
+                                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { submitMove("paper") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text("✋ 布") }
                                     }
                                 } else {
-                                    Button(onClick = { submitMove(Random.nextInt(1, 7)) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "摇骰子中…" else "🎲 摇骰子") }
+                                    Button(shapes = ButtonDefaults.shapes(), onClick = { submitMove(Random.nextInt(1, 7)) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "摇骰子中…" else "🎲 摇骰子") }
                                 }
                             }
                             "finished" -> {
@@ -1140,6 +1153,6 @@ private fun GameRoomDialog(container: AppContainer, gameId: String, account: Str
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("关闭") } },
     )
 }

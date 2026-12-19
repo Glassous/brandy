@@ -1,5 +1,9 @@
 package com.glassous.brandy.feature.groups
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,22 +27,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SmartToy
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,15 +50,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.glassous.brandy.AppContainer
+import com.glassous.brandy.CosUpload
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.data.model.AiMemberDto
-import com.glassous.brandy.data.model.FriendDto
 import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.GroupLogDto
-import com.glassous.brandy.data.model.User
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.ConfirmDialog
@@ -73,13 +70,13 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.components.SettingRow
-import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.brandy.ui.formatFullTime
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private open class GroupViewModel(
+internal open class GroupViewModel(
     protected val container: AppContainer,
     protected val groupId: String,
     refreshOnOpen: Boolean = true,
@@ -136,17 +133,24 @@ private open class GroupViewModel(
                 }
                 onDone?.invoke()
             } catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "操作失败" }
+            catch (e: Exception) { error = e.message ?: "操作失败" }
             finally { busy = false }
         }
     }
+
+    suspend fun friends() = container.service.friends()
+
+    fun addMembers(ids: List<String>, onDone: () -> Unit) = act("已添加 ${ids.size} 位成员", onDone) {
+        container.service.addMembers(groupId, ids)
+    }
+
+    fun muteAll(value: Boolean) = act("群权限已更新") { container.service.muteAll(groupId, value) }
 
     fun isOwner(g: GroupDto? = group): Boolean = g != null && g.ownerId == account
     fun isAdmin(g: GroupDto? = group): Boolean = isOwner(g) || (g != null && account in g.admins)
 }
 
 private class GroupOverviewViewModel(c: AppContainer, id: String) : GroupViewModel(c, id, refreshOnOpen = false) {
-    fun muteAll(value: Boolean) = act("群权限已更新") { container.service.muteAll(groupId, value) }
     fun leave(onDone: () -> Unit) = act("已退出群聊", onDone, refresh = false) { container.service.leaveGroup(groupId, account) }
     fun dissolve(onDone: () -> Unit) = act("群聊已解散", onDone, refresh = false) { container.service.dissolve(groupId) }
 }
@@ -160,22 +164,33 @@ fun GroupProfileScreen(groupId: String, onBack: () -> Unit, onEdit: () -> Unit) 
         when {
             group == null && vm.error != null -> ErrorView(vm.error.orEmpty(), vm::reload, pageModifier)
             group == null -> LoadingView(pageModifier)
-            else -> Column(pageModifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppAvatar(group.avatar, group.title, 72.dp)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(group.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                        Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (vm.isAdmin(group)) {
-                        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "编辑群名称") }
+            else -> Column(
+                pageModifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val editable = vm.isAdmin(group)
+                val shape = MaterialTheme.shapes.extraLarge
+                SharedCardOriginContainer(BrandyOrigins.group(groupId, "edit"), shape) { title ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().then(if (editable) Modifier.clickable(onClick = onEdit) else Modifier),
+                        color = MaterialTheme.colorScheme.primaryContainer, shape = shape,
+                    ) {
+                        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AppAvatar(group.avatar, group.title, 88.dp)
+                            Text(group.title, title, style = MaterialTheme.typography.headlineSmallEmphasized)
+                            Text("${group.members.size} 位成员", style = MaterialTheme.typography.bodyMedium)
+                            if (editable) TextButton(shapes = ButtonDefaults.shapes(), onClick = onEdit) { Text("编辑群资料") }
+                        }
                     }
                 }
-                if (group.announcement.isNotBlank()) {
-                    Spacer(Modifier.height(24.dp))
-                    Text("群公告", style = MaterialTheme.typography.titleSmall)
-                    Text(group.announcement, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.fillMaxWidth()) {
+                        group.members.firstOrNull { it.id == group.ownerId }?.let { SettingRow(null, "群主", it.displayName) }
+                        val created = com.glassous.brandy.data.model.Times.parse(group.createdAt)
+                        if (created > 0) SettingRow(null, "创建时间", formatFullTime(created))
+                        SettingRow(null, "群公告", group.announcement.ifBlank { "未设置" })
+                    }
                 }
             }
         }
@@ -189,12 +204,12 @@ fun GroupOverviewContent(
     onOpenProfile: () -> Unit,
     onAnnouncement: () -> Unit,
     onMembers: () -> Unit,
-    onInvite: () -> Unit,
     onAi: () -> Unit,
     onLogs: () -> Unit,
     onExit: () -> Unit,
 ) {
-    val vm = appViewModel(key = "group-$groupId") { GroupOverviewViewModel(it, groupId) }
+    val vm = appViewModel(key = "group-overview-$groupId") { GroupOverviewViewModel(it, groupId) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmDissolve by remember { mutableStateOf(false) }
     val group = vm.group
@@ -205,23 +220,13 @@ fun GroupOverviewContent(
     when {
         group == null && error == null && vm.loading -> LoadingView(modifier)
         group == null && error != null -> ErrorView(error, vm::reload, modifier)
-        group != null -> Column(modifier.verticalScroll(rememberScrollState())) {
+        group != null -> Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
             if (error != null) InlineNotice(error, isError = true)
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column {
-                    SettingRow(Icons.Outlined.Info, "群资料", onClick = onOpenProfile, trailing = { Arrow() })
-                    SettingRow(Icons.Outlined.Campaign, "群公告", group.announcement.ifBlank { "未设置" }, onClick = onAnnouncement, trailing = { Arrow() })
-                    SettingRow(Icons.Outlined.Group, "群成员", onClick = onMembers, trailing = { Arrow() })
-                    SettingRow(Icons.Outlined.PersonAdd, "邀请好友", onClick = onInvite, trailing = { Arrow() })
-                    if (admin) SettingRow(Icons.Outlined.SmartToy, "AI 成员", "${group.aiMembers.size} 个", onClick = onAi, trailing = { Arrow() })
-                    if (admin) SettingRow(Icons.Outlined.History, "管理日志", onClick = onLogs, trailing = { Arrow() })
-                    if (owner) SettingRow(
-                        Icons.Outlined.NotificationsActive, "全员禁言", "开启后仅群主和管理员可发言",
-                        trailing = { LiquidGlassSwitch(checked = group.muteAll, onCheckedChange = { vm.muteAll(it) }, enabled = !vm.busy) },
-                    )
-                }
-            }
+            MemberPreview(group, onMembers, onAdd = { adding = true })
+            Spacer(Modifier.height(16.dp))
+            GroupLinks(group, admin, onOpenProfile, onAnnouncement, onAi, onLogs)
+            if (owner) MuteAllRow(vm, group)
             Spacer(Modifier.height(18.dp))
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { confirmLeave = true }) {
@@ -242,6 +247,7 @@ fun GroupOverviewContent(
             Spacer(Modifier.height(28.dp))
         }
     }
+    if (adding && group != null) AddMembersSheet(vm, group) { adding = false }
     if (confirmLeave) ConfirmDialog("退出群聊", if (owner) "退出后群主会转让给其他成员；如果群内没有其他成员，群聊将被删除。" else "退出后将不再接收该群消息。", "退出", { confirmLeave = false; vm.leave(onExit) }, { confirmLeave = false }, danger = true)
     if (confirmDissolve) ConfirmDialog("解散群聊", "解散后群聊及其全部消息都会被删除，且无法恢复。", "解散", { confirmDissolve = false; vm.dissolve(onExit) }, { confirmDissolve = false }, danger = true)
 }
@@ -252,27 +258,58 @@ private fun Arrow() {
 }
 
 private class GroupEditViewModel(c: AppContainer, id: String) : GroupViewModel(c, id) {
-    fun save(name: String, onDone: () -> Unit) = act("群名称已保存", onDone) { container.service.updateGroupName(groupId, name.trim()) }
+    fun save(name: String?, avatar: Uri?, onDone: () -> Unit) = act("群资料已保存", onDone) {
+        check(isAdmin()) { "仅群主或管理员可以编辑群资料" }
+        val url = avatar?.let {
+            val context = container.appContext
+            require(context.contentResolver.getType(it)?.startsWith("image/") == true) { "请选择图片" }
+            CosUpload.upload(context, it, container.api, parentId = "", chat = true).url
+        }
+        container.service.updateGroup(groupId, name, url)
+    }
     fun saveAnnouncement(text: String, onDone: () -> Unit) = act("群公告已保存", onDone) { container.service.updateAnnouncement(groupId, text.trim()) }
 }
 
 @Composable
-fun GroupEditScreen(container: AppContainer, groupId: String, onBack: () -> Unit) {
+fun GroupEditScreen(groupId: String, onBack: () -> Unit) {
     val vm = appViewModel(key = "group-edit-$groupId") { GroupEditViewModel(it, groupId) }
-    var name by remember { mutableStateOf("") }
-    LaunchedEffect(vm.group?.name) { if (name.isBlank()) name = vm.group?.name.orEmpty() }
-    DetailPage(title = "编辑群名称", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-            vm.error?.let { InlineNotice(it, isError = true) }
-            FormTextField(name, { name = it }, "群名称")
-            Spacer(Modifier.height(18.dp))
-            PrimaryActionButton("保存", { vm.save(name, onBack) }, enabled = name.trim().isNotEmpty() && vm.group != null, loading = vm.busy)
+    val group = vm.group
+    var draft by rememberSaveable(groupId) { mutableStateOf<String?>(null) }
+    val name = draft ?: group?.name.orEmpty()
+    var photo by rememberSaveable(groupId) { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
+        if (it != null) photo = it
+    }
+    DetailPage(title = "编辑群资料", onBack = onBack) { padding ->
+        when {
+            group == null && vm.error != null -> ErrorView(vm.error.orEmpty(), vm::reload, Modifier.padding(padding))
+            group == null -> LoadingView(Modifier.padding(padding))
+            !vm.isAdmin(group) -> EmptyView("仅群主或管理员可以编辑群资料")
+            else -> Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                    .navigationBarsPadding().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val choose = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                AppAvatar(photo?.toString() ?: group.avatar, name, 100.dp, Modifier.clickable(enabled = !vm.busy) { choose() })
+                Row {
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { choose() }, enabled = !vm.busy) { Text("更换群头像") }
+                    if (photo != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { photo = null }, enabled = !vm.busy) { Text("撤销选择") }
+                }
+                vm.error?.let { InlineNotice(it, isError = true) }
+                FormTextField(name, { draft = it }, "群名称", enabled = !vm.busy)
+                val changedName = name.trim().takeIf { it.isNotBlank() && it != group.name }
+                PrimaryActionButton("保存", { vm.save(changedName, photo, onBack) },
+                    enabled = (name.isNotBlank() || group.name.isBlank()) && (changedName != null || photo != null),
+                    loading = vm.busy)
+            }
         }
     }
 }
 
 @Composable
-fun GroupAnnouncementScreen(container: AppContainer, groupId: String, onBack: () -> Unit) {
+fun GroupAnnouncementScreen(groupId: String, onBack: () -> Unit) {
     val vm = appViewModel(key = "group-announce-$groupId") { GroupEditViewModel(it, groupId) }
     var text by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
@@ -291,30 +328,6 @@ fun GroupAnnouncementScreen(container: AppContainer, groupId: String, onBack: ()
                 FormTextField(text, { text = it }, "公告内容", singleLine = false, minLines = 6)
                 Spacer(Modifier.height(18.dp))
                 PrimaryActionButton("保存公告", { vm.saveAnnouncement(text, onBack) }, loading = vm.busy, enabled = vm.group != null)
-            }
-        }
-    }
-}
-
-@Composable
-fun GroupMembersScreen(container: AppContainer, groupId: String, onBack: () -> Unit, onOpenMember: (String) -> Unit) {
-    val vm = appViewModel(key = "group-members-$groupId") { GroupViewModel(it, groupId) }
-    val group = vm.group
-    DetailPage(title = "群成员", subtitle = group?.let { "${it.members.size} 人" }.orEmpty(), onBack = onBack) { padding ->
-        when {
-            group == null && vm.error != null -> ErrorView(vm.error ?: "", vm::reload, Modifier.padding(padding))
-            group == null -> LoadingView(Modifier.padding(padding))
-            else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(group.members, key = { it.id }) { member ->
-                    val role = when { member.id == group.ownerId -> "群主"; member.id in group.admins -> "管理员"; else -> "" }
-                    ListItem(
-                        headlineContent = { Text(member.displayName) },
-                        supportingContent = { if (role.isNotBlank()) Text(role, color = MaterialTheme.colorScheme.primary) },
-                        leadingContent = { AppAvatar(member.avatar, member.displayName, 44.dp) },
-                        trailingContent = { Arrow() },
-                        modifier = Modifier.clickable { onOpenMember(member.id) },
-                    )
-                }
             }
         }
     }
@@ -353,7 +366,7 @@ fun GroupMemberScreen(container: AppContainer, groupId: String, userId: String, 
                     val isAdminMember = member.id in group.admins
                     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column {
-                            SettingRow(Icons.Outlined.NotificationsActive, if (muted) "解除禁言" else "禁言该成员", onClick = {
+                            if (vm.canChangeMute(group, member.id)) SettingRow(Icons.Outlined.NotificationsActive, if (muted) "解除禁言" else "禁言该成员", onClick = {
                                 if (!vm.busy) vm.act(if (muted) "已解除禁言" else "已禁言该成员") { container.service.muteMember(groupId, member.id, !muted) }
                             })
                             if (vm.isOwner(group)) SettingRow(
@@ -383,60 +396,17 @@ fun GroupMemberScreen(container: AppContainer, groupId: String, userId: String, 
     }, { confirmRemove = false }, danger = true)
 }
 
-private class GroupInviteViewModel(c: AppContainer, id: String) : GroupViewModel(c, id) {
-    var friends by mutableStateOf<List<FriendDto>?>(null)
-        private set
-    var added by mutableStateOf(setOf<String>())
-        private set
-    init {
-        viewModelScope.launch {
-            try { friends = container.service.friends() }
-            catch (e: CancellationException) { throw e }
-            catch (e: ApiException) { error = e.message ?: "加载好友失败" }
-        }
-    }
-    fun invite(id: String) = act("好友已加入群聊", null) { container.service.addMembers(groupId, listOf(id)); added = added + id }
-}
-
-@Composable
-fun GroupInviteScreen(container: AppContainer, groupId: String, onBack: () -> Unit) {
-    val vm = appViewModel(key = "group-invite-$groupId") { GroupInviteViewModel(it, groupId) }
-    val group = vm.group
-    DetailPage(title = "邀请好友", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            vm.error?.let { InlineNotice(it, isError = true) }
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            val friends = vm.friends
-            when {
-                friends == null && group == null -> LoadingView()
-                friends == null -> LoadingView()
-                friends.isEmpty() -> EmptyView("还没有好友", "添加好友后就可以邀请进群")
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    val memberIds = group?.members?.map { it.id }?.toSet().orEmpty()
-                    items(friends.filter { it.id !in memberIds || it.id in vm.added }, key = { it.id }) { friend ->
-                        val already = friend.id in memberIds
-                        ListItem(
-                            headlineContent = { Text(friend.displayName) },
-                            supportingContent = { if (already) Text("已在群聊中", color = MaterialTheme.colorScheme.primary) },
-                            leadingContent = { AppAvatar(friend.avatar, friend.displayName, 44.dp) },
-                            trailingContent = {
-                                if (!already) TextButton(onClick = { vm.invite(friend.id) }, enabled = !vm.busy) { Text("邀请") }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun GroupAiScreen(container: AppContainer, groupId: String, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (String) -> Unit) {
     val vm = appViewModel(key = "group-ai-$groupId") { GroupViewModel(it, groupId) }
     val group = vm.group
     DetailPage(
         title = "AI 成员", onBack = onBack,
-        floatingActionButton = { if (vm.isAdmin(group)) FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, "添加 AI 成员") } },
+        floatingActionButton = {
+            if (vm.isAdmin(group)) SharedCardOriginContainer(BrandyOrigins.group(groupId, "ai-new"), MaterialTheme.shapes.large) { _ ->
+                MediumFloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, "添加 AI 成员") }
+            }
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             vm.error?.let { InlineNotice(it, isError = true) }
@@ -446,7 +416,9 @@ fun GroupAiScreen(container: AppContainer, groupId: String, onBack: () -> Unit, 
                 group.aiMembers.isEmpty() -> EmptyView("还没有 AI 成员", if (vm.isAdmin(group)) "点击右下角添加，为群聊增加会聊天的伙伴" else "群里暂时没有 AI 成员")
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(group.aiMembers, key = { it.id }) { ai ->
-                        AiRow(ai, editable = vm.isAdmin(group)) { onEdit(ai.id) }
+                        SharedCardOriginContainer(BrandyOrigins.group(groupId, "ai:${ai.id}"), MaterialTheme.shapes.large) { title ->
+                            AiRow(ai, title, editable = vm.isAdmin(group)) { onEdit(ai.id) }
+                        }
                     }
                 }
             }
@@ -455,13 +427,13 @@ fun GroupAiScreen(container: AppContainer, groupId: String, onBack: () -> Unit, 
 }
 
 @Composable
-private fun AiRow(ai: AiMemberDto, editable: Boolean, onClick: () -> Unit) {
+private fun AiRow(ai: AiMemberDto, title: Modifier, editable: Boolean, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(ai.name) },
+        content = { Text(ai.name, title) },
         supportingContent = { if (ai.personality.isNotBlank()) Text(ai.personality, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingContent = { AppAvatar(ai.avatar, ai.name, 44.dp) },
         trailingContent = { if (editable) Arrow() else Unit },
-        modifier = if (editable) Modifier.clickable(onClick = onClick) else Modifier,
+        onClick = onClick, enabled = editable,
     )
 }
 

@@ -121,7 +121,7 @@ class ApiClient(
 }
 
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { runCatching { cancel() } }
+    continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {
             if (continuation.isCancelled) return

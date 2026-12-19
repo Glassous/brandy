@@ -1,16 +1,13 @@
 package com.glassous.brandy.feature.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,7 +90,7 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenChat: (Strin
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FormTextField(vm.query, { vm.query = it }, "搜索会话、消息或用户", modifier = Modifier.weight(1f))
-                TextButton(onClick = vm::search, enabled = q.isNotEmpty() && !vm.searching) { Text(if (vm.searching) "搜索中" else "搜索") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = vm::search, enabled = q.isNotEmpty() && !vm.searching) { Text(if (vm.searching) "搜索中" else "搜索") }
             }
             vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::search) }
             val messages = vm.messages
@@ -111,11 +108,11 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenChat: (Strin
                         item { Section("消息") }
                         items(messages, key = { "msg-" + it.id }) { result ->
                             ListItem(
-                                headlineContent = { Text(result.chatName.ifBlank { "聊天" }, fontWeight = FontWeight.Medium) },
+                                content = { Text(result.chatName.ifBlank { "聊天" }, fontWeight = FontWeight.Medium) },
                                 supportingContent = { Text(previewOf(result.content), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 overlineContent = { Text((result.senderName.ifBlank { "消息" }) + " · " + formatTime(com.glassous.brandy.data.model.Times.parse(result.createdAt))) },
                                 leadingContent = { AppAvatar(result.chatAvatar, result.chatName, 42.dp) },
-                                modifier = Modifier.clickable {
+                                onClick = {
                                     val kind = if (result.isGroup) "group" else "friend"
                                     vm.prepare(kind, result.chatId, result.chatName, result.chatAvatar) { onOpenChat(kind, result.chatId) }
                                 },
@@ -126,10 +123,10 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenChat: (Strin
                         item { Section("用户") }
                         items(vm.users, key = { "user-" + it.id }) { user ->
                             ListItem(
-                                headlineContent = { Text(user.displayName) },
+                                content = { Text(user.displayName) },
                                 supportingContent = { Text(if (user.id in friendIds) "@" + user.username else "@" + user.username + " · 还不是好友") },
                                 leadingContent = { AppAvatar(user.avatar, user.displayName, 42.dp) },
-                                modifier = if (user.id in friendIds) Modifier.clickable { onOpenFriend(user.id) } else Modifier,
+                                enabled = user.id in friendIds, onClick = { onOpenFriend(user.id) },
                             )
                         }
                     }
@@ -148,9 +145,9 @@ private fun Section(title: String) {
 @Composable
 private fun ConversationResult(conv: ConversationEntity, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(conv.title) },
+        content = { Text(conv.title) },
         supportingContent = { Text(previewOf(conv.lastPreview), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = { AppAvatar(conv.avatar, conv.title, 42.dp) },
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
     )
 }

@@ -1,5 +1,6 @@
 package com.glassous.brandy
 
+import androidx.compose.material3.ButtonDefaults
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -126,7 +127,7 @@ private fun SplashScreen(text: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Brandy", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
-            CircularProgressIndicator()
+            LoadingIndicator()
             Spacer(Modifier.height(12.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -143,7 +144,7 @@ private fun RestoreFailed(message: String, onRetry: () -> Unit, onLogout: () -> 
             Spacer(Modifier.height(16.dp))
             PrimaryActionButton("重试", onRetry)
             Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.TextButton(onClick = onLogout) { Text("退出登录") }
+            androidx.compose.material3.TextButton(shapes = ButtonDefaults.shapes(), onClick = onLogout) { Text("退出登录") }
         }
     }
 }

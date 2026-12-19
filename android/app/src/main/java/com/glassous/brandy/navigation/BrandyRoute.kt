@@ -13,7 +13,6 @@ sealed interface BrandyRoute {
     data class GroupAnnouncement(val groupId: String) : BrandyRoute
     data class GroupMembers(val groupId: String) : BrandyRoute
     data class GroupMember(val groupId: String, val userId: String) : BrandyRoute
-    data class GroupInvite(val groupId: String) : BrandyRoute
     data class GroupAi(val groupId: String) : BrandyRoute
     data class GroupAiNew(val groupId: String) : BrandyRoute
     data class GroupAiEdit(val groupId: String, val aiId: String) : BrandyRoute
