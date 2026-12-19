@@ -5,6 +5,7 @@ function control(dc, body) {
 }
 async function showPath(t, pc) {
   const stats = await pc.getStats();
+  if (t.pc !== pc) return;
   stats.forEach((s) => {
     if (s.type !== 'candidate-pair' || !s.nominated || s.state !== 'succeeded') return;
     const types = [
@@ -16,6 +17,7 @@ async function showPath(t, pc) {
       : t.local || types.every((v) => v === 'host')
         ? '局域网直连'
         : 'P2P 直连';
+    render();
   });
 }
 function attach(t, dc, g) {
@@ -41,7 +43,7 @@ function attach(t, dc, g) {
       t.attempt = 0;
       t.note = '';
       watch(t, 30000);
-      showPath(t, t.pc).catch(() => {});
+      if (t.pc) showPath(t, t.pc).catch(() => {});
       render();
       if (!t.out) {
         const prefix =
@@ -50,14 +52,17 @@ function attach(t, dc, g) {
       }
     });
   dc.onopen = ready;
-  if (dc.readyState === 'open') ready();
+  // A relay sender has no remote connection event. Its first authenticated
+  // ACK proves the receiving device is there and can resume this transfer.
+  if (dc.readyState === 'open' && !(t.out && dc === t.relayChannel)) ready();
   dc.onclose = () => {
     if (t.generation === g) reconnect(t);
   };
   let buf = null,
     received = 0,
     expected;
-  dc.onmessage = (e) =>
+  dc.onmessage = (e) => {
+    if (!started && dc === t.relayChannel) ready();
     enqueue(async () => {
       watch(t, 30000);
       if (typeof e.data === 'string') {
@@ -164,12 +169,7 @@ function attach(t, dc, g) {
           render();
           return;
         }
-        if (
-          m.op !== 'block' ||
-          m.index !== t.index ||
-          m.offset !== t.offset ||
-          t.offset >= current(t).size
-        )
+        if (m.op !== 'block' || m.index !== t.index || m.offset !== t.offset || t.offset >= current(t).size)
           throw Error('分块位置异常');
         buf = new Uint8Array(Math.min(BLOCK, current(t).size - t.offset));
         received = 0;
@@ -191,4 +191,66 @@ function attach(t, dc, g) {
         if (valid()) control(dc, { op: 'ack', index: t.index, offset: t.offset });
       }
     });
+  };
+}
+
+// Use the same ordered, acknowledged data-channel protocol over the live socket.
+// The encrypted offer binds a fresh nonce to this attempt. Direction and sequence
+// are authenticated so ciphertext cannot be reflected or reordered.
+function relayChannel(t, key, nonce, socket) {
+  const round = t.round;
+  let sequence = 0,
+    received = 0,
+    queue = Promise.resolve();
+  const params = (iv, outgoing, seq, type) => ({
+    name: 'AES-GCM',
+    iv,
+    additionalData: textEncoder.encode(
+      ['brandy-relay-v1', t.id, round, nonce, outgoing ? 's' : 'r', seq, type].join(':'),
+    ),
+  });
+  const dc = {
+    readyState: 'open',
+    close() {
+      if (dc.readyState !== 'open') return;
+      dc.readyState = 'closed';
+      dc.onclose?.();
+    },
+    send(value) {
+      const type = typeof value === 'string' ? 0 : 1;
+      const plain = type ? new Uint8Array(value) : textEncoder.encode(value);
+      if (plain.length > FRAME || dc.readyState !== 'open') throw Error('中转已断开');
+      queue = queue
+        .then(async () => {
+          if (dc.readyState !== 'open') return;
+          const packet = new Uint8Array(69 + plain.length);
+          packet.set(textEncoder.encode(t.id));
+          new DataView(packet.buffer).setUint32(36, round);
+          packet[40] = type;
+          const iv = crypto.getRandomValues(packet.subarray(41, 53));
+          const data = await crypto.subtle.encrypt(params(iv, t.out, sequence++, type), key, plain);
+          if (dc.readyState !== 'open') return;
+          if (socket.readyState !== 1 || socket.bufferedAmount > 8 * 1024 * 1024) return dc.close();
+          packet.set(new Uint8Array(data), 53);
+          socket.send(packet);
+        })
+        .catch(() => dc.close());
+    },
+    async receive(packet) {
+      const view = new DataView(packet);
+      if (view.getUint32(36) !== round || dc.readyState !== 'open') return;
+      const type = view.getUint8(40);
+      try {
+        const plain = await crypto.subtle.decrypt(
+          params(new Uint8Array(packet, 41, 12), !t.out, received++, type),
+          key,
+          packet.slice(53),
+        );
+        if (dc.readyState === 'open') dc.onmessage({ data: type ? plain : textDecoder.decode(plain) });
+      } catch {
+        dc.close();
+      }
+    },
+  };
+  return dc;
 }

@@ -20,6 +20,7 @@ let account,
   preferences,
   active = false,
   online = false,
+  wsRelay = false,
   selected = [],
   friends = [],
   mine = [],
@@ -61,13 +62,13 @@ function updateTargets() {
   }
   group(
     '我的设备',
-    mine.map((p) => ['d' + p.device, p.name + ' · 在线']),
+    mine.map((p) => ['d' + p.device, p.name]),
   );
   group(
     '附近的已验证设备',
     [...nearby.values()]
       .filter((p) => !mine.some((m) => m.device === p.device))
-      .map((p) => ['l' + p.device, p.name + ' · 局域网']),
+      .map((p) => ['l' + p.device, p.name]),
   );
   if (online)
     group(
@@ -76,31 +77,23 @@ function updateTargets() {
     );
   target.value = prev;
   if (!target.value) target.selectedIndex = 0;
-  $('status').textContent = online
-    ? '在线 · ' + me.name
-    : nearby.size
-      ? '局域网模式'
-      : '正在寻找可用连接';
-  $('status').classList.toggle('on', online || nearby.size > 0);
-  $('send').disabled = !target.value || !selected.length;
+  deviceViews();
 }
 function pick(files) {
   selected = [...files];
-  $('selection').textContent =
-    selected.length === 0
-      ? '选择文件'
-      : selected.length === 1
-        ? selected[0].name
-        : selected.length + ' 个文件';
+  $('selection').textContent = selected.length === 0 ? '选择文件' : selected.length + ' 个文件';
   $('hint').textContent = selected.length
     ? bytes(total({ files: selected })) + ' · 点击重新选择'
     : '也可拖放多个文件到这里';
-  $('send').disabled = !selected.length || !$('target').value;
+  fileList();
 }
-$('files').onchange = (e) => pick(e.target.files);
+$('files').onchange = (e) => {
+  pick(e.target.files);
+  e.target.value = '';
+};
 $('target').onchange = () => {
   notice('');
-  pick(selected);
+  targetSummary();
   if ($('target').value.startsWith('f')) send({ type: 'list', target: $('target').value.slice(1) });
 };
 $('drop').onkeydown = (e) => {
@@ -129,12 +122,25 @@ function node(tag, label, parent) {
   parent.append(n);
   return n;
 }
+const rendered = new Map();
 function render() {
   const list = $('tasks');
   let pending = 0;
   const rows = [];
   for (const t of [...tasks.values()].reverse()) {
-    const card = document.createElement('article');
+    if (
+      t.state !== 'invited' &&
+      ((filter === 'done' && t.state !== 'done') || (filter === 'running' && terminal(t)))
+    )
+      continue;
+    const previous = rendered.get(t.id);
+    const sameState =
+      previous?.dataset.state === t.state && previous.dataset.files === String(t.saved.length);
+    const card = sameState ? previous : document.createElement('article');
+    card.dataset.state = t.state;
+    card.dataset.files = String(t.saved.length);
+    if (!previous || previous.dataset.state !== t.state) card.className = 'enter';
+    rendered.set(t.id, card);
     const size = total(t),
       offset = t.files.slice(0, t.index).reduce((a, f) => a + f.size, 0) + t.offset;
     const action = (label, fn, primary = false) => {
@@ -148,27 +154,36 @@ function render() {
           .finally(() => (b.disabled = false));
       };
     };
-    node('small', (t.out ? '发送至 ' : '来自 ') + t.label + ' · ' + states[t.state], card);
-    node('b', t.files.map((f) => f.name).join('、'), card);
+    if (!sameState) {
+      node('small', (t.out ? '发送至 ' : '来自 ') + t.label + ' · ' + states[t.state], card);
+      node('b', t.files.map((f) => f.name).join('、'), card);
+    }
     const busy = ['link', 'moving', 'reconnecting'].includes(t.state);
     if (busy || t.state === 'paused') {
-      const bar = node('progress', '', card);
-      bar.max = Math.max(1, size);
-      bar.value = offset;
+      const meter = card.querySelector('.meter') || document.createElement('div');
+      meter.className = 'meter' + (busy && t.state !== 'moving' ? ' searching' : '');
+      const bar = meter.firstChild || node('i', '', meter);
+      bar.style.width = (offset / Math.max(1, size)) * 100 + '%';
+      if (!meter.parentNode) card.append(meter);
     }
     const speed = busy && t.speed > 0 ? t.speed : 0;
-    node(
-      'p',
-      [
-        (busy || t.state === 'paused' ? bytes(offset) + ' / ' : '') + bytes(size),
-        t.path,
-        speed ? bytes(speed) + '/s · 约 ' + Math.ceil((size - offset) / speed) + ' 秒' : '',
-        t.note,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      card,
-    );
+    const details = card.querySelector('p') || node('p', '', card);
+    details.textContent = [
+      (busy || t.state === 'paused' ? bytes(offset) + ' / ' : '') + bytes(size),
+      t.path,
+      busy && size ? Math.floor((offset / size) * 100) + '%' : '',
+      speed ? bytes(speed) + '/s · 约 ' + Math.ceil((size - offset) / speed) + ' 秒' : '',
+      t.note,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (sameState) {
+      if (t.state === 'invited') {
+        pending++;
+        rows.unshift(card);
+      } else rows.push(card);
+      continue;
+    }
     const actions = node('div', '', card);
     actions.className = 'row';
     if (t.state === 'invited') {
@@ -209,6 +224,8 @@ function render() {
       action('取消', () => stop(t, 'cancel'));
     }
     t.saved.forEach((id, i) => {
+      if (fileKind(t.files[i].name))
+        action('预览 · ' + t.files[i].name, () => preview(t.files[i], () => receivedFile(t, i)));
       if (!native) action('另存 ' + t.files[i].name, () => saveAs(id, t.files[i].name));
       else node('small', '已保存至 ' + id, actions);
     });
@@ -223,26 +240,43 @@ function render() {
     if (t.state === 'invited') rows.unshift(card);
     else rows.push(card);
   }
-  list.replaceChildren(...rows);
+  for (const key of rendered.keys()) if (!tasks.has(key)) rendered.delete(key);
+  rows.forEach((card, i) => {
+    if (list.children[i] !== card) list.insertBefore(card, list.children[i] || null);
+  });
+  while (list.children.length > rows.length) list.lastElementChild.remove();
+  $('empty').hidden = rows.length > 0;
+  $('emptyTitle').textContent =
+    filter === 'done'
+      ? '还没有完成的传输'
+      : filter === 'running'
+        ? '没有进行中的传输'
+        : online || nearby.size
+          ? '准备好接收文件了'
+          : '等待设备连接';
+  $('emptyTip').textContent =
+    online || nearby.size
+      ? '在另一台设备上选择本机，传输进度会显示在这里。'
+      : '请保持此页面打开，等待连接恢复。';
+  $('queueTitle').textContent = pending ? '待接收 · ' + pending : '传输记录';
+  $('clear').hidden = ![...tasks.values()].some((t) => terminal(t) && !(t.saved.length && !native));
   $('queue').classList.toggle('incoming', pending > 0);
   if (window.parent !== window)
     window.parent.postMessage(
       { brandyTransfer: pending },
       location.origin === 'null' ? '*' : location.origin,
     );
-  const history = [...tasks.values()]
-    .filter(terminal)
-    .map((t) => ({
-      id: t.id,
-      files: t.files,
-      index: t.index,
-      offset: t.offset,
-      out: t.out,
-      label: t.label,
-      state: t.state,
-      saved: t.saved,
-      note: t.note,
-    }));
+  const history = [...tasks.values()].filter(terminal).map((t) => ({
+    id: t.id,
+    files: t.files,
+    index: t.index,
+    offset: t.offset,
+    out: t.out,
+    label: t.label,
+    state: t.state,
+    saved: t.saved,
+    note: t.note,
+  }));
   try {
     localStorage.setItem(
       'xfer:history:' + account,
@@ -290,7 +324,7 @@ async function aes(key, body, context, open = false) {
   );
   return encode(new Uint8Array([...iv, ...new Uint8Array(cipher)]));
 }
-async function box(peer, body, id, open = false) {
+async function peerKey(peer) {
   const pub = await crypto.subtle.importKey(
     'raw',
     decode(peer.key),
@@ -305,7 +339,10 @@ async function box(peer, body, id, open = false) {
     false,
     ['encrypt', 'decrypt'],
   );
-  return aes(key, body, id, open);
+  return key;
+}
+async function box(peer, body, id, open = false) {
+  return aes(await peerKey(peer), body, id, open);
 }
 const seen = new Map();
 async function localSend(to, msg) {
@@ -353,10 +390,7 @@ function makeTask(id, files, out, label, local, peer) {
     files.length > 64 ||
     files.some(
       (f) =>
-        typeof f.name !== 'string' ||
-        f.name.length > 255 ||
-        !Number.isSafeInteger(f.size) ||
-        f.size < 0,
+        typeof f.name !== 'string' || f.name.length > 255 || !Number.isSafeInteger(f.size) || f.size < 0,
     )
   )
     throw Error('文件信息无效，每批最多 64 个文件');
@@ -389,8 +423,7 @@ async function invite(peers, target, self, local, label) {
   const boxes = {};
   try {
     for (const p of peers) boxes[p.device] = await box(p, { files }, 'invite:' + t.id);
-    if (JSON.stringify(boxes).length > (local ? 32000 : 500000))
-      throw Error('本批文件名过长，请分批发送');
+    if (JSON.stringify(boxes).length > (local ? 32000 : 500000)) throw Error('本批文件名过长，请分批发送');
     if (local) await localSend(t.peer.device, { type: 'invite', id: t.id, box: boxes[t.peer.device] });
     else if (!send({ type: 'invite', target, device: self ? t.peer.device : '', boxes, id: t.id }))
       throw Error('连接中断');
@@ -423,6 +456,11 @@ $('send').onclick = async () => {
         kind === 'l',
         label,
       );
+    $('filters').firstElementChild.click();
+    if (matchMedia('(max-width:780px)').matches)
+      $('queue').scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
   } catch (e) {
     fail(e);
   }
@@ -445,6 +483,7 @@ async function receive(e, local = false) {
   if (e.type === 'hello') {
     if (e.user !== account) throw Error('账号不匹配');
     online = true;
+    wsRelay = e.relay === true;
     retry = 0;
     ice = e.ice;
     if (native && e.lan) await setLAN(e.lan).catch(fail);
@@ -462,6 +501,7 @@ async function receive(e, local = false) {
       updateTargets();
     } else if ($('target').value === 'f' + e.target) {
       linked = e;
+      targetSummary();
       notice(e.peers.length ? '' : '好友当前离线');
     }
     return;
@@ -547,6 +587,8 @@ function closeChannel(t) {
   clearTimeout(t.timer);
   clearTimeout(t.watchdog);
   t.generation++;
+  t.relayChannel?.close();
+  t.relayChannel = null;
   const pc = t.pc;
   t.pc = null;
   t.dc = null;
@@ -590,6 +632,7 @@ function resume(t, notify = true) {
   }
   t.since = 0;
   t.attempt = 0;
+  t.useSocket = false;
   t.note = '';
   t.state = 'link';
   if (!t.local) send({ type: 'credentials', id: t.id });
@@ -636,9 +679,43 @@ async function negotiate(t, offer) {
   closeChannel(t);
   const g = t.generation;
   const relay = offer ? offer.relay : t.attempt > 0;
+  const canTunnel = !t.local && wsRelay && t.peer.relay;
+  const turn = t.ice?.some((s) => s.urls.some((url) => /^turns?:/.test(url)));
+  const fallback = offer ? offer.sdp.transport === 'wss' : t.useSocket || t.attempt >= (turn ? 2 : 1);
+  if (canTunnel && fallback) {
+    const round = offer ? offer.round : ++t.round;
+    t.useSocket = true;
+    t.state = 'link';
+    t.path = '正在连接加密中转';
+    watch(t, 15000);
+    checkpoint(t);
+    render();
+    const nonce = offer ? offer.sdp.nonce : uuid();
+    const key = await peerKey(t.peer);
+    if (g !== t.generation) return;
+    if (!offer) {
+      const signal = { sdp: { type: 'offer', transport: 'wss', nonce }, round };
+      const payload = await box(t.peer, signal, 'signal:' + t.id);
+      if (g !== t.generation) return;
+      await tell(t, 'signal', payload);
+    }
+    if (g !== t.generation) return;
+    const dc = (t.relayChannel = relayChannel(t, key, nonce, ws));
+    t.path = '加密中转 · WebSocket';
+    attach(t, dc, g);
+    return;
+  }
+  if (offer?.sdp.transport === 'wss') throw Error('双方需更新后才能使用加密中转');
+  t.path = t.local
+    ? '正在连接附近设备'
+    : relay && turn
+      ? '尝试 TURN 中转'
+      : relay && !canTunnel
+        ? '直连失败 · 请检查网络或更新两端'
+        : '正在尝试直连';
   const pc = (t.pc = new RTCPeerConnection({ iceServers: t.local ? [] : relay ? t.ice : ice }));
   t.state = 'link';
-  watch(t, relay ? 18000 : 10000);
+  watch(t, relay ? 15000 : 9000);
   render();
   pc.onconnectionstatechange = () => {
     if (t.pc !== pc) return;
@@ -667,11 +744,7 @@ async function negotiate(t, offer) {
       };
     });
   if (t.pc !== pc) return;
-  const payload = await box(
-    t.peer,
-    { sdp: pc.localDescription.toJSON(), round, relay },
-    'signal:' + t.id,
-  );
+  const payload = await box(t.peer, { sdp: pc.localDescription.toJSON(), round, relay }, 'signal:' + t.id);
   if (t.pc === pc) await tell(t, 'signal', payload);
 }
 async function refreshFriends() {
@@ -699,14 +772,24 @@ async function connect() {
     const url = new URL('/api/ws?channel=transfer', base);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = (ws = new WebSocket(url));
+    socket.binaryType = 'arraybuffer';
     socket.onopen = () => socket.send(JSON.stringify({ ...me, ticket, platform }));
     let inbound = Promise.resolve();
     socket.onmessage = (e) => {
-      inbound = inbound.then(() => receive(JSON.parse(e.data))).catch(fail);
+      inbound = inbound
+        .then(() => {
+          if (socket !== ws) return;
+          if (typeof e.data === 'string') return receive(JSON.parse(e.data));
+          if (e.data.byteLength <= 69 || e.data.byteLength > FRAME + 69) return;
+          const id = textDecoder.decode(new Uint8Array(e.data, 0, 36));
+          return tasks.get(id)?.relayChannel?.receive(e.data);
+        })
+        .catch(fail);
     };
     socket.onclose = () => {
       if (socket !== ws) return;
       online = false;
+      for (const task of tasks.values()) task.relayChannel?.close();
       mine = [];
       linked = null;
       updateTargets();
@@ -728,13 +811,14 @@ function schedule() {
 async function setLAN(data) {
   if (!data || data.expires < Date.now()) return;
   lan = {
+    raw: data,
     expires: data.expires,
     key: await crypto.subtle.importKey('raw', decode(data.secret), 'AES-GCM', false, [
       'encrypt',
       'decrypt',
     ]),
   };
-  await bridge('remember', { account, device, lan: data });
+  await bridge('remember', { account, device, lan: data, name: offlineName });
 }
 async function start(config) {
   if (active) return;
@@ -748,21 +832,22 @@ async function start(config) {
   base = config.base || location.origin;
   if (!/^[0-9a-f]{24}$/.test(account)) throw Error('请登录后使用文件传输');
   preferences = 'transfer:' + account;
+  offlineName = config.nickname || localStorage.getItem(preferences + ':nickname') || '';
   device = config.device || localStorage.getItem(preferences) || uuid();
   localStorage.setItem(preferences, device);
   pair = await identity();
-  const name = desktop ? '桌面端' : '网页版';
+  const name = deviceName();
   me = {
     user: account,
     device,
     key: encode(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))),
-    name: name + ' · ' + device.slice(0, 4),
+    name,
+    relay: true,
   };
   $('storage').textContent = native
     ? '接收位置 · 下载 / Brandy'
     : '接收位置 · 浏览器本地收件箱。请及时另存，清除站点数据会删除未导出的文件。';
-  for (const t of JSON.parse(localStorage.getItem('xfer:history:' + account) || '[]'))
-    tasks.set(t.id, t);
+  for (const t of JSON.parse(localStorage.getItem('xfer:history:' + account) || '[]')) tasks.set(t.id, t);
   restoreTasks();
   pick([]);
   render();
@@ -810,6 +895,7 @@ async function start(config) {
     poll();
   }
 }
+initViews();
 window.launchTransfer = (config) => {
   document.documentElement.classList.toggle(
     'dark',
@@ -829,5 +915,4 @@ window.launchTransfer = (config) => {
     }, 500);
   } else start(config).catch(fail);
 };
-if (desktop && window.parent === window)
-  bridge('config').then(window.launchTransfer).catch(fail);
+if (desktop && window.parent === window) bridge('config').then(window.launchTransfer).catch(fail);

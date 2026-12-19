@@ -2,28 +2,37 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>文件传输 · Brandy</title>
     <style>
       :root {
         color-scheme: light;
-        --bg: #f8f9ff;
+        --bg: #f6f7fb;
         --paper: #fff;
-        --ink: #191c24;
-        --muted: #535e72;
-        --accent: #345bac;
-        --soft: #e8efff;
-        --line: #dfe4ef;
+        --ink: #202435;
+        --muted: #646b80;
+        --accent: #4356ba;
+        --on: #fff;
+        --soft: #e9edff;
+        --line: #e3e6f0;
+        --good: #16816a;
+        --mint: #d6f6ed;
+        --purple: #8051bd;
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
       }
       :root.dark {
         color-scheme: dark;
-        --bg: #12141b;
-        --paper: #1d202a;
-        --ink: #eef1ff;
-        --muted: #b8c1d5;
-        --accent: #b2c9ff;
-        --soft: #293854;
-        --line: #333949;
+        --bg: #12141d;
+        --paper: #1c202d;
+        --ink: #f0f1fc;
+        --muted: #abb3cb;
+        --accent: #b7c4ff;
+        --on: #192861;
+        --soft: #2d385e;
+        --line: #34394c;
+        --good: #76ddc5;
+        --mint: #163e39;
+        --purple: #d5b5ff;
       }
       * {
         box-sizing: border-box;
@@ -33,26 +42,14 @@
         background: var(--bg);
         color: var(--ink);
         font:
-          14px/1.6 system-ui,
+          14px/1.55 system-ui,
           'Microsoft YaHei',
           sans-serif;
       }
       main {
-        max-width: 1110px;
+        max-width: 1240px;
         margin: auto;
-        padding: 28px 4% 110px;
-      }
-      header,
-      .row,
-      footer {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      header {
-        justify-content: space-between;
-        margin: 0 0 20px;
+        padding: 28px clamp(16px, 4vw, 60px) 84px;
       }
       h1,
       h2,
@@ -60,184 +57,576 @@
         margin: 0;
       }
       h1 {
-        font-size: 25px;
-        font-weight: 600;
+        font-size: 27px;
+        letter-spacing: -1px;
       }
       h2 {
-        font-size: 16px;
-        margin-bottom: 12px;
-      }
-      button,
-      select {
-        font: inherit;
-        padding: 9px 16px;
-        border: 0;
-        border-radius: 28px;
-        background: var(--soft);
-        color: var(--accent);
-        cursor: pointer;
-      }
-      button:disabled {
-        opacity: 0.48;
-        cursor: default;
-      }
-      button:hover:enabled {
-        filter: brightness(0.94);
-      }
-      select {
-        max-width: 100%;
-        border-radius: 14px;
-        width: 100%;
-        padding: 13px;
-        margin: 0 0 12px;
-        background: var(--bg);
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-      .primary {
-        color: var(--paper);
-        background: var(--accent);
-        font-weight: 600;
+        font-size: 17px;
       }
       small,
-      #status,
-      p {
-        color: var(--muted);
+      p,
+      footer {
         font-size: 13px;
+        color: var(--muted);
       }
-      #status {
+      small {
+        display: block;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      .drop {
+        transition:
+          background 0.22s,
+          transform 0.28s var(--ease),
+          color 0.2s,
+          border-color 0.2s;
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        border-radius: 24px;
+        background: var(--bg);
+        color: var(--accent);
+        font-weight: 600;
+        padding: 9px 15px;
+      }
+      button:hover:not(:disabled) {
+        background: var(--soft);
+        transform: translateY(-1px);
+      }
+      button:active:not(:disabled),
+      .drop:active {
+        transform: scale(0.96);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.58;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button.primary {
+        color: var(--on);
+        background: var(--accent);
+      }
+      button.primary:hover:not(:disabled) {
+        background: var(--accent);
+        filter: brightness(1.08);
+      }
+      button.primary:disabled {
+        background: var(--line);
+        color: var(--muted);
+        opacity: 1;
+      }
+      header,
+      .row,
+      .file,
+      .device,
+      .identity,
+      .title,
+      .tabs {
         display: flex;
         align-items: center;
+        gap: 10px;
+      }
+      header,
+      .title {
+        justify-content: space-between;
+      }
+      .row {
+        flex-wrap: wrap;
         gap: 7px;
       }
-      #status:before {
-        content: '';
-        width: 8px;
-        height: 8px;
-        background: #9da5b4;
-        border-radius: 8px;
+      header {
+        margin-bottom: 22px;
+        flex-wrap: wrap;
+        -webkit-app-region: drag;
       }
-      #status.on:before {
-        background: #24a875;
+      button,
+      input,
+      label {
+        -webkit-app-region: no-drag;
+      }
+      .desktop header {
+        padding-top: 14px;
+      }
+      .identity {
+        color: var(--ink);
+        background: var(--paper);
+        padding: 7px 15px;
+        text-align: left;
+        max-width: 100%;
+        border-radius: 20px;
+      }
+      .identity small {
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .identity strong,
+      .file b,
+      .device b,
+      .clip {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #status:before,
+      .live:before {
+        content: '';
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin: 0 6px 1px 0;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      #status.on:before,
+      .live:before {
+        background: var(--good);
+        box-shadow: 0 0 0 3px var(--mint);
       }
       .grid {
         display: grid;
-        grid-template-columns: minmax(250px, 38fr) minmax(0, 62fr);
-        gap: 18px;
+        grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1.1fr);
+        gap: 22px;
         align-items: start;
       }
-      section {
-        border-radius: 24px;
-        padding: 22px;
+      section,
+      dialog {
         background: var(--paper);
+        border-radius: 28px;
+        padding: 23px;
         min-width: 0;
+        border: 1px solid var(--line);
+        color: var(--ink);
       }
-      #drop {
-        display: flex;
-        align-items: center;
-        flex-direction: column;
-        justify-content: center;
-        gap: 12px;
-        border: 1px dashed var(--accent);
+      section {
+        animation: appear 0.48s var(--ease) both;
+      }
+      #queue {
+        animation-delay: 0.07s;
+      }
+      .tabs {
+        padding: 4px;
+        background: var(--bg);
         border-radius: 18px;
-        padding: 24px 12px;
-        margin-bottom: 16px;
-        text-align: center;
-        overflow-wrap: anywhere;
-        cursor: pointer;
-        color: var(--accent);
+        gap: 3px;
+        margin: 18px 0 12px;
       }
-      #drop.hover {
+      .tabs button {
+        flex: 1;
+        color: var(--muted);
+        border-radius: 14px;
+        padding: 9px 4px;
+        position: relative;
+      }
+      .tabs button[aria-pressed='true'] {
+        background: var(--paper);
+        color: var(--accent);
+        box-shadow: 0 2px 8px #16285512;
+      }
+      input {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        width: 100%;
+        border-radius: 14px;
+        padding: 11px 13px;
+      }
+      .list {
+        max-height: 236px;
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .device,
+      .file {
+        padding: 11px;
+        width: 100%;
+        text-align: left;
+        min-width: 0;
+        border-radius: 17px;
+        color: var(--ink);
+        background: transparent;
+        border: 1.5px solid transparent;
+        animation: appear 0.3s var(--ease) both;
+      }
+      .device[aria-pressed='true'] {
+        border-color: var(--accent);
         background: var(--soft);
       }
+      .device[aria-pressed='true'] .badge {
+        background: var(--accent);
+        color: var(--on);
+        transform: scale(1.05);
+      }
+      .device small,
+      .file small {
+        font-weight: 400;
+      }
+      .badge {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 43px;
+        height: 43px;
+        background: var(--soft);
+        color: var(--accent);
+        border-radius: 15px;
+        transition: all 0.35s var(--ease);
+      }
+      .badge.media {
+        background: var(--mint);
+        color: var(--good);
+      }
+      .badge.doc {
+        color: var(--purple);
+        background: color-mix(in srgb, var(--purple) 12%, transparent);
+      }
       svg {
-        width: 38px;
-        height: 38px;
+        width: 22px;
+        height: 22px;
+        display: block;
+        flex: none;
+      }
+      button.mini {
+        padding: 9px;
+        background: transparent;
+      }
+      .stretch {
+        flex: 1;
+        min-width: 0;
+      }
+      .explain {
+        font-size: 12px;
+        line-height: 1.6;
+        padding: 8px 6px;
+        color: var(--muted);
+      }
+      .drop {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(140deg, var(--soft), color-mix(in srgb, var(--soft) 38%, var(--paper)));
+        border: 1.5px dashed color-mix(in srgb, var(--accent) 44%, transparent);
+        padding: 20px 12px;
+        border-radius: 22px;
+        color: var(--accent);
+        gap: 4px;
+        margin: 14px 0 10px;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      .drop b {
+        font-size: 16px;
+      }
+      .drop:hover,
+      .drop.hover {
+        border-color: var(--accent);
+        background: var(--soft);
+      }
+      .drop svg {
+        width: 43px;
+        height: 43px;
+        margin-bottom: 6px;
+        transition: transform 0.4s var(--ease);
+      }
+      .drop:hover svg,
+      .hover svg {
+        transform: translateY(-5px) rotate(-7deg);
+      }
+      .drop.filled {
+        flex-direction: row;
+        flex-wrap: wrap;
+        padding: 12px;
+        font-size: 13px;
+        gap: 8px;
+      }
+      .drop.filled svg {
+        margin: 0;
+        width: 22px;
+        height: 22px;
+      }
+      .drop.filled b {
+        font-size: 14px;
       }
       #send {
         width: 100%;
-        padding: 12px;
-      }
-      #tasks:empty:after {
-        content: '暂无传输任务';
-        color: var(--muted);
-        display: block;
-        text-align: center;
-        padding: 70px 0;
-      }
-      article {
-        padding: 16px 0;
-        border-top: 1px solid var(--line);
+        padding: 14px;
+        margin-top: 10px;
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        align-items: center;
         overflow-wrap: anywhere;
       }
-      article:first-child {
-        border: 0;
-        padding-top: 0;
+      footer {
+        text-align: center;
+        margin-top: 14px;
+        font-size: 12px;
+      }
+      #notice:not(:empty) {
+        padding: 12px 16px;
+        background: var(--soft);
+        color: var(--accent);
+        border-radius: 14px;
+        margin-bottom: 15px;
+        animation: appear 0.3s var(--ease);
+      }
+      .empty {
+        text-align: center;
+        padding: 22px 10px;
+        color: var(--muted);
+      }
+      .empty b {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 16px;
+        color: var(--ink);
+      }
+      #empty {
+        padding: 38px 0 55px;
+      }
+      .art {
+        width: 195px;
+        height: 116px;
+        margin: 0 auto 24px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .art:before,
+      .art:after {
+        content: '';
+        position: absolute;
+        inset: 5px 23px;
+        border: 1px dashed var(--line);
+        border-radius: 50%;
+        transform: rotate(-22deg);
+      }
+      .art:after {
+        transform: rotate(22deg);
+      }
+      .art .badge {
+        z-index: 1;
+        width: 64px;
+        height: 64px;
+        border-radius: 23px;
+        transform: rotate(-9deg);
+      }
+      .art .badge:last-child {
+        transform: rotate(9deg);
+      }
+      .art svg {
+        width: 33px;
+        height: 33px;
+      }
+      .art i {
+        background: var(--accent);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        animation: flow 2.8s infinite ease-in-out;
+      }
+      article {
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      article.enter {
+        animation: appear 0.38s var(--ease);
       }
       article:last-child {
+        border: 0;
         padding-bottom: 0;
       }
-      article b {
-        display: block;
+      article > small {
+        color: var(--accent);
+        font-weight: 600;
+        margin-bottom: 7px;
+      }
+      article > b {
         font-size: 15px;
       }
-      article .row {
-        margin-top: 10px;
+      article p {
+        margin: 7px 0 9px;
       }
-      article button {
-        padding: 6px 15px;
+      article[data-state='invited'] {
+        background: var(--soft);
+        padding: 17px;
+        border-radius: 20px;
       }
-      progress {
+      article[data-state='done'] > small {
+        color: var(--good);
+      }
+      article .row button {
+        font-size: 13px;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      .meter {
+        height: 7px;
+        background: var(--line);
+        border-radius: 6px;
+        overflow: hidden;
+        margin: 14px 0 10px;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        transition: width 0.48s var(--ease);
+        border-radius: 6px;
+      }
+      .searching i {
+        animation: search 1.4s infinite alternate var(--ease);
+        width: 38% !important;
+      }
+      dialog {
+        padding: 22px;
+        width: min(92vw, 460px);
+        max-height: 90dvh;
+        box-shadow: 0 16px 80px #0002;
+      }
+      dialog[open] {
+        animation: appear 0.28s var(--ease);
+      }
+      dialog::backdrop {
+        background: #10142977;
+        backdrop-filter: blur(8px);
+      }
+      dialog .title {
+        margin-bottom: 14px;
+      }
+      #viewer {
+        width: min(92vw, 850px);
+      }
+      #media > * {
+        max-width: 100%;
+        display: block;
+        margin: auto;
+        max-height: 67dvh;
+        border: 0;
+      }
+      #media iframe,
+      #media audio {
         width: 100%;
-        height: 8px;
-        accent-color: var(--accent);
       }
-      #notice {
-        margin-bottom: 12px;
-        color: var(--accent);
+      #media iframe {
+        height: 65dvh;
       }
-      footer {
-        margin: 18px 0;
-        color: var(--muted);
+      #media pre {
+        overflow: auto;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: var(--bg);
+        padding: 16px;
+        border-radius: 16px;
+        font: 14px/1.7 monospace;
+        user-select: text;
+      }
+      #media img {
+        cursor: zoom-in;
+      }
+      #media.zoom {
+        overflow: auto;
+        max-height: 68dvh;
+      }
+      #media.zoom img {
+        max-width: none;
+        max-height: none;
+        cursor: zoom-out;
+      }
+      #rename .row {
+        justify-content: flex-end;
+        margin-top: 18px;
       }
       [hidden] {
         display: none !important;
       }
-      input {
-        accent-color: var(--accent);
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(9px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
       }
-      @media (max-width: 710px) {
-        .grid {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
+      @keyframes flow {
+        0%,
+        100% {
+          transform: translateX(-18px);
+          opacity: 0.15;
         }
-        section {
-          width: 100%;
-          padding: 18px;
+        50% {
+          transform: translateX(18px);
+          opacity: 1;
         }
+      }
+      @keyframes search {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(163%);
+        }
+      }
+      @media (max-width: 780px) {
         main {
-          padding: 16px 14px 96px;
-        }
-        header {
-          margin-bottom: 14px;
+          padding: 16px 12px 98px;
         }
         h1 {
           font-size: 22px;
         }
-        #drop {
-          padding: 14px;
-          gap: 5px;
+        .grid {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
         }
-        svg {
-          width: 27px;
-          height: 27px;
-        }
-        #tasks:empty:after {
-          padding: 20px 0;
+        section {
+          width: 100%;
+          padding: 16px;
+          border-radius: 22px;
         }
         .incoming {
           order: -1;
+        }
+        header {
+          margin-bottom: 14px;
+        }
+        .identity {
+          padding: 6px 10px;
+        }
+        .identity .badge {
+          display: none;
+        }
+        .identity strong {
+          max-width: 40vw;
+        }
+        .drop {
+          padding: 15px;
+        }
+        #empty {
+          padding: 16px 0;
+        }
+        .desktop header {
+          padding-top: 24px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
@@ -245,46 +634,96 @@
   <body>
     <main>
       <header>
-        <h1>文件传输</h1>
-        <span id="status">连接中</span>
+        <div>
+          <h1>文件传输</h1>
+          <small>优先直连 · 不占用云盘空间</small>
+        </div>
+        <button id="identity" class="identity" title="修改本机昵称">
+          <span class="badge" data-icon="laptop"></span
+          ><span class="stretch"><strong id="name">本机</strong><small id="status">正在连接</small></span
+          ><span data-icon="edit"></span>
+        </button>
       </header>
       <div id="notice" role="status"></div>
       <div class="grid">
         <section>
-          <h2>发送文件</h2>
-          <select id="target" aria-label="选择接收设备或好友">
-            <option value="">选择接收设备或好友</option>
-          </select>
-          <input type="file" id="files" multiple hidden />
-          <label for="files" id="drop" tabindex="0">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-linejoin="round"
-              stroke-linecap="round"
-              stroke-width="1.6"
-            >
-              <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-            </svg>
-            <b id="selection">选择文件</b><small id="hint">也可拖放多个文件到这里</small></label
+          <div class="title">
+            <h2>发送到</h2>
+            <button class="mini" id="refresh" aria-label="刷新设备" data-icon="refresh"></button>
+          </div>
+          <div class="tabs">
+            <button id="own" aria-pressed="true">我的设备</button
+            ><button id="people" aria-pressed="false">好友</button>
+          </div>
+          <select hidden id="target" aria-label="接收方"></select>
+          <input id="search" hidden type="search" placeholder="搜索好友" aria-label="搜索好友" />
+          <div id="peers" class="list"></div>
+          <div id="tip" class="explain" aria-live="polite"></div>
+          <input type="file" multiple hidden id="files" />
+          <label class="drop" tabindex="0" id="drop" for="files"
+            ><span data-icon="upload"></span><b id="selection">选择文件</b
+            ><small id="hint">也可拖放多个文件到这里</small></label
           >
-          <button id="send" class="primary" disabled>发送</button>
-          <footer>优先直连 · 不占用云盘空间</footer>
+          <div id="picked" class="list"></div>
+          <button class="primary" id="send" disabled>
+            <span data-icon="send"></span><span id="sendLabel">发送文件</span>
+          </button>
+          <footer id="storage"></footer>
         </section>
         <section id="queue">
-          <header>
-            <h2 style="margin: 0">传输任务</h2>
+          <div class="title">
+            <h2 id="queueTitle">传输记录</h2>
             <button id="clear">清除记录</button>
-          </header>
+          </div>
+          <div class="tabs" id="filters">
+            <button data-view="all" aria-pressed="true">全部</button
+            ><button data-view="running">进行中</button><button data-view="done">已完成</button>
+          </div>
           <div id="tasks"></div>
+          <div id="empty" class="empty">
+            <div class="art" aria-hidden="true">
+              <span class="badge" data-icon="laptop"></span><i></i
+              ><span class="badge media" data-icon="phone"></span>
+            </div>
+            <b id="emptyTitle">准备好接收文件了</b
+            ><small id="emptyTip">在另一台设备上选择本机，传输进度会显示在这里。</small>
+          </div>
         </section>
       </div>
-      <footer id="storage"></footer>
     </main>
+    <dialog id="rename">
+      <form method="dialog">
+        <div class="title">
+          <h2>本机昵称</h2>
+          <button
+            value="cancel"
+            type="button"
+            class="mini"
+            data-icon="close"
+            aria-label="关闭"
+            id="closeName"
+          ></button>
+        </div>
+        <input id="nick" maxlength="20" placeholder="例如：书房电脑" autocomplete="off" /><small
+          >仅同账号设备可见。留空恢复默认名称。</small
+        >
+        <div class="row">
+          <button type="button" id="reset">恢复默认</button
+          ><button class="primary" value="save">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="viewer">
+      <div class="title">
+        <b id="previewName" class="clip"></b
+        ><button id="closePreview" class="mini" data-icon="close" aria-label="关闭预览"></button>
+      </div>
+      <div id="media"></div>
+    </dialog>
     <script src="sha256.js"></script>
     <script src="store.js"></script>
     <script src="channel.js"></script>
+    <script src="views.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

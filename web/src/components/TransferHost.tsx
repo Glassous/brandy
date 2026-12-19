@@ -6,8 +6,9 @@ import hash from '../../../desktop/transfer/sha256.js?raw';
 import store from '../../../desktop/transfer/store.js?raw';
 import engine from '../../../desktop/transfer/app.js?raw';
 import channel from '../../../desktop/transfer/channel.js?raw';
+import views from '../../../desktop/transfer/views.js?raw';
 
-const page = [hash, store, channel, engine].reduce(
+const page = [hash, store, channel, views, engine].reduce(
   (doc, src) => doc.replace(/<script src="[^"]+"><\/script>/, () => '<script>' + src + '</script>'),
   html,
 );
