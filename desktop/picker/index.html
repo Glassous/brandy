@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>选择文件 · Brandy</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="picker.js" defer></script>
+</head>
+<body>
+  <header><div class="mark" data-icon="folder"></div><h1>选择文件</h1>
+    <div id="mode"></div><button id="close" class="round" data-icon="close" aria-label="关闭"></button>
+  </header>
+  <main>
+    <aside><h2>常用位置</h2><nav id="places"></nav><button id="system"><span data-icon="external"></span>系统选择器</button></aside>
+    <section>
+      <div class="tools">
+        <button id="back" class="round" title="返回 (Alt + ←)" data-icon="left" disabled></button>
+        <button id="up" class="round" title="上一级 (Alt + ↑)" data-icon="up" disabled></button>
+        <nav id="crumbs" aria-label="当前位置"></nav>
+        <label class="search"><span data-icon="search"></span><input type="search" id="query" aria-label="搜索当前目录" placeholder="搜索文件"></label>
+      </div>
+      <div class="filters"><div id="kinds">
+        <button data-type="all" aria-pressed="true">全部</button>
+        <button data-type="image">图片</button>
+        <button data-type="doc">文档</button>
+        <button data-type="av">音视频</button>
+        <button data-type="zip">压缩包</button>
+      </div><button class="round" id="refresh" data-icon="refresh" title="刷新"></button></div>
+      <div id="message" role="status"></div>
+      <div class="columns"><button data-sort="name">名称</button><button data-sort="modified">修改时间</button><button data-sort="size">大小</button></div>
+      <div id="entries" aria-label="文件列表" tabindex="0"></div>
+      <div id="info" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer>
+    <button id="chosen" disabled><span data-icon="check"></span><span id="count">未选择文件</span></button>
+    <button id="clear" hidden>清空</button>
+    <span class="spacer"></span>
+    <button id="cancel">取消</button>
+    <button id="confirm" disabled>添加文件</button>
+  </footer>
+</body></html>

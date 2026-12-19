@@ -80,27 +80,31 @@ function updateTargets() {
   deviceViews();
 }
 function pick(files) {
+  if(files.length>64){releaseSources([...files]);notice('每批最多选择 64 个文件');return}
+  const previous=selected;
   selected = [...files];
+  releaseUnused(previous);
   $('selection').textContent = selected.length === 0 ? '选择文件' : selected.length + ' 个文件';
   $('hint').textContent = selected.length
     ? bytes(total({ files: selected })) + ' · 点击重新选择'
     : '也可拖放多个文件到这里';
   fileList();
 }
-$('files').onchange = (e) => {
-  pick(e.target.files);
-  e.target.value = '';
+function releaseUnused(files){
+  const retained=new Set(selected);
+  for(const task of tasks.values())for(const f of task.sources||[])retained.add(f);
+  releaseSources(files.filter(f=>!retained.has(f)));
+}
+$('drop').onclick = async () => {
+  try {
+    const files=await chooseFiles();
+    if(files.length){notice('');pick(files)}
+  } catch(e){fail(e)}
 };
 $('target').onchange = () => {
   notice('');
   targetSummary();
   if ($('target').value.startsWith('f')) send({ type: 'list', target: $('target').value.slice(1) });
-};
-$('drop').onkeydown = (e) => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    $('files').click();
-  }
 };
 document.ondragover = (e) => {
   e.preventDefault();
@@ -194,12 +198,10 @@ function render() {
       if (t.state === 'paused' && t.out && !t.sources)
         action(
           '重新选择原文件',
-          () => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.multiple = true;
-            input.onchange = () => {
-              const sources = [...input.files];
+          async () => {
+              const sources = await chooseFiles();
+              if(!sources.length)return;
+              if(t.state!=='paused'){releaseSources(sources);return}
               if (
                 sources.length !== t.files.length ||
                 sources.some(
@@ -209,13 +211,12 @@ function render() {
                     f.lastModified !== t.files[i].modified,
                 )
               ) {
+                releaseSources(sources);
                 notice('文件已变化，请按原顺序选择未修改的文件');
                 return;
               }
               t.sources = sources;
               resume(t);
-            };
-            input.click();
           },
           true,
         );
@@ -428,7 +429,6 @@ async function invite(peers, target, self, local, label) {
     else if (!send({ type: 'invite', target, device: self ? t.peer.device : '', boxes, id: t.id }))
       throw Error('连接中断');
     pick([]);
-    $('files').value = '';
     render();
   } catch (e) {
     stop(t, 'error', e.message, false);
@@ -611,7 +611,9 @@ function stop(t, state, note = '', notify = true) {
       if (t.index < t.files.length) await discard(t).catch(() => {});
     });
   }
+  const sources = t.sources;
   t.sources = null;
+  if(sources)releaseUnused(sources);
   render();
 }
 function pause(t, notify = true, note = '') {

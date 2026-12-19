@@ -27,6 +27,7 @@ var offlineFiles embed.FS
 var transferID = regexp.MustCompile("^[a-f0-9-]{36}-[0-9]{1,2}$")
 
 type transferBridge struct {
+	onLogout  func()
 	mu        sync.Mutex
 	dir       string
 	files     map[string]*os.File
@@ -131,6 +132,9 @@ func (b *transferBridge) run(q bridgeRequest) (any, error) {
 		data, _ := json.Marshal(map[string]any{"account": q.Account, "device": q.Device, "lan": q.Lan, "nickname": q.Name})
 		return nil, keyring.Set(service, key, string(data))
 	case "logout":
+		if b.onLogout != nil {
+			b.onLogout()
+		}
 		clear(b.completed)
 		for id, f := range b.files {
 			f.Close()

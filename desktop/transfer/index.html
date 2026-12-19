@@ -309,6 +309,7 @@
       }
       .drop {
         display: flex;
+        width:100%;
         flex-direction: column;
         align-items: center;
         justify-content: center;
@@ -659,10 +660,9 @@
           <input id="search" hidden type="search" placeholder="搜索好友" aria-label="搜索好友" />
           <div id="peers" class="list"></div>
           <div id="tip" class="explain" aria-live="polite"></div>
-          <input type="file" multiple hidden id="files" />
-          <label class="drop" tabindex="0" id="drop" for="files"
+          <button type="button" class="drop" id="drop"
             ><span data-icon="upload"></span><b id="selection">选择文件</b
-            ><small id="hint">也可拖放多个文件到这里</small></label
+            ><small id="hint">也可拖放多个文件到这里</small></button
           >
           <div id="picked" class="list"></div>
           <button class="primary" id="send" disabled>

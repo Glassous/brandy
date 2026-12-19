@@ -14,6 +14,57 @@ function encode(bytes) {
   return btoa(s);
 }
 const decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// File-like sources for the existing incremental reader. Keep native handles
+// out of metadata, checkpoints and invitations.
+const nativeSources = new WeakMap();
+function desktopSource({id,name,size,lastModified}) {
+  const source = {name,size,lastModified,
+    slice(start,end) {
+      end=Math.min(end,size);
+      return {async arrayBuffer() {
+        const data=decode(await desktop.call('FilePicker.Read',id,start,end-start));
+        if (data.byteLength!==end-start) throw Error('文件读取不完整，请重新选择');
+        return data.buffer;
+      }};
+    },
+  };
+  nativeSources.set(source,id);
+  return source;
+}
+function releaseSources(files) {
+  const ids = files.map(f=>nativeSources.get(f)).filter(Boolean);
+  if (ids.length) desktop.call('FilePicker.Release',ids).catch(()=>{});
+}
+async function chooseFiles(multiple=true) {
+  if (desktop && window.parent.__brandyFilePicker === 1) {
+    const results=await desktop.call('FilePicker.Open', multiple, document.documentElement.classList.contains('dark'));
+    return (results||[]).map(desktopSource);
+  }
+  // Older builds do not have the local picker. Open the dialog from the
+  // top-level document, where WebView2 receives the activation directly.
+  const host=desktop?window.parent:window;
+  if (desktop && typeof host.showOpenFilePicker === 'function') {
+    try {
+      const handles=await host.showOpenFilePicker({multiple});
+      return await Promise.all(handles.map(h=>h.getFile()));
+    } catch(e) {
+      if(e.name==='AbortError')return [];
+      if(e.name!=='SecurityError'&&e.name!=='NotAllowedError')throw e;
+    }
+  }
+  return new Promise((resolve,reject)=>{
+    const input=host.document.createElement('input');
+    input.type='file';
+    input.multiple=multiple;
+    input.hidden=true;
+    const done=()=>{resolve([...input.files]);input.remove()};
+    input.onchange=done;
+    input.oncancel=done;
+    host.document.body.append(input);
+    try {if(input.showPicker)input.showPicker();else input.click()}
+    catch(e){input.remove();reject(e)}
+  });
+}
 const safeName = (s) =>
   s
     .replace(/[<>:"/\\|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, '_')

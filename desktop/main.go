@@ -149,6 +149,8 @@ func main() {
 	}
 
 	transfer := newTransferBridge()
+	picker := installPicker()
+	transfer.onLogout = picker.reset
 	defer transfer.close()
 	mygo.BindAs("Transfer", transfer)
 	offline, closeOffline := offlinePage()
@@ -165,7 +167,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		targetURL := webURL()
 		page := mygo.PageOptions{
-			PreloadScript: windowControlsScript,
+			PreloadScript: windowControlsScript + "\nwindow.__brandyFilePicker = 1;",
 		}
 		if origin := trustedOrigin(targetURL); origin != "" {
 			page.TrustedOrigins = []string{origin}
@@ -187,6 +189,10 @@ func main() {
 			BackgroundColor:   "light-dark(#f5f6fa, #0e1117)",
 			Page:              page,
 		})
+		picker.mu.Lock()
+		picker.main = win
+		picker.mu.Unlock()
+		win.Page().OnDidNavigate(func(string) { picker.reset() })
 		if offline != "" {
 			win.Page().OnDidFailLoad(func(_ *mygo.LoadError) {
 				if !strings.HasPrefix(win.Page().URL(), offline) {

@@ -171,10 +171,22 @@ function fileList() {
       icon(button, glyph);
       button.onclick = fn;
     }
-    if (kind) control('预览', 'view', () => preview(f, async () => f));
+    if (kind) control('预览', 'view', () => preview(f, () => sourcePreview(f)));
     control('移除', 'close', () => pick(selected.filter((_, j) => i !== j)));
   });
   targetSummary();
+}
+async function sourcePreview(f) {
+  if(!nativeSources.has(f))return f;
+  const limit=fileKind(f.name)==='text'?Math.min(f.size,256*1024):f.size;
+  if(limit>64*1024*1024)throw Error('文件超过 64 MB，仍可正常分块发送。');
+  const chunks=[];
+  const version=previewVersion;
+  for(let start=0; start<limit;start+=BLOCK){
+    if(version!==previewVersion)throw Error('预览已关闭');
+    chunks.push(await f.slice(start,Math.min(start+BLOCK,limit)).arrayBuffer());
+  }
+  return new Blob(chunks);
 }
 async function receivedFile(t, i) {
   if (!native) return (await (await inbox()).getFileHandle(t.saved[i])).getFile();
@@ -242,19 +254,18 @@ async function preview(meta, getFile) {
     host.textContent = e.message || '文件已被移走，请检查下载目录。';
     if (native) {
       const choose = node('button', '从下载目录选择文件', host);
-      choose.onclick = () => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.onchange = () => {
-          const file = input.files[0];
+      choose.onclick = async () => {
+        let file;
+        try {
+          [file] = await chooseFiles(false);
           if (!file) return;
           if (!fileKind(file.name)) {
             host.textContent = '暂不支持此格式的预览';
             return;
           }
-          preview(file, async () => file);
-        };
-        input.click();
+          await preview(file, () => sourcePreview(file));
+        } catch(e){host.textContent=e.message}
+        finally{if(file)releaseSources([file])}
       };
     }
   }
