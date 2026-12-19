@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,13 +21,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -35,17 +35,12 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
@@ -58,17 +53,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -76,9 +69,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +87,7 @@ import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.core.realtime.ConnectionState
 import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.data.local.MessageStatus
+import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.model.GameDto
 import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.StickerDto
@@ -101,7 +95,6 @@ import com.glassous.brandy.ui.MessageBody
 import com.glassous.brandy.ui.MessageFile
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
-import com.glassous.brandy.ui.components.DetailPage
 import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.components.InlineNotice
@@ -114,6 +107,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.glassous.brandy.feature.contacts.FriendProfileContent
 import com.glassous.brandy.feature.groups.GroupOverviewContent
 import com.glassous.glescompose.glass.SheetGlassSurface
@@ -132,6 +128,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -140,9 +137,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.json.JSONArray
 import kotlin.random.Random
 
-private class ChatViewModel(
+internal class ChatViewModel(
     private val container: AppContainer,
     val kind: String,
     val targetId: String,
@@ -154,14 +152,19 @@ private class ChatViewModel(
     val messages = limit.flatMapLatest { container.chat.observeMessages(account, conversationId, it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    var draft by mutableStateOf("")
-        private set
+    val draft = TextFieldState()
     var error by mutableStateOf<String?>(null)
         private set
-    var notice by mutableStateOf("")
+    var quote by mutableStateOf<MessageEntity?>(null)
+    var pendingAttachments by mutableStateOf(emptyList<ChatAttachment>())
         private set
-    var uploading by mutableStateOf(false)
+    var combineAttachments by mutableStateOf(false)
+    var attachmentError by mutableStateOf<String?>(null)
         private set
+    var sending by mutableStateOf(false)
+        private set
+    private var localSelections by mutableIntStateOf(0)
+    val readingAttachments get() = localSelections > 0
     var groupTitle by mutableStateOf<String?>(null)
         private set
     var groupMembers by mutableStateOf(0)
@@ -173,14 +176,22 @@ private class ChatViewModel(
     var stickerNotice by mutableStateOf("")
         private set
 
-    private var draftLoaded = false
+    private var draftChanged = false
     private var loadingMore = false
 
     init {
         container.chat.setActive(conversationId)
         viewModelScope.launch {
+            snapshotFlow { draft.text.toString() }.drop(1).collect { text ->
+                draftChanged = true
+                container.chat.setDraft(account, conversationId, text)
+            }
+        }
+        viewModelScope.launch {
             val conv = container.chat.observeConversation(account, conversationId).filterNotNull().first()
-            if (!draftLoaded) { draft = conv.draft; draftLoaded = true }
+            if (!draftChanged && draft.text.isEmpty() && conv.draft.isNotEmpty()) {
+                draft.setTextAndPlaceCursorAtEnd(conv.draft)
+            }
         }
         if (kind == "group") {
             refreshGroupInfo()
@@ -221,54 +232,138 @@ private class ChatViewModel(
         }
     }
 
-    fun updateDraft(value: String) {
-        draft = value
-        viewModelScope.launch { container.chat.setDraft(account, conversationId, value) }
-    }
-
-    fun send(quote: MessageEntity?) {
-        val text = draft.trim()
-        if (text.isEmpty()) return
-        draft = ""
+    fun addLocalAttachments(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        localSelections++
+        attachmentError = null
         viewModelScope.launch {
-            container.chat.setDraft(account, conversationId, "")
-            val ok = container.chat.sendMessage(
-                account, conversationId, kind, targetId, text,
-                quote?.serverId.orEmpty(), quote?.senderName.orEmpty(), quote?.let { previewOf(it.content, it.recalled) }.orEmpty(),
-            )
-            if (!ok) { error = "连接不可用，消息未发送，点击失败消息可重试"; notice = "" } else { error = null; notice = "" }
-        }
-    }
-
-    fun upload(context: Context, uri: Uri) {
-        if (uploading) return
-        viewModelScope.launch {
-            uploading = true
-            notice = "正在上传…"
-            error = null
             try {
-                val uploaded = CosUpload.upload(context, uri, container.api, "root", chat = true)
-                val fileType = when {
-                    uploaded.mime.startsWith("image/") -> "image"
-                    uploaded.mime.startsWith("video/") -> "video"
-                    uploaded.mime.startsWith("audio/") -> "audio"
-                    else -> "file"
+                for (uri in uris.distinct()) {
+                    val file = try {
+                        CosUpload.inspect(container.appContext, uri).also { CosUpload.requireChatSize(it.size) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        attachmentError = e.message ?: "无法添加所选文件"
+                        continue
+                    }
+                    addAttachments(listOf(ChatAttachment.local(uri, file)))
                 }
-                val content = JSONObject().put("type", "chat_file").put("file_name", uploaded.name)
-                    .put("file_size", uploaded.size).put("file_type", fileType).put("url", uploaded.url).put("cos_key", uploaded.key).toString()
-                val ok = container.chat.sendMessage(account, conversationId, kind, targetId, content)
-                notice = if (ok) "文件已发送" else ""
-                if (!ok) error = "文件已上传，但连接不可用，点击失败消息可重试"
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { notice = ""; error = e.message ?: "上传失败" }
-            finally { uploading = false }
+            } finally {
+                localSelections--
+            }
         }
+    }
+
+    fun addCloudAttachments(items: List<DiskItemDto>) {
+        attachmentError = null
+        addAttachments(items.filter { it.type == "file" && it.id.isNotBlank() && it.url.isNotBlank() }.map(ChatAttachment::cloud))
+    }
+
+    private fun addAttachments(items: List<ChatAttachment>) {
+        pendingAttachments = (pendingAttachments + items).distinctBy { it.id }
+    }
+
+    fun removeAttachment(id: String) {
+        if (!sending) discardAttachment(id)
+    }
+
+    private fun discardAttachment(id: String) {
+        pendingAttachments = pendingAttachments.filterNot { it.id == id }
+    }
+
+    fun clearAttachmentError() {
+        attachmentError = null
+    }
+
+    fun send() {
+        val originalText = draft.text.toString()
+        val text = originalText.trim()
+        val files = pendingAttachments
+        if (sending || readingAttachments || (text.isEmpty() && files.isEmpty())) return
+        val quoted = quote
+        val combined = combineAttachments && files.size > 1
+        sending = true
+        viewModelScope.launch {
+            var connectionFailed = false
+            try {
+                if (combined) {
+                    val ready = files.mapNotNull { prepareAttachment(it) }
+                    if (ready.size == files.size) {
+                        val contents = JSONArray()
+                        ready.forEach { contents.put(it.messageFile(combined = true)) }
+                        val bundle = JSONObject().put("type", "chat_bundle").put("files", contents)
+                        if (text.isNotEmpty()) bundle.put("text", text)
+                        connectionFailed = !sendContent(bundle.toString(), quoted)
+                        clearSentDraft(originalText, quoted)
+                        val sentIds = ready.map { it.id }.toSet()
+                        pendingAttachments = pendingAttachments.filterNot { it.id in sentIds }
+                    }
+                } else {
+                    var nextQuote = quoted
+                    if (text.isNotEmpty()) {
+                        connectionFailed = !sendContent(text, nextQuote)
+                        clearSentDraft(originalText, quoted)
+                        nextQuote = null
+                    }
+                    for (file in files) {
+                        val ready = prepareAttachment(file) ?: continue
+                        if (!sendContent(ready.messageFile(combined = false).toString(), nextQuote)) connectionFailed = true
+                        if (nextQuote != null && quote == nextQuote) quote = null
+                        nextQuote = null
+                        discardAttachment(file.id)
+                    }
+                }
+                error = if (connectionFailed) "连接不可用，消息未发送，点击失败消息可重试" else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "消息发送失败"
+            } finally {
+                sending = false
+            }
+        }
+    }
+
+    private fun clearSentDraft(originalText: String, quoted: MessageEntity?) {
+        if (draft.text.toString() == originalText) draft.clearText()
+        if (quote == quoted) quote = null
+    }
+
+    private suspend fun sendContent(content: String, quoted: MessageEntity?): Boolean = container.chat.sendMessage(
+        account, conversationId, kind, targetId, content,
+        quoted?.serverId.orEmpty(), quoted?.senderName.orEmpty(),
+        quoted?.let { previewOf(it.content, it.recalled) }.orEmpty(),
+    )
+
+    private suspend fun prepareAttachment(file: ChatAttachment): ChatAttachment? {
+        val local = file.source as? ChatAttachmentSource.Local ?: return file
+        if (file.uploaded != null) return file
+        updateAttachment(file.copy(progress = 0, failure = null))
+        return try {
+            val uploaded = CosUpload.upload(container.appContext, local.uri, container.api, "root", chat = true) { percent ->
+                viewModelScope.launch {
+                    val current = pendingAttachments.firstOrNull { it.id == file.id }
+                    if (current?.progress != null) updateAttachment(current.copy(progress = percent))
+                }
+            }
+            file.copy(uploaded = uploaded, progress = null, failure = null).also(::updateAttachment)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            updateAttachment(file.copy(progress = null, failure = e.message ?: "上传失败"))
+            null
+        }
+    }
+
+    private fun updateAttachment(updated: ChatAttachment) {
+        pendingAttachments = pendingAttachments.map { if (it.id == updated.id) updated else it }
     }
 
     fun retry(item: MessageEntity) {
         viewModelScope.launch {
             val ok = container.chat.retryMessage(item, kind, targetId)
-            if (!ok) error = "连接不可用，重试失败" else { error = null; notice = "" }
+            error = if (!ok) "连接不可用，重试失败" else null
         }
     }
 
@@ -287,7 +382,7 @@ private class ChatViewModel(
         viewModelScope.launch {
             val content = JSONObject().put("type", "sticker").put("url", url).toString()
             val ok = container.chat.sendMessage(account, conversationId, kind, targetId, content)
-            if (!ok) { error = "连接不可用，表情未发送，点击失败消息可重试"; notice = "" } else { error = null; notice = "" }
+            error = if (!ok) "连接不可用，表情未发送，点击失败消息可重试" else null
         }
     }
 
@@ -389,19 +484,19 @@ fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val account = container.session.accountId
-    var quote by remember { mutableStateOf<MessageEntity?>(null) }
+    val focusManager = LocalFocusManager.current
     var actionMessage by remember { mutableStateOf<MessageEntity?>(null) }
     var editing by remember { mutableStateOf<MessageEntity?>(null) }
     var editText by remember { mutableStateOf("") }
     var showNew by remember { mutableStateOf(false) }
     var showStickers by remember { mutableStateOf(false) }
+    var showAttachments by remember { mutableStateOf(false) }
     var stickerDeleteTarget by remember { mutableStateOf<StickerDto?>(null) }
     var gameDialogId by remember { mutableStateOf<String?>(null) }
     var initialScrolled by remember { mutableStateOf(false) }
     val orderedMessages = remember(messages) { messages.asReversed() }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.upload(context, uri)
-    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), vm::addLocalAttachments)
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), vm::addLocalAttachments)
     val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.uploadSticker(context, uri)
     }
@@ -419,17 +514,24 @@ fun ChatScreen(
     LaunchedEffect(showStickers) {
         if (showStickers) vm.loadStickers()
     }
+    val connNotice = when (connection) {
+        ConnectionState.Reconnecting -> "正在重连…"
+        ConnectionState.Connecting -> "连接中…"
+        ConnectionState.Disconnected -> "未连接"
+        else -> ""
+    }
+    val latestIndex = orderedMessages.lastIndex + (if (connNotice.isNotBlank()) 1 else 0) + (if (vm.error != null) 1 else 0)
     LaunchedEffect(orderedMessages.lastOrNull()?.localId) {
         if (orderedMessages.isEmpty()) return@LaunchedEffect
         val total = listState.layoutInfo.totalItemsCount
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
         val wasNearBottom = total == 0 || lastVisible >= total - 3
         if (!initialScrolled) {
-            listState.scrollToItem(orderedMessages.lastIndex)
+            listState.scrollToItem(latestIndex)
             initialScrolled = true
             showNew = false
         } else if (wasNearBottom) {
-            listState.animateScrollToItem(orderedMessages.lastIndex)
+            listState.animateScrollToItem(latestIndex)
             showNew = false
         } else {
             showNew = true
@@ -444,12 +546,6 @@ fun ChatScreen(
     val baseTitle = vm.groupTitle ?: conversation?.title?.takeIf { it.isNotBlank() } ?: if (kind == "group") "群聊" else "聊天"
     val displayTitle = if (kind == "group" && vm.groupMembers > 0) "$baseTitle (${vm.groupMembers})" else baseTitle
     val avatarUrl = conversation?.avatar.orEmpty()
-    val connNotice = when (connection) {
-        ConnectionState.Reconnecting -> "正在重连…"
-        ConnectionState.Connecting -> "连接中…"
-        ConnectionState.Disconnected -> "未连接"
-        else -> ""
-    }
     var panelOpen by remember { mutableStateOf(false) }
     val motion = rememberChatPanelMotion(open = panelOpen, onDismiss = { panelOpen = false })
     val sharedScope = LocalSharedTransitionScope.current
@@ -498,75 +594,87 @@ fun ChatScreen(
                     }
                 },
             ) {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        val topInset = com.glassous.glescompose.layout.LocalTopContentInset.current
-                        if (messages.isEmpty()) {
-                            Column(
-                                Modifier.fillMaxSize().padding(top = topInset + 108.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                if (vm.error == null) Text("开始聊天吧", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChatTimelineLayout(
+                    composer = { backdrop ->
+                        ChatComposer(
+                            vm, backdrop,
+                            onOpenAttachments = { focusManager.clearFocus(); showAttachments = true },
+                            onOpenStickers = { focusManager.clearFocus(); showStickers = true },
+                        )
+                    },
+                    timeline = { composerHeight ->
+                        Box(Modifier.fillMaxSize()) {
+                            val topInset = com.glassous.glescompose.layout.LocalTopContentInset.current
+                            val wasAtBottom = remember(composerHeight) { !listState.canScrollForward }
+                            LaunchedEffect(composerHeight) {
+                                if (initialScrolled && wasAtBottom && orderedMessages.isNotEmpty()) listState.scrollToItem(latestIndex)
                             }
-                        } else {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    start = 12.dp,
-                                    end = 12.dp,
-                                    top = topInset + 108.dp,
-                                    bottom = 10.dp,
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (connNotice.isNotBlank()) {
-                                    item(key = "__conn_notice__") { InlineNotice(connNotice) }
+                            if (messages.isEmpty()) {
+                                Column(
+                                    Modifier.fillMaxSize().padding(top = topInset + 108.dp, bottom = composerHeight),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    if (vm.error == null) Text("开始聊天吧", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                vm.error?.let { err ->
-                                    item(key = "__err_notice__") { InlineNotice(err, isError = true, onRetry = vm::sync) }
-                                }
-                                itemsIndexed(orderedMessages, key = { _, item -> item.localId }) { index, item ->
-                                    val previous = orderedMessages.getOrNull(index - 1)
-                                    val showTime = previous == null || item.createdAt - previous.createdAt > 5 * 60_000L
-                                    Column(Modifier.fillMaxWidth()) {
-                                        if (showTime && item.createdAt > 0) {
-                                            Text(
-                                                formatMessageTime(item.createdAt),
-                                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            } else {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = topInset + 108.dp,
+                                        bottom = composerHeight + 6.dp,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (connNotice.isNotBlank()) {
+                                        item(key = "__conn_notice__") { InlineNotice(connNotice) }
+                                    }
+                                    vm.error?.let { err ->
+                                        item(key = "__err_notice__") { InlineNotice(err, isError = true, onRetry = vm::sync) }
+                                    }
+                                    itemsIndexed(orderedMessages, key = { _, item -> item.localId }) { index, item ->
+                                        val previous = orderedMessages.getOrNull(index - 1)
+                                        val showTime = previous == null || item.createdAt - previous.createdAt > 5 * 60_000L
+                                        Column(Modifier.fillMaxWidth()) {
+                                            if (showTime && item.createdAt > 0) {
+                                                Text(
+                                                    formatMessageTime(item.createdAt),
+                                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                )
+                                            }
+                                            MessageItem(
+                                                item = item, own = item.senderId == account, kind = kind, showSender = kind == "group",
+                                                onLongClick = { actionMessage = item },
+                                                onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
+                                                onOpenGame = { id -> if (id.isNotBlank()) gameDialogId = id },
+                                                onRetry = { vm.retry(item) },
                                             )
                                         }
-                                        MessageItem(
-                                            item = item, own = item.senderId == account, kind = kind, showSender = kind == "group",
-                                            onLongClick = { actionMessage = item },
-                                            onOpenUrl = { url -> if (url.startsWith("http")) runCatching { uriHandler.openUri(url) } },
-                                            onOpenGame = { id -> if (id.isNotBlank()) gameDialogId = id },
-                                            onRetry = { vm.retry(item) },
-                                        )
                                     }
                                 }
                             }
-                        }
-                        if (messages.isEmpty() && (connNotice.isNotBlank() || vm.error != null)) {
-                            Column(Modifier.fillMaxWidth().padding(top = topInset + 108.dp)) {
-                                if (connNotice.isNotBlank()) InlineNotice(connNotice)
-                                vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::sync, modifier = Modifier.padding(top = 4.dp)) }
+                            if (messages.isEmpty() && (connNotice.isNotBlank() || vm.error != null)) {
+                                Column(Modifier.fillMaxWidth().padding(top = topInset + 108.dp)) {
+                                    if (connNotice.isNotBlank()) InlineNotice(connNotice)
+                                    vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::sync, modifier = Modifier.padding(top = 4.dp)) }
+                                }
+                            }
+                            if (showNew) {
+                                Surface(
+                                    onClick = { showNew = false; screenScope.launch { listState.animateScrollToItem(latestIndex.coerceAtLeast(0)) } },
+                                    shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = composerHeight + 8.dp),
+                                ) { Text("有新消息", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) }
                             }
                         }
-                        if (showNew) {
-                            Surface(
-                                onClick = { showNew = false; screenScope.launch { listState.animateScrollToItem(orderedMessages.lastIndex.coerceAtLeast(0)) } },
-                                shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-                            ) { Text("有新消息", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) }
-                        }
-                    }
-                    ChatInputBar(vm, quote, onClearQuote = { quote = null }, onPickFile = { picker.launch(arrayOf("*/*")) }, onOpenStickers = { showStickers = true })
-                }
+                    },
+                )
             }
         }
         if (sharedScope != null) {
@@ -628,7 +736,7 @@ fun ChatScreen(
                                 actionMessage = null
                             }
                             SheetAction(Icons.Default.Reply, "引用") {
-                                quote = message
+                                vm.quote = message
                                 actionMessage = null
                             }
                         }
@@ -655,6 +763,24 @@ fun ChatScreen(
             text = { FormTextField(editText, { editText = it }, "消息内容", singleLine = false, minLines = 2) },
             confirmButton = { TextButton(onClick = { vm.edit(target, editText.trim()); editing = null }) { Text("保存") } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("取消") } },
+        )
+    }
+    if (showAttachments) {
+        ChatAttachmentSheet(
+            service = container.service,
+            onDismiss = { showAttachments = false },
+            onPickPhotos = {
+                showAttachments = false
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onPickFiles = {
+                showAttachments = false
+                documentPicker.launch(arrayOf("*/*"))
+            },
+            onPickCloud = { files ->
+                vm.addCloudAttachments(files)
+                showAttachments = false
+            },
         )
     }
     if (showStickers) {
@@ -727,51 +853,6 @@ fun ChatScreen(
         )
     }
     gameDialogId?.let { id -> GameRoomDialog(container, id, account) { gameDialogId = null } }
-}
-
-@Composable
-private fun ChatInputBar(vm: ChatViewModel, quote: MessageEntity?, onClearQuote: () -> Unit, onPickFile: () -> Unit, onOpenStickers: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
-            if (vm.notice.isNotBlank()) Text(vm.notice, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (quote != null) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(8.dp)) {
-                            Text("引用 " + quote.senderName.ifBlank { "消息" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            Text(previewOf(quote.content, quote.recalled), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    IconButton(onClick = onClearQuote) { Icon(Icons.Default.Close, "取消引用") }
-                }
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                IconButton(onClick = onOpenStickers) { Icon(Icons.Outlined.EmojiEmotions, "表情包") }
-                IconButton(onClick = onPickFile, enabled = !vm.uploading) {
-                    if (vm.uploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.AttachFile, "发送文件")
-                }
-                TextField(
-                    value = vm.draft, onValueChange = vm::updateDraft, modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 140.dp),
-                    placeholder = { Text("发消息…") }, maxLines = 5,
-                    shape = RoundedCornerShape(24.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                )
-                Spacer(Modifier.width(4.dp))
-                IconButton(
-                    onClick = { vm.send(quote); onClearQuote() },
-                    enabled = vm.draft.isNotBlank(),
-                    modifier = Modifier.padding(bottom = 2.dp).size(44.dp).background(
-                        if (vm.draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape,
-                    ),
-                ) { Icon(Icons.AutoMirrored.Filled.Send, "发送", tint = if (vm.draft.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline) }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -899,29 +980,45 @@ private fun bundleFileIcon(file: MessageFile) = when (file.fileType) {
 
 @Composable
 private fun BundleCard(body: MessageBody, onOpenUrl: (String) -> Unit) {
+    var showAll by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(min = 200.dp, max = 276.dp)) {
         if (body.bundleText.isNotBlank()) {
             Text(body.bundleText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
         }
-        body.files.take(4).forEach { file ->
-            Row(
-                Modifier.fillMaxWidth().then(if (file.url.startsWith("http")) Modifier.clickable { onOpenUrl(file.url) } else Modifier).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(bundleFileIcon(file), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(file.name.ifBlank { "文件" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = if (file.uploading) "上传中 ${file.progress}%" else formatFileSize(file.size)
-                    if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+        body.files.take(4).forEach { BundleFileRow(it, onOpenUrl) }
         if (body.files.size > 4) {
-            Text("还有 ${body.files.size - 4} 个文件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            TextButton(onClick = { showAll = true }) { Text("查看全部 ${body.files.size} 个文件") }
         }
         if (body.files.isEmpty() && body.fileCount > 0) {
             FileCard(Icons.Outlined.Description, "文件合集", "${body.fileCount} 个文件")
+        }
+    }
+    if (showAll) {
+        AlertDialog(
+            onDismissRequest = { showAll = false },
+            title = { Text("文件合集") },
+            text = {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    items(body.files) { BundleFileRow(it, onOpenUrl) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAll = false }) { Text("关闭") } },
+        )
+    }
+}
+
+@Composable
+private fun BundleFileRow(file: MessageFile, onOpenUrl: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = file.url.startsWith("http")) { onOpenUrl(file.url) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(bundleFileIcon(file), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(file.name.ifBlank { "文件" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val meta = if (file.uploading) "上传中 ${file.progress}%" else formatFileSize(file.size)
+            if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -71,7 +71,7 @@ private fun JsonObject.arr(name: String): JsonArray? =
 private fun JsonArray?.objects(): List<JsonObject> =
     this?.mapNotNull { if (it.isJsonObject) it.asJsonObject else null }.orEmpty()
 
-private fun inferFileType(name: String, declared: String): String {
+internal fun inferFileType(name: String, declared: String): String {
     val type = declared.lowercase()
     if (type == "image" || type == "video" || type == "audio" || type == "file") return type
     val ext = name.substringAfterLast('.', "").lowercase()

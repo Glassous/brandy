@@ -23,24 +23,41 @@ import javax.crypto.spec.SecretKeySpec
 /** Direct COS upload. Multipart/resume and background transfer are still required. */
 internal object CosUpload {
     private val client = OkHttpClient.Builder().writeTimeout(120, TimeUnit.SECONDS).build()
+    private const val CHAT_MAX_SIZE = 100L * 1024 * 1024
+    data class LocalFile(val name: String, val size: Long, val mime: String)
     data class Uploaded(val name: String, val size: Long, val mime: String, val url: String, val key: String)
 
-    suspend fun upload(context: Context, uri: Uri, api: ApiClient, parentId: String, chat: Boolean = false): Uploaded {
+    suspend fun inspect(context: Context, uri: Uri): LocalFile = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val (name, size) = withContext(Dispatchers.IO) {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                check(cursor.moveToFirst()) { "无法读取文件信息" }
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                val filename = if (nameIndex >= 0) cursor.getString(nameIndex) else null
-                val length = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
-                (filename ?: "file") to length
-            } ?: error("无法读取文件信息")
-        }
-        val maxSize = if (chat) 100L * 1024 * 1024 else 5_368_709_120L
-        require(size in 1..maxSize) { if (chat) "聊天文件须非空且不超过 100 MiB" else "当前仅支持上传大小已知且不超过 5 GiB 的非空文件" }
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            check(cursor.moveToFirst()) { "无法读取文件信息" }
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+            val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+            val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
+            LocalFile(name ?: "file", size, mime)
+        } ?: error("无法读取文件信息")
+    }
+
+    fun requireChatSize(size: Long) {
+        require(size in 1..CHAT_MAX_SIZE) { "聊天文件须非空、大小已知且不超过 100 MiB" }
+    }
+
+    suspend fun upload(
+        context: Context,
+        uri: Uri,
+        api: ApiClient,
+        parentId: String,
+        chat: Boolean = false,
+        onProgress: ((Int) -> Unit)? = null,
+    ): Uploaded {
+        val resolver = context.contentResolver
+        val (name, size, mimeString) = inspect(context, uri)
+        if (chat) requireChatSize(size)
+        else require(size in 1..5_368_709_120L) { "当前仅支持上传大小已知且不超过 5 GiB 的非空文件" }
         val credential = JSONObject(api.text(if (chat) "/api/chat/upload-credential" else "/api/disk/upload-credential", "POST",
-            JSONObject().put("filename", name).put("size", size).put("parent_id", parentId)))
+            mapOf("filename" to name, "size" to size, "parent_id" to parentId)))
         val bucket = credential.getString("bucket")
         val region = credential.getString("region")
         val key = credential.getString("cosKey")
@@ -52,14 +69,31 @@ internal object CosUpload {
         val start = credential.getLong("startTime")
         val end = credential.getLong("expiredTime")
         val auth = authorization(host, key, temp.getString("tmpSecretId"), temp.getString("tmpSecretKey"), session, start, end)
-        val mimeString = resolver.getType(uri) ?: "application/octet-stream"
         val mime = mimeString.toMediaTypeOrNull()
         val body = object : RequestBody() {
             override fun contentType(): MediaType? = mime
             override fun contentLength(): Long = size
             override fun writeTo(sink: BufferedSink) {
                 val stream = resolver.openInputStream(uri) ?: error("无法读取文件")
-                stream.source().use { sink.writeAll(it) }
+                stream.source().use { source ->
+                    if (onProgress == null) {
+                        sink.writeAll(source)
+                    } else {
+                        var written = 0L
+                        var reported = 0
+                        while (true) {
+                            val count = source.read(sink.buffer, 64 * 1024L)
+                            if (count == -1L) break
+                            sink.emitCompleteSegments()
+                            written += count
+                            val progress = (written * 100 / size).coerceAtMost(99).toInt()
+                            if (progress > reported) {
+                                reported = progress
+                                onProgress(progress)
+                            }
+                        }
+                    }
+                }
             }
         }
         withContext(Dispatchers.IO) {
@@ -68,8 +102,9 @@ internal object CosUpload {
             client.newCall(request).execute().use { response -> if (!response.isSuccessful) throw com.glassous.brandy.core.network.ApiException(response.code, "上传失败 (${response.code})") }
         }
         val url = credential.getString("url")
-        if (!chat) api.text("/api/disk/upload-complete", "POST", JSONObject().put("filename", name).put("size", size)
-            .put("parent_id", parentId).put("cos_key", key).put("url", url))
+        if (!chat) api.text("/api/disk/upload-complete", "POST", mapOf(
+            "filename" to name, "size" to size, "parent_id" to parentId, "cos_key" to key, "url" to url,
+        ))
         return Uploaded(name, size, mimeString, url, key)
     }
 
