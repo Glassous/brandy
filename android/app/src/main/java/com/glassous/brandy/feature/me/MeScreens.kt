@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import com.glassous.brandy.AppContainer
 import com.glassous.brandy.BuildConfig
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.data.model.User
+import com.glassous.brandy.data.model.VipStatusDto
 import com.glassous.brandy.data.repository.SessionState
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
@@ -62,6 +65,8 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.components.SettingRow
+import com.glassous.brandy.ui.components.VipBadge
+import com.glassous.brandy.ui.components.VipBadgeState
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.glescompose.glass.LiquidGlassSegmentedControl
 import com.glassous.glescompose.glass.LiquidGlassSwitch
@@ -82,7 +87,23 @@ fun MeScreen(
 ) {
     val state by container.session.state.collectAsStateWithLifecycle()
     val user = (state as? SessionState.LoggedIn)?.user
+    var vipStatus by remember { mutableStateOf<VipStatusDto?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
+    LaunchedEffect(user?.id) {
+        if (user != null) {
+            vipStatus = runCatching { container.service.vipStatus() }.getOrNull()
+        }
+    }
+    val effectiveVip = vipStatus?.effective ?: false
+    val permanentVip = effectiveVip && (vipStatus?.isPermanent == true)
+    val expiredVip = (vipStatus?.isVip == true) && !effectiveVip
+    val showVip = effectiveVip || expiredVip || (vipStatus == null && user?.isVip == true)
+    val badgeState = when {
+        permanentVip -> VipBadgeState.Permanent
+        expiredVip -> VipBadgeState.Expired
+        else -> VipBadgeState.Active
+    }
+    val expiresText = (vipStatus?.vipExpiresAt ?: user?.vipExpiresAt)?.take(10)
     val topPadding = pageTopBarTopPadding(extra = 4.dp)
     PageBackdropBox(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -106,7 +127,20 @@ fun MeScreen(
                             AppAvatar(user.avatar, user.displayName, 64.dp)
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(user.displayName, modifier = titleModifier, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        user.displayName,
+                                        modifier = titleModifier.weight(1f, fill = false),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                    )
+                                    if (showVip) {
+                                        Spacer(Modifier.width(8.dp))
+                                        VipBadge(state = badgeState)
+                                    }
+                                }
                                 Text("@" + user.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                                 if (user.bio.isNotBlank()) Text(user.bio, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                             }
@@ -115,12 +149,26 @@ fun MeScreen(
                     }
                 }
             }
-            if (user?.isVip == true) {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            if (effectiveVip) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onVip)) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.WorkspacePremium, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(Modifier.width(12.dp))
-                        Text("Brandy 会员已开通", color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (permanentVip) "永久 VIP 会员生效中" else "VIP 会员生效中" + (if (!expiresText.isNullOrBlank()) " · 至 $expiresText" else ""),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            } else if (user != null) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onVip)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.WorkspacePremium, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (expiredVip) "VIP 已过期 · 点击续费" else "升级 VIP · 享受更大云盘", color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
             }
@@ -153,7 +201,6 @@ fun MeScreen(
     }
     if (confirmLogout) ConfirmDialog("退出登录", "本机上保存的聊天记录、草稿和缓存会被清除，重新登录后可从服务器恢复历史消息。", "退出登录", { confirmLogout = false; container.session.logout() }, { confirmLogout = false }, danger = true)
 }
-
 private data class ProfileForm(
     val nickname: String = "", val bio: String = "", val gender: String = "", val birthday: String = "",
     val country: String = "", val city: String = "", val website: String = "", val job: String = "",
@@ -360,7 +407,6 @@ fun MeVipScreen(container: AppContainer, onBack: () -> Unit) {
 @Composable
 fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
     val mode by container.prefs.themeMode.collectAsStateWithLifecycle()
-    val dynamic by container.prefs.dynamicColor.collectAsStateWithLifecycle()
     val liquidGlass by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
     val options = remember {
         listOf(
@@ -386,37 +432,21 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column {
-                    SettingRow(
-                        Icons.Outlined.Palette,
-                        "动态取色",
-                        "使用系统壁纸生成的配色（Android 12 及以上）",
-                        trailing = {
-                            LiquidGlassSwitch(
-                                checked = dynamic,
-                                onCheckedChange = { container.prefs.setDynamicColor(it) },
-                            )
-                        },
-                    )
-                    SettingRow(
-                        Icons.Outlined.Palette,
-                        "液态玻璃效果",
-                        "开启顶栏、底栏、开关与浮层的折射模糊渲染",
-                        trailing = {
-                            LiquidGlassSwitch(
-                                checked = liquidGlass,
-                                onCheckedChange = { container.prefs.setLiquidGlassEnabled(it) },
-                            )
-                        },
-                    )
-                }
+                SettingRow(
+                    Icons.Outlined.Palette,
+                    "液态玻璃效果",
+                    trailing = {
+                        LiquidGlassSwitch(
+                            checked = liquidGlass,
+                            onCheckedChange = { container.prefs.setLiquidGlassEnabled(it) },
+                        )
+                    },
+                )
             }
-            Spacer(Modifier.height(16.dp))
-            Text("主题、取色与液态玻璃效果会立即应用到全部页面，并保存在本机。", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
-
 @Composable
 fun MeAboutScreen(container: AppContainer, onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current

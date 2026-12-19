@@ -55,6 +55,7 @@ import com.glassous.brandy.feature.me.MeEditScreen
 import com.glassous.brandy.feature.me.MeScreen
 import com.glassous.brandy.feature.me.MeSecurityScreen
 import com.glassous.brandy.feature.me.MeVipScreen
+import com.glassous.brandy.feature.me.QrLoginScreen
 import com.glassous.brandy.feature.search.SearchScreen
 import com.glassous.glescompose.dock.NavigationDock
 import com.glassous.glescompose.dock.NavigationDockDestination
@@ -78,7 +79,11 @@ private class DestinationViewModelStoreOwner : ViewModelStoreOwner {
 }
 
 @Composable
-fun MainNavigation(container: AppContainer) {
+fun MainNavigation(
+    container: AppContainer,
+    pendingQrUuid: String? = null,
+    onQrUuidConsumed: () -> Unit = {},
+) {
     val hostState = rememberSecondaryPageHostState(maxDepth = 8)
     val dockCollapseState = rememberNavigationDockCollapseState()
     val account = container.session.accountId
@@ -87,6 +92,13 @@ fun MainNavigation(container: AppContainer) {
     val unread = conversations.filter { !it.muted }.sumOf { it.unread }
     val scope = rememberCoroutineScope()
     val stores = remember { mutableStateMapOf<Long, DestinationViewModelStoreOwner>() }
+
+    androidx.compose.runtime.LaunchedEffect(pendingQrUuid) {
+        if (!pendingQrUuid.isNullOrBlank()) {
+            hostState.open(BrandyRoute.QrLogin(pendingQrUuid), BrandyOrigins.MeQrLogin)
+            onQrUuidConsumed()
+        }
+    }
 
     fun exitGroup(groupId: String) {
         scope.launch { container.chat.deleteLocal(account, "group:$groupId") }
@@ -182,6 +194,7 @@ private fun MainPagerScreen(
                     onOpenSearch = { hostState.open(BrandyRoute.Search, BrandyOrigins.Search) },
                     onNewGroup = { hostState.open(BrandyRoute.GroupNew, BrandyOrigins.GroupNew) },
                     onAddFriend = { hostState.open(BrandyRoute.ContactAdd, BrandyOrigins.ContactAdd) },
+                    onQrScan = { hostState.open(BrandyRoute.QrLogin(), BrandyOrigins.MeQrLogin) },
                 )
                 1 -> ContactsScreen(
                     container = container,
@@ -348,6 +361,7 @@ private fun BrandySecondaryDestination(
         BrandyRoute.MeEdit -> MeEditScreen(container, onBack = pop)
         BrandyRoute.MeSecurity -> MeSecurityScreen(container, onBack = pop)
         BrandyRoute.MeVip -> MeVipScreen(container, onBack = pop)
+        is BrandyRoute.QrLogin -> QrLoginScreen(container, route.initialUuid, onBack = pop)
         BrandyRoute.MeAppearance -> MeAppearanceScreen(container, onBack = pop)
         BrandyRoute.MeAbout -> MeAboutScreen(container, onBack = pop)
     }

@@ -1,6 +1,8 @@
 package com.glassous.brandy.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +24,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -43,10 +46,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -173,7 +180,8 @@ fun DetailPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
+                .clearFocusOnTapOutside(),
         ) {
             PageBackdropBox(
                 modifier = Modifier.fillMaxSize(),
@@ -324,4 +332,79 @@ fun SheetAction(
         colors = ListItemDefaults.colors(containerColor = containerColor),
         onClick = onClick,
     )
+}
+
+/**
+ * Clears focus from any active text field and hides the soft keyboard when tapping
+ * outside interactive controls (buttons, text fields, list items consume their own taps).
+ */
+fun Modifier.clearFocusOnTapOutside(): Modifier = composed {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    pointerInput(focusManager, keyboardController) {
+        detectTapGestures {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+}
+
+enum class VipBadgeState { Permanent, Active, Expired }
+
+/**
+ * VIP badge aligned with Web VipBadge.tsx / settings.css.
+ */
+@Composable
+fun VipBadge(
+    state: VipBadgeState,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val isExpired = state == VipBadgeState.Expired
+    val containerColor = if (isExpired) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.tertiaryContainer
+    }
+    val contentColor = if (isExpired) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    val label = when {
+        compact && !isExpired -> "VIP"
+        state == VipBadgeState.Permanent -> "永久VIP"
+        state == VipBadgeState.Expired -> "VIP已过期"
+        else -> "VIP"
+    }
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 8.dp else 10.dp,
+                vertical = if (compact) 2.dp else 3.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (!compact) {
+                Icon(
+                    imageVector = Icons.Outlined.WorkspacePremium,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = contentColor,
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
 }

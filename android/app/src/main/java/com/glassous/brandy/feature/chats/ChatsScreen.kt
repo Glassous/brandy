@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -113,6 +114,7 @@ fun ChatsScreen(
     onOpenSearch: () -> Unit,
     onNewGroup: () -> Unit,
     onAddFriend: () -> Unit,
+    onQrScan: () -> Unit,
 ) {
     val vm = appViewModel { ChatsViewModel(it) }
     val list by vm.conversations.collectAsStateWithLifecycle(initialValue = null)
@@ -231,6 +233,7 @@ fun ChatsScreen(
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     SheetAction(Icons.Default.GroupAdd, "发起群聊") { showCreateSheet = false; onNewGroup() }
                     SheetAction(Icons.Default.PersonAdd, "添加朋友") { showCreateSheet = false; onAddFriend() }
+                    SheetAction(Icons.Outlined.QrCodeScanner, "扫码") { showCreateSheet = false; onQrScan() }
                 }
             }
         }

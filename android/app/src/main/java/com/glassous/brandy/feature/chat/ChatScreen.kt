@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
@@ -760,6 +761,35 @@ fun ChatScreen(
                             vm.quote = message
                             actionMessage = null
                         }
+                        val parsedAction = parseMessage(message.content)
+                        val chatCosFile = parsedAction.files.firstOrNull { it.cosKey.startsWith("chat/") }
+                        if (chatCosFile != null) {
+                            var transferred by remember(chatCosFile.cosKey) { mutableStateOf<Boolean?>(null) }
+                            LaunchedEffect(chatCosFile.cosKey) {
+                                transferred = runCatching { container.service.checkChatTransfer(chatCosFile.cosKey) }.getOrNull()
+                            }
+                            SheetAction(
+                                Icons.Outlined.CloudUpload,
+                                if (transferred == true) "已转存到云盘" else "转存到云盘",
+                            ) {
+                                actionMessage = null
+                                if (transferred != true) {
+                                    screenScope.launch {
+                                        runCatching {
+                                            container.service.saveChatFileToDisk(
+                                                cosKey = chatCosFile.cosKey,
+                                                name = chatCosFile.name,
+                                                size = chatCosFile.size,
+                                            )
+                                        }.onSuccess {
+                                            android.widget.Toast.makeText(context, "已转存到云盘", android.widget.Toast.LENGTH_SHORT).show()
+                                        }.onFailure { e ->
+                                            android.widget.Toast.makeText(context, e.message ?: "转存失败", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (message.senderId == account && message.serverId != null && !message.recalled) {
                         SheetAction(Icons.Outlined.DeleteOutline, "撤回", danger = true) { actionMessage = null; vm.recall(message) }
@@ -796,6 +826,18 @@ fun ChatScreen(
             onPickFiles = {
                 showAttachments = false
                 documentPicker.launch(arrayOf("*/*"))
+            },
+            onCreateGame = { type ->
+                showAttachments = false
+                screenScope.launch {
+                    runCatching {
+                        container.service.createGame(type, targetId, kind == "group")
+                    }.onSuccess {
+                        vm.sync()
+                    }.onFailure { e ->
+                        android.widget.Toast.makeText(context, e.message ?: "发起游戏失败", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             },
             onPickCloud = { files ->
                 vm.addCloudAttachments(files)

@@ -59,19 +59,12 @@ class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     private val _themeMode = MutableStateFlow(prefs.getString("theme", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode
-    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
-    val dynamicColor: StateFlow<Boolean> = _dynamicColor
     private val _liquidGlassEnabled = MutableStateFlow(prefs.getBoolean("liquid_glass", true))
     val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled
 
     fun setTheme(value: String) {
         prefs.edit().putString("theme", value).apply()
         _themeMode.value = value
-    }
-
-    fun setDynamicColor(value: Boolean) {
-        prefs.edit().putBoolean("dynamic_color", value).apply()
-        _dynamicColor.value = value
     }
 
     fun setLiquidGlassEnabled(value: Boolean) {

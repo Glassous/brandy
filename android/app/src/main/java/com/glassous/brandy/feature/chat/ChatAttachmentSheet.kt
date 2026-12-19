@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -57,19 +58,34 @@ internal fun ChatAttachmentSheet(
     onPickPhotos: () -> Unit,
     onPickFiles: () -> Unit,
     onPickCloud: (List<DiskItemDto>) -> Unit,
+    onCreateGame: ((String) -> Unit)? = null,
 ) {
     var showCloud by remember { mutableStateOf(false) }
+    var showGames by remember { mutableStateOf(false) }
     FloatingBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = handleTopInset + 6.dp),
         ) {
-            if (showCloud) {
-                ChatCloudPicker(service, onBack = { showCloud = false }, onPick = onPickCloud)
-            } else {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            when {
+                showCloud -> ChatCloudPicker(service, onBack = { showCloud = false }, onPick = onPickCloud)
+                showGames && onCreateGame != null -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showGames = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                        }
+                        Text("发起小游戏", style = MaterialTheme.typography.titleMedium)
+                    }
+                    SheetAction(Icons.Outlined.SportsEsports, "石头剪刀布（三局两胜）", containerColor = Color.Transparent) { onCreateGame("rps") }
+                    SheetAction(Icons.Outlined.SportsEsports, "掷骰子比大小（三局两胜）", containerColor = Color.Transparent) { onCreateGame("dice") }
+                    SheetAction(Icons.Outlined.SportsEsports, "随机小游戏", containerColor = Color.Transparent) { onCreateGame("random") }
+                }
+                else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
                     SheetAction(Icons.Outlined.Image, "从相册选择图片", containerColor = Color.Transparent, onClick = onPickPhotos)
                     SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
                     SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
+                    if (onCreateGame != null) {
+                        SheetAction(Icons.Outlined.SportsEsports, "发起小游戏", containerColor = Color.Transparent) { showGames = true }
+                    }
                 }
             }
         }

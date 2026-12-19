@@ -29,6 +29,7 @@ sealed interface BrandyRoute {
     data object MeEdit : BrandyRoute
     data object MeSecurity : BrandyRoute
     data object MeVip : BrandyRoute
+    data class QrLogin(val initialUuid: String = "") : BrandyRoute
     data object MeAppearance : BrandyRoute
     data object MeAbout : BrandyRoute
 }

@@ -6,7 +6,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -39,12 +42,15 @@ import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.Surface
@@ -59,16 +65,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import coil.compose.AsyncImage
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.CosUpload
 import com.glassous.brandy.core.network.ApiException
 import com.glassous.brandy.data.model.DiskItemDto
+import com.glassous.brandy.data.model.DiskUsageDto
+import com.glassous.brandy.data.model.FolderCrumbDto
 import com.glassous.brandy.data.model.FriendDto
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
@@ -81,25 +93,39 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
+import com.glassous.brandy.ui.components.VipBadge
+import com.glassous.brandy.ui.components.VipBadgeState
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatTime
+import com.glassous.brandy.ui.theme.LocalBrandyExtendedColors
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SecondarySharedOrigin
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.glescompose.topbar.GlassTopBarIconButton
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private fun isImageName(name: String): Boolean =
+    name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp", "heic")
+
+private fun isVideoName(name: String): Boolean =
+    name.substringAfterLast('.', "").lowercase() in setOf("mp4", "mov", "mkv", "webm", "avi")
+
 private class DriveViewModel(private val container: AppContainer, private val folderId: String?) : ViewModel() {
     private val account = container.session.accountId
     private val parentId = folderId ?: "root"
     private val cacheKey = "drive-items-$parentId"
     var items by mutableStateOf<List<DiskItemDto>?>(null)
+        private set
+    var usage by mutableStateOf<DiskUsageDto?>(null)
+        private set
+    var crumbs by mutableStateOf<List<FolderCrumbDto>>(emptyList())
         private set
     var folderName by mutableStateOf("")
         private set
@@ -146,6 +172,17 @@ private class DriveViewModel(private val container: AppContainer, private val fo
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = e.message ?: "加载云盘失败" }
         }
+        viewModelScope.launch {
+            runCatching { container.service.diskUsage() }.onSuccess { usage = it }
+        }
+        if (folderId != null) {
+            viewModelScope.launch {
+                runCatching { container.service.folderPath(folderId) }.onSuccess { path ->
+                    crumbs = path
+                    path.lastOrNull()?.name?.takeIf { it.isNotBlank() }?.let { folderName = it }
+                }
+            }
+        }
     }
 
     fun rememberFolder(item: DiskItemDto, onDone: () -> Unit) {
@@ -182,6 +219,21 @@ private class DriveViewModel(private val container: AppContainer, private val fo
     fun createFolder(name: String) = mutate("文件夹已创建") { container.service.createFolder(name, folderId) }
     fun rename(item: DiskItemDto, name: String) = mutate("已重命名") { container.service.renameItem(item.id, name) }
     fun delete(item: DiskItemDto) = mutate("已移到回收站") { container.service.deleteItem(item.id) }
+    fun batchDelete(ids: List<String>, onDone: () -> Unit) {
+        if (ids.isEmpty() || busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                container.service.batchDeleteItems(ids)
+                notice = "已将 ${ids.size} 项移到回收站"
+                error = null
+                onDone()
+                refresh()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.message ?: "批量删除失败" }
+            finally { busy = false }
+        }
+    }
 
     fun createShare(item: DiskItemDto) {
         if (busy) return
@@ -236,12 +288,62 @@ private class DriveViewModel(private val container: AppContainer, private val fo
 @Composable
 private fun itemIcon(item: DiskItemDto) = when {
     item.type == "folder" -> Icons.Outlined.Folder
-    item.name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp", "heic") -> Icons.Outlined.Image
-    item.name.substringAfterLast('.', "").lowercase() in setOf("mp4", "mov", "mkv", "webm", "avi") -> Icons.Outlined.Movie
+    isImageName(item.name) -> Icons.Outlined.Image
+    isVideoName(item.name) -> Icons.Outlined.Movie
     else -> Icons.Outlined.Description
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DriveUsageCard(usage: DiskUsageDto, modifier: Modifier = Modifier) {
+    val limit = usage.limitSpace.coerceAtLeast(1L)
+    val ratio = (usage.usedSpace.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+    val percent = ratio * 100f
+    val extended = LocalBrandyExtendedColors.current
+    val barColor = when {
+        usage.overSpace > 0L || percent > 95f -> MaterialTheme.colorScheme.error
+        percent > 80f -> extended.warning
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "主盘：${formatFileSize(usage.usedSpace)} / ${formatFileSize(usage.limitSpace)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (usage.level == "vip") {
+                    VipBadge(state = VipBadgeState.Active, compact = true)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { ratio },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                color = barColor,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+            if (usage.overSpace > 0L) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "已超出配额 ${formatFileSize(usage.overSpace)}，请删除部分文件或续费 VIP",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun DriveListScreen(
     container: AppContainer, folderId: String?, bottomPadding: Dp, onBack: (() -> Unit)?,
@@ -261,6 +363,9 @@ fun DriveListScreen(
     var renameInput by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<DiskItemDto?>(null) }
     var friendTarget by remember { mutableStateOf<DiskItemDto?>(null) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
+    val multiSelect = selectedIds.isNotEmpty()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.upload(context, uri)
     }
@@ -271,9 +376,23 @@ fun DriveListScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
             FixedPageTopBar(
-                title = if (onBack == null) "云盘" else currentFolderName.ifBlank { "文件夹" },
-                onBack = onBack,
+                title = when {
+                    multiSelect -> "已选 ${selectedIds.size} 项"
+                    onBack == null -> "云盘"
+                    else -> currentFolderName.ifBlank { "文件夹" }
+                },
+                onBack = if (multiSelect) { { selectedIds = emptySet() } } else onBack,
                 edgeFeatherEnabled = false,
+                actions = {
+                    if (multiSelect) {
+                        GlassTopBarIconButton(onClick = { confirmBatchDelete = true }, size = 40.dp) {
+                            Icon(Icons.Outlined.DeleteOutline, "批量删除", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                        }
+                        GlassTopBarIconButton(onClick = { selectedIds = emptySet() }, size = 40.dp) {
+                            Icon(Icons.Default.Close, "取消选择", modifier = Modifier.size(20.dp))
+                        }
+                    }
+                },
             )
         },
     ) {
@@ -285,6 +404,23 @@ fun DriveListScreen(
                         DriveShortcut(BrandyOrigins.DriveShares, "我的分享", onShares)
                         DriveShortcut(BrandyOrigins.DriveOffline, "离线下载", onOffline)
                         DriveShortcut(BrandyOrigins.DriveTransfer, "转存分享", onTransfer)
+                    }
+                    vm.usage?.let { DriveUsageCard(it) }
+                } else if (vm.crumbs.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("云盘", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        vm.crumbs.forEach { crumb ->
+                            Text(" / ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                            Text(
+                                crumb.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (crumb.id == folderId) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (crumb.id == folderId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 if (vm.uploading) InlineNotice("正在上传文件…")
@@ -298,31 +434,59 @@ fun DriveListScreen(
                     }
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = (if (onBack == null) bottomPadding else 0.dp) + 92.dp)) {
                         items(currentItems, key = { it.id }) { item ->
+                            val isSelected = item.id in selectedIds
                             SharedCardOriginContainer(origin = BrandyOrigins.driveItem(item.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
                                 ListItem(
+                                    modifier = Modifier.combinedClickable(
+                                        onClick = {
+                                            if (multiSelect) {
+                                                selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
+                                            } else if (item.type == "folder") {
+                                                vm.rememberFolder(item) { onOpenFolder(item.id) }
+                                            } else {
+                                                vm.rememberItem(item) { onOpenFile(item.id) }
+                                            }
+                                        },
+                                        onLongClick = {
+                                            selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
+                                        },
+                                    ),
                                     content = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
                                     supportingContent = {
                                         Text(if (item.type == "folder") "文件夹 · " + formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt })) else listOf(formatFileSize(item.size), formatTime(com.glassous.brandy.data.model.Times.parse(item.updatedAt.ifBlank { item.createdAt }))).filter { it.isNotBlank() }.joinToString(" · "))
                                     },
-                                    leadingContent = { Icon(itemIcon(item), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp)) },
-                                    trailingContent = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = { actionItem = item }) { Icon(Icons.Default.MoreVert, "更多操作") } },
-                                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                    onClick = {
-                                        if (item.type == "folder") vm.rememberFolder(item) { onOpenFolder(item.id) }
-                                        else vm.rememberItem(item) { onOpenFile(item.id) }
+                                    leadingContent = {
+                                        if (multiSelect) {
+                                            Checkbox(
+                                                checked = isSelected,
+                                                onCheckedChange = { selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id },
+                                            )
+                                        } else {
+                                            Icon(itemIcon(item), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                                        }
                                     },
+                                    trailingContent = {
+                                        if (!multiSelect) {
+                                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { actionItem = item }) { Icon(Icons.Default.MoreVert, "更多操作") }
+                                        }
+                                    },
+                                    colors = ListItemDefaults.colors(
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+                                    ),
                                 )
                             }
                         }
                     }
                 }
             }
-            MediumFloatingActionButton(
-                onClick = { showFabSheet = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = (if (onBack == null) bottomPadding else 0.dp) + 16.dp),
-            ) { Icon(Icons.Default.Add, "上传或新建") }
+            if (!multiSelect) {
+                MediumFloatingActionButton(
+                    onClick = { showFabSheet = true },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = (if (onBack == null) bottomPadding else 0.dp) + 16.dp),
+                ) { Icon(Icons.Default.Add, "上传或新建") }
+            }
         }
     }
 
@@ -351,6 +515,18 @@ fun DriveListScreen(
         text = { FormTextField(folderNameInput, { folderNameInput = it }, "文件夹名称") },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { newFolder = false; vm.createFolder(folderNameInput.trim()) }, enabled = folderNameInput.isNotBlank()) { Text("创建") } },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { newFolder = false }) { Text("取消") } },
+    )
+    if (confirmBatchDelete) ConfirmDialog(
+        "批量移到回收站",
+        "选中的 ${selectedIds.size} 项将被移到回收站，之后可以恢复。",
+        "删除",
+        {
+            val ids = selectedIds.toList()
+            confirmBatchDelete = false
+            vm.batchDelete(ids) { selectedIds = emptySet() }
+        },
+        { confirmBatchDelete = false },
+        danger = true,
     )
     actionItem?.let { item ->
         val sheetState = rememberFloatingBottomSheetState()
@@ -394,7 +570,7 @@ private fun FriendPickerSheet(title: String, friends: List<FriendDto>, onPick: (
                         ListItem(
                             content = { Text(friend.displayName) },
                             leadingContent = { AppAvatar(friend.avatar, friend.displayName, 42.dp) },
-                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             onClick = { onPick(item, friend); onDismiss() },
                         )
                     }
@@ -510,6 +686,28 @@ fun DriveFileScreen(
             if (item == null) {
                 if (vm.error == null) LoadingView(Modifier.height(240.dp))
             } else {
+                if (item.url.startsWith("http") && (isImageName(item.name) || isVideoName(item.name))) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(220.dp),
+                        onClick = { vm.open(context) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            AsyncImage(
+                                model = item.url,
+                                contentDescription = item.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (isVideoName(item.name)) {
+                                Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.5f)) {
+                                    Icon(Icons.Outlined.Movie, "播放视频", tint = Color.White, modifier = Modifier.padding(12.dp).size(32.dp))
+                                }
+                            }
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(58.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(itemIcon(item), null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(30.dp)) }
@@ -552,7 +750,6 @@ fun DriveFileScreen(
 
 @Composable
 fun DrivePickerScreen(container: AppContainer, operation: String, itemId: String, onBack: () -> Unit) {
-    val account = container.session.accountId
     var path by remember { mutableStateOf(listOf<Pair<String, String>>()) }
     var folders by remember { mutableStateOf<List<DiskItemDto>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }

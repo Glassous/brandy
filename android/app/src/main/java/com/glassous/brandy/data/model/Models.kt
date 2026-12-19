@@ -214,3 +214,70 @@ data class SearchResultDto(
     @SerializedName("chat_avatar") val chatAvatar: String = "",
     @SerializedName("is_group") val isGroup: Boolean = false,
 )
+
+data class VipStatusDto(
+    @SerializedName("is_vip") val isVip: Boolean = false,
+    val effective: Boolean = false,
+    val level: String = "free",
+    @SerializedName("vip_expires_at") val vipExpiresAt: String? = null,
+    @SerializedName("main_quota_bytes") val mainQuotaBytes: Long = 0,
+    @SerializedName("recycle_quota_bytes") val recycleQuotaBytes: Long = 0,
+    @SerializedName("recycle_days") val recycleDays: Int = 30,
+) {
+    val isPermanent: Boolean get() = effective && vipExpiresAt.isNullOrBlank()
+    val isExpired: Boolean get() = isVip && !effective
+}
+
+data class DiskUsageDto(
+    @SerializedName("used_space") val usedSpace: Long = 0,
+    @SerializedName("limit_space") val limitSpace: Long = 0,
+    @SerializedName("over_space") val overSpace: Long = 0,
+    @SerializedName("available_space") val availableSpace: Long = 0,
+    val level: String = "free",
+    @SerializedName("recycle_used_space") val recycleUsedSpace: Long = 0,
+    @SerializedName("recycle_limit") val recycleLimit: Long = 0,
+    @SerializedName("recycle_over_space") val recycleOverSpace: Long = 0,
+    @SerializedName("recycle_available") val recycleAvailable: Long = 0,
+    @SerializedName("recycle_days") val recycleDays: Int = 30,
+)
+
+data class FolderCrumbDto(
+    val id: String = "",
+    val name: String = "",
+)
+
+data class TransferCheckResponse(
+    val transferred: Boolean = false,
+)
+
+data class SystemSettingsDto(
+    @SerializedName("free_main_quota_bytes") val freeMainQuotaBytes: Long = 0,
+    @SerializedName("free_recycle_quota_bytes") val freeRecycleQuotaBytes: Long = 0,
+    @SerializedName("free_recycle_days") val freeRecycleDays: Int = 30,
+    @SerializedName("vip_main_quota_bytes") val vipMainQuotaBytes: Long = 0,
+    @SerializedName("vip_recycle_quota_bytes") val vipRecycleQuotaBytes: Long = 0,
+    @SerializedName("vip_recycle_days") val vipRecycleDays: Int = 30,
+)
+
+data class ShareItemDto(
+    val id: String = "",
+    val name: String = "",
+    val type: String = "",
+    val size: Long = 0,
+    val url: String = "",
+)
+
+data class QrEnvelope<T>(
+    val code: Int = 0,
+    val data: T? = null,
+)
+
+data class QrScanData(
+    val status: String = "",
+    val nickname: String = "",
+    val avatar: String = "",
+)
+
+data class QrConfirmData(
+    val status: String = "",
+)

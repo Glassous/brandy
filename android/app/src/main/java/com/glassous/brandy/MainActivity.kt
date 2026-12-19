@@ -27,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +41,7 @@ import com.glassous.brandy.feature.auth.AuthScreen
 import com.glassous.brandy.navigation.MainNavigation
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.brandy.ui.components.clearFocusOnTapOutside
 import com.glassous.brandy.ui.theme.BrandyTheme
 import com.glassous.glescompose.dialog.LiquidGlassDialogHost
 import com.glassous.glescompose.dialog.LocalLiquidGlassDialogHost
@@ -54,10 +58,35 @@ import com.glassous.glescompose.sheet.LocalFloatingBottomSheetHost
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetHostState
 
 class MainActivity : ComponentActivity() {
+    private val pendingQrUuid = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { BrandyRoot(onDarkChange = { dark -> applySystemBars(dark) }) }
+        handleQrIntent(intent)
+        setContent {
+            BrandyRoot(
+                pendingQrUuid = pendingQrUuid.value,
+                onQrUuidConsumed = { pendingQrUuid.value = null },
+                onDarkChange = { dark -> applySystemBars(dark) },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleQrIntent(intent)
+    }
+
+    private fun handleQrIntent(intent: android.content.Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "brandy" && data.host == "qr-login") {
+            val uuid = data.getQueryParameter("uuid")?.trim()
+            if (!uuid.isNullOrBlank()) {
+                pendingQrUuid.value = uuid
+            }
+        }
     }
 
     override fun onStart() {
@@ -79,10 +108,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
+private fun BrandyRoot(
+    pendingQrUuid: String? = null,
+    onQrUuidConsumed: () -> Unit = {},
+    onDarkChange: (Boolean) -> Unit,
+) {
     val container = (LocalContext.current.applicationContext as BrandyApplication).container
     val themeMode by container.prefs.themeMode.collectAsStateWithLifecycle()
-    val dynamicColor by container.prefs.dynamicColor.collectAsStateWithLifecycle()
     val liquidGlassEnabled by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val sheetHostState = rememberFloatingBottomSheetHostState()
@@ -91,7 +123,7 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = navigationDockInset()
 
-    BrandyTheme(darkTheme = dark, dynamicColor = dynamicColor) {
+    BrandyTheme(darkTheme = dark) {
         SideEffect { onDarkChange(dark) }
         CompositionLocalProvider(
             LocalLiquidGlassEnabled provides liquidGlassEnabled,
@@ -100,7 +132,7 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
             LocalTopContentInset provides statusTop,
             LocalBottomContentInset provides bottomInset,
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().clearFocusOnTapOutside()) {
                 // 根内容录制到 rootBackdrop，供 FloatingBottomSheetHost 采样；FloatingBottomSheetHost 位于录制层外，避免 RenderNode 自引用循环。
                 Box(
                     modifier = Modifier
@@ -112,7 +144,11 @@ private fun BrandyRoot(onDarkChange: (Boolean) -> Unit) {
                         SessionState.Restoring -> SplashScreen("正在恢复登录…")
                         SessionState.LoggedOut -> AuthScreen()
                         is SessionState.Failed -> RestoreFailed(current.message, onRetry = { container.session.restore() }, onLogout = { container.session.logout() })
-                        is SessionState.LoggedIn -> MainNavigation(container)
+                        is SessionState.LoggedIn -> MainNavigation(
+                            container = container,
+                            pendingQrUuid = pendingQrUuid,
+                            onQrUuidConsumed = onQrUuidConsumed,
+                        )
                     }
                 }
                 CompositionLocalProvider(LocalRootBackdrop provides rootBackdrop) {

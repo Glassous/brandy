@@ -133,6 +133,47 @@ class BrandyService(val api: ApiClient) {
     // Disk
     suspend fun diskItems(parentId: String?): List<DiskItemDto> =
         api.getList(if (parentId.isNullOrBlank()) "/api/disk/items" else "/api/disk/items?parent_id=$parentId")
+    suspend fun diskUsage(): com.glassous.brandy.data.model.DiskUsageDto = api.get("/api/disk/usage")
+    suspend fun folderPath(id: String): List<com.glassous.brandy.data.model.FolderCrumbDto> =
+        api.getList("/api/disk/folders/$id/path")
+    suspend fun batchDeleteItems(ids: List<String>) {
+        api.text("/api/disk/items/batch-delete", "POST", mapOf("item_ids" to ids))
+    }
+    suspend fun saveChatFileToDisk(
+        cosKey: String,
+        name: String,
+        size: Long,
+        parentId: String = "root",
+    ) {
+        api.text(
+            "/api/disk/save-chat-file",
+            "POST",
+            mapOf("cos_key" to cosKey, "name" to name, "size" to size, "parent_id" to parentId),
+        )
+    }
+    suspend fun checkChatTransfer(cosKey: String): Boolean =
+        api.get<com.glassous.brandy.data.model.TransferCheckResponse>(
+            "/api/disk/check-chat-transfer?cos_key=" + enc(cosKey),
+        ).transferred
+    suspend fun checkTransfer(originId: String): Boolean =
+        api.get<com.glassous.brandy.data.model.TransferCheckResponse>(
+            "/api/disk/check-transfer/$originId",
+        ).transferred
+    suspend fun shareItems(code: String, parentId: String? = null): List<com.glassous.brandy.data.model.ShareItemDto> {
+        val raw = api.text(
+            if (parentId.isNullOrBlank()) "/api/share/$code/items" else "/api/share/$code/items?parent_id=$parentId",
+            auth = false,
+        )
+        return runCatching {
+            val type = object : com.google.gson.reflect.TypeToken<List<com.glassous.brandy.data.model.ShareItemDto>>() {}.type
+            api.gson.fromJson<List<com.glassous.brandy.data.model.ShareItemDto>>(raw, type)
+        }.getOrElse {
+            val map = api.gson.fromJson(raw, Map::class.java)
+            val itemsJson = api.gson.toJson(map["items"] ?: emptyList<Any>())
+            val type = object : com.google.gson.reflect.TypeToken<List<com.glassous.brandy.data.model.ShareItemDto>>() {}.type
+            api.gson.fromJson(itemsJson, type)
+        }
+    }
     suspend fun trash(): TrashResponse = api.get("/api/disk/trash")
     suspend fun createFolder(name: String, parentId: String?) {
         api.text("/api/disk/folders", "POST", mapOf<String, Any?>("name" to name, "parent_id" to (parentId ?: "root")))
@@ -169,6 +210,22 @@ class BrandyService(val api: ApiClient) {
     suspend fun addSticker(url: String): com.glassous.brandy.data.model.StickerDto =
         api.post("/api/stickers", mapOf("url" to url))
     suspend fun deleteSticker(id: String) { api.text("/api/stickers/$id", "DELETE") }
+    suspend fun createGame(
+        type: String,
+        chatId: String,
+        isGroup: Boolean,
+        bestOf: Int = 3,
+        decisiveWin: Boolean = false,
+    ): com.glassous.brandy.data.model.GameDto = api.post(
+        "/api/games",
+        mapOf(
+            "type" to type,
+            "chat_id" to chatId,
+            "is_group" to isGroup,
+            "best_of" to bestOf,
+            "decisive_win" to decisiveWin,
+        ),
+    )
     suspend fun game(id: String): com.glassous.brandy.data.model.GameDto = api.get("/api/games/$id")
     suspend fun joinGame(id: String): com.glassous.brandy.data.model.GameDto =
         api.post("/api/games/$id/join", mapOf<String, Any>())
@@ -177,7 +234,18 @@ class BrandyService(val api: ApiClient) {
 
     // Misc
     suspend fun version(): VersionDto = api.get("/api/app/version")
+    suspend fun vipStatus(): com.glassous.brandy.data.model.VipStatusDto = api.get("/api/vip/status")
+    suspend fun systemSettings(): com.glassous.brandy.data.model.SystemSettingsDto = api.get("/api/system/settings")
     suspend fun redeemVip(code: String) { api.text("/api/vip/redeem", "POST", mapOf("code" to code)) }
+    suspend fun scanQr(uuid: String): com.glassous.brandy.data.model.QrScanData {
+        val raw = api.text("/api/auth/qr/scan", "POST", mapOf("uuid" to uuid))
+        val type = object : com.google.gson.reflect.TypeToken<com.glassous.brandy.data.model.QrEnvelope<com.glassous.brandy.data.model.QrScanData>>() {}.type
+        return api.gson.fromJson<com.glassous.brandy.data.model.QrEnvelope<com.glassous.brandy.data.model.QrScanData>>(raw, type).data
+            ?: com.glassous.brandy.data.model.QrScanData(status = "scanned")
+    }
+    suspend fun confirmQr(uuid: String) {
+        api.text("/api/auth/qr/confirm", "POST", mapOf("uuid" to uuid))
+    }
 
     private fun enc(value: String) = java.net.URLEncoder.encode(value, "UTF-8")
 }

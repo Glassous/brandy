@@ -2,6 +2,7 @@ package com.glassous.brandy.feature.contacts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -127,6 +130,20 @@ fun ContactsScreen(
     val vm = appViewModel { ContactsViewModel(it) }
     val friends = vm.friends
     val error = vm.error
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var draggingLetter by remember { mutableStateOf<String?>(null) }
+    val sections = remember(friends) { ContactIndex.group(friends.orEmpty()) }
+    val activeLetters = remember(sections) { sections.map { it.letter }.toSet() }
+    val headerIndexByLetter = remember(sections, error) {
+        buildMap<String, Int> {
+            var idx = if (error != null) 2 else 1
+            sections.forEach { section ->
+                put(section.letter, idx)
+                idx += 1 + section.items.size
+            }
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.refresh() }
     val topPadding = pageTopBarTopPadding(extra = 4.dp)
     PageBackdropBox(
@@ -147,48 +164,88 @@ fun ContactsScreen(
         when {
             friends == null && error == null -> LoadingView(Modifier.padding(top = topPadding))
             friends == null && error != null -> ErrorView(error, vm::refresh, Modifier.padding(top = topPadding))
-            else -> LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 16.dp),
-            ) {
-                item {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                            ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }, titleModifier = titleModifier) { onOpenRequests() }
+            else -> Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 16.dp),
+                ) {
+                    item(key = "shortcuts") {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                                ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }, titleModifier = titleModifier) { onOpenRequests() }
+                            }
+                            SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                                ShortcutRow(Icons.Default.PersonAdd, "添加朋友", titleModifier = titleModifier) { onOpenAdd() }
+                            }
+                            SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                                ShortcutRow(Icons.Default.GroupAdd, "发起群聊", titleModifier = titleModifier) { onNewGroup() }
+                            }
                         }
-                        SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                            ShortcutRow(Icons.Default.PersonAdd, "添加朋友", titleModifier = titleModifier) { onOpenAdd() }
-                        }
-                        SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                            ShortcutRow(Icons.Default.GroupAdd, "发起群聊", titleModifier = titleModifier) { onNewGroup() }
+                    }
+                    if (error != null) item(key = "error") { InlineNotice("刷新失败：$error", isError = true, onRetry = vm::refresh) }
+                    if (sections.isEmpty()) {
+                        item(key = "empty") { EmptyView("还没有好友", "搜索用户名添加朋友，或把好友拉进群聊", "添加朋友", onOpenAdd) }
+                    } else {
+                        sections.forEach { section ->
+                            stickyHeader(key = "header_${section.letter}") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
+                                        .padding(start = 20.dp, end = 36.dp, top = 10.dp, bottom = 4.dp),
+                                ) {
+                                    Text(
+                                        text = section.letter,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            items(section.items, key = { it.id }) { friend ->
+                                SharedCardOriginContainer(origin = BrandyOrigins.friend(friend.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
+                                    ListItem(
+                                        modifier = Modifier.padding(end = 24.dp),
+                                        content = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
+                                        supportingContent = { if (friend.remark.isNotBlank() && friend.nickname.isNotBlank()) Text(friend.nickname) },
+                                        leadingContent = { AppAvatar(friend.avatar, friend.displayName, 46.dp) },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        onClick = { onOpenFriend(friend.id) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                if (error != null) item { InlineNotice("刷新失败：$error", isError = true, onRetry = vm::refresh) }
-                item {
-                    Text("好友", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-                val list = friends.orEmpty()
-                if (list.isEmpty()) {
-                    item { EmptyView("还没有好友", "搜索用户名添加朋友，或把好友拉进群聊", "添加朋友", onOpenAdd) }
-                } else {
-                    items(list, key = { it.id }) { friend ->
-                        SharedCardOriginContainer(origin = BrandyOrigins.friend(friend.id), shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                            ListItem(
-                                content = { Text(friend.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = titleModifier) },
-                                supportingContent = { if (friend.remark.isNotBlank() && friend.nickname.isNotBlank()) Text(friend.nickname) },
-                                leadingContent = { AppAvatar(friend.avatar, friend.displayName, 46.dp) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                onClick = { onOpenFriend(friend.id) },
-                            )
-                        }
+                if (sections.isNotEmpty()) {
+                    AlphabetIndexBar(
+                        letters = ContactIndex.allLetters,
+                        activeLetters = activeLetters,
+                        selectedLetter = draggingLetter,
+                        onSelect = { letter ->
+                            draggingLetter = letter
+                            val target = headerIndexByLetter[letter]
+                            if (target != null) {
+                                scope.launch { listState.scrollToItem(target) }
+                            }
+                        },
+                        onRelease = { draggingLetter = null },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(top = topPadding, bottom = bottomPadding + 12.dp, end = 2.dp),
+                    )
+                    draggingLetter?.let { letter ->
+                        IndexBubbleOverlay(
+                            letter = letter,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
                     }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun ShortcutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, badge: Int? = null, titleModifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = onClick) {
