@@ -105,6 +105,12 @@ type MessageEventData struct {
 
 // HandleWS upgrades HTTP connection and registers the user
 func HandleWS(c *gin.Context) {
+	// Deployments may only forward WebSocket upgrades on the existing /api/ws path.
+	// Transfers use their own single-use ticket and never join the chat hub.
+	if c.Query("channel") == "transfer" {
+		TransferSocket(c)
+		return
+	}
 	token := c.Query("token")
 	if token == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token is required"})

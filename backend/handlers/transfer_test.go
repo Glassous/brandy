@@ -134,7 +134,17 @@ func TestTransferTicketAPI(t *testing.T) {
 
 func TestTransferSocketRouting(t *testing.T) {
 	h := transferTestHub(t)
-	server := httptest.NewServer(http.HandlerFunc(h.socket))
+	previous := db.RedisClient
+	db.RedisClient = h.r
+	t.Cleanup(func() { db.RedisClient = previous })
+	r := gin.New()
+	r.GET("/api/ws", HandleWS)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/ws", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatal("chat must still require a token")
+	}
+	server := httptest.NewServer(r)
 	defer server.Close()
 	ctx := context.Background()
 	read := func(c *websocket.Conn, kind string) map[string]any {
@@ -148,7 +158,7 @@ func TestTransferSocketRouting(t *testing.T) {
 	}
 	dial := func(user, device string) *websocket.Conn {
 		t.Helper()
-		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/api/ws?channel=transfer", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
