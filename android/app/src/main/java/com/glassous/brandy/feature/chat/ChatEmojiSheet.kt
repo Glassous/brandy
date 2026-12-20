@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.glassous.brandy.data.model.StickerDto
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.emoji.EmojiPicker
 import com.glassous.glescompose.sheet.FloatingBottomSheet
@@ -127,7 +126,7 @@ private fun ChatStickerPack(
         if (vm.stickerUploading || (vm.stickersLoading && list != null)) {
             LoadingIndicator(Modifier.size(20.dp))
         }
-        IconButton(shapes = IconButtonDefaults.shapes(), onClick = onAdd, enabled = !vm.stickerUploading) { Icon(Icons.Filled.Add, "添加表情包图片") }
+        IconButton(shapes = IconButtonDefaults.shapes(), onClick = onAdd, enabled = !vm.stickerUploading) { Icon(BrandyIcons.Add, "添加表情包图片") }
     }
     // 表情包区域初始高度 = 48dp 标题行 + 234dp 内容区 = 282dp，与 Emoji 分支（8dp 间距 + 274dp 选择器）完全一致；
     // 表情较多时网格可向上扩展至 452dp，让 bottom sheet 进一步展开。

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -47,6 +50,7 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.brandy.ui.components.TopBarTextActionButton
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatFullTime
 import kotlinx.coroutines.CancellationException
@@ -91,29 +95,38 @@ fun DriveTrashScreen(container: AppContainer, onBack: () -> Unit) {
     var deleteTarget by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     var confirmClear by androidx.compose.runtime.remember { mutableStateOf(false) }
     DetailPage(title = "回收站", onBack = onBack, actions = {
-        TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = true }, enabled = vm.items?.isNotEmpty() == true) { Text("清空") }
+        TopBarTextActionButton(
+            text = "清空",
+            onClick = { confirmClear = true },
+            enabled = vm.items?.isNotEmpty() == true,
+        )
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
-            val items = vm.items
+        val items = vm.items
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 16.dp,
+            ),
+        ) {
+            if (vm.notice.isNotBlank()) item(key = "notice") { InlineNotice(vm.notice) }
+            vm.error?.let { err -> item(key = "error") { InlineNotice(err, isError = true, onRetry = vm::refresh) } }
             when {
-                items == null && vm.error != null -> ErrorView(vm.error ?: "", vm::refresh)
-                items == null -> LoadingView()
-                items.isEmpty() -> EmptyView("回收站是空的")
-                else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(items, key = { it.id }) { item ->
-                        ListItem(
-                            content = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { Text(listOf(formatFileSize(item.size), item.deletedAt?.let { "删除于 " + formatFullTime(Times.parse(it)) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")) },
-                            trailingContent = {
-                                Row {
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.restore(item.id) }, enabled = !vm.busy) { Text("恢复") }
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleteTarget = item.id }, enabled = !vm.busy) { Text("删除", color = MaterialTheme.colorScheme.error) }
-                                }
-                            },
-                        )
-                    }
+                items == null && vm.error != null -> item(key = "err-view") { ErrorView(vm.error ?: "", vm::refresh, Modifier.height(280.dp)) }
+                items == null -> item(key = "loading") { LoadingView(Modifier.height(240.dp)) }
+                items.isEmpty() -> item(key = "empty") { EmptyView("回收站是空的") }
+                else -> items(items, key = { it.id }) { item ->
+                    ListItem(
+                        content = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(listOf(formatFileSize(item.size), item.deletedAt?.let { "删除于 " + formatFullTime(Times.parse(it)) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        trailingContent = {
+                            Row {
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.restore(item.id) }, enabled = !vm.busy) { Text("恢复") }
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleteTarget = item.id }, enabled = !vm.busy) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -156,29 +169,34 @@ fun DriveSharesScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { SharesViewModel(it) }
     var cancelTarget by androidx.compose.runtime.remember { mutableStateOf<ShareDto?>(null) }
     DetailPage(title = "我的分享", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
-            val items = vm.items
+        val items = vm.items
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 16.dp,
+            ),
+        ) {
+            if (vm.notice.isNotBlank()) item(key = "notice") { InlineNotice(vm.notice) }
+            vm.error?.let { err -> item(key = "error") { InlineNotice(err, isError = true, onRetry = vm::refresh) } }
             when {
-                items == null && vm.error == null -> LoadingView()
+                items == null && vm.error == null -> item(key = "loading") { LoadingView(Modifier.height(240.dp)) }
                 items == null -> Unit
-                items.isEmpty() -> EmptyView("还没有分享", "在文件详情中选择“复制分享链接”即可创建分享")
-                else -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(items, key = { it.id }) { share ->
-                        ListItem(
-                            content = { Text(share.name.ifBlank { "未命名" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = {
-                                Text((if (share.type == "folder") "文件夹" else "文件") + " · ${formatFileSize(share.size)} · 分享码 ${share.code}".replace(" ·  · ", " · "))
-                            },
-                            trailingContent = {
-                                Row {
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.copy(share.code) }) { Text("复制") }
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { cancelTarget = share }) { Text("取消", color = MaterialTheme.colorScheme.error) }
-                                }
-                            },
-                        )
-                    }
+                items.isEmpty() -> item(key = "empty") { EmptyView("还没有分享", "在文件详情中选择“复制分享链接”即可创建分享") }
+                else -> items(items, key = { it.id }) { share ->
+                    ListItem(
+                        content = { Text(share.name.ifBlank { "未命名" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            Text((if (share.type == "folder") "文件夹" else "文件") + " · ${formatFileSize(share.size)} · 分享码 ${share.code}".replace(" ·  · ", " · "))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        trailingContent = {
+                            Row {
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.copy(share.code) }) { Text("复制") }
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { cancelTarget = share }) { Text("取消", color = MaterialTheme.colorScheme.error) }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -232,7 +250,7 @@ private class OfflineViewModel(private val container: AppContainer) : ViewModel(
 fun DriveOfflineScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { OfflineViewModel(it) }
     DetailPage(title = "离线下载", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
             Text("把下载直链交给服务端下载，完成后保存到云盘根目录。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp))
             FormTextField(vm.url, { vm.url = it }, "下载链接", keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
@@ -291,7 +309,7 @@ private class TransferViewModel(private val container: AppContainer) : ViewModel
 fun DriveTransferScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { TransferViewModel(it) }
     DetailPage(title = "转存分享", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
             Text("粘贴分享码或完整分享链接，内容会保存到云盘根目录。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp))
             FormTextField(vm.input, { vm.input = it }, "分享链接或分享码", keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)

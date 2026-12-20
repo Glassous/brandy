@@ -7,11 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +22,7 @@ import com.glassous.brandy.data.model.User
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.*
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
@@ -43,7 +39,7 @@ internal fun MemberPreview(group: GroupDto, onMembers: () -> Unit, onAdd: () -> 
                     Text("  ${group.members.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
                     Text("查看全部", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.padding(start = 6.dp).size(14.dp))
+                    Icon(BrandyIcons.ChevronRight, null, Modifier.padding(start = 6.dp).size(16.dp))
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val count = (maxWidth / 60.dp).toInt().coerceIn(3, 9)
@@ -58,7 +54,7 @@ internal fun MemberPreview(group: GroupDto, onMembers: () -> Unit, onAdd: () -> 
                         }
                         Column(Modifier.weight(1f).clickable(onClick = onAdd), horizontalAlignment = Alignment.CenterHorizontally) {
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
-                                Icon(Icons.Default.Add, "添加成员", Modifier.size(46.dp).padding(11.dp))
+                                Icon(BrandyIcons.Add, "添加成员", Modifier.size(46.dp).padding(11.dp))
                             }
                             Spacer(Modifier.height(6.dp))
                             Text("添加", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -77,11 +73,11 @@ private data class GroupLink(val key: String, val label: String, val icon: Image
 @Composable
 internal fun GroupLinks(group: GroupDto, admin: Boolean, profile: () -> Unit, announcement: () -> Unit, ai: () -> Unit, logs: () -> Unit) {
     val links = buildList {
-        add(GroupLink("profile", "群资料", Icons.Outlined.Info, group.title, profile))
-        add(GroupLink("announcement", "群公告", Icons.Outlined.Campaign, group.announcement.ifBlank { "未设置" }, announcement))
+        add(GroupLink("profile", "群资料", BrandyIcons.Info, group.title, profile))
+        add(GroupLink("announcement", "群公告", BrandyIcons.Announcement, group.announcement.ifBlank { "未设置" }, announcement))
         if (admin) {
-            add(GroupLink("ai", "AI 成员", Icons.Outlined.SmartToy, "${group.aiMembers.size} 个", ai))
-            add(GroupLink("logs", "管理日志", Icons.Outlined.History, "", logs))
+            add(GroupLink("ai", "AI 成员", BrandyIcons.Bot, "${group.aiMembers.size} 个", ai))
+            add(GroupLink("logs", "管理日志", BrandyIcons.History, "", logs))
         }
     }
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -94,7 +90,7 @@ internal fun GroupLinks(group: GroupDto, admin: Boolean, profile: () -> Unit, an
                     supportingContent = if (link.hint.isEmpty()) null else {
                         { Text(link.hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(14.dp)) },
+                    trailingContent = { Icon(BrandyIcons.ChevronRight, null, Modifier.size(16.dp)) },
                 ) { Text(link.label, title) }
             }
         }
@@ -106,7 +102,7 @@ internal fun MuteAllRow(vm: GroupViewModel, group: GroupDto) {
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(0, 1),
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        leadingContent = { Icon(Icons.Outlined.NotificationsOff, null) },
+        leadingContent = { Icon(BrandyIcons.BellOff, null) },
         supportingContent = { Text("开启后仅群主可发言") },
         trailingContent = { LiquidGlassSwitch(checked = group.muteAll, onCheckedChange = vm::muteAll, enabled = !vm.busy) },
     ) { Text("全员禁言") }
@@ -124,8 +120,8 @@ fun GroupMembersScreen(container: AppContainer, groupId: String, onBack: () -> U
     var managing by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     DetailPage("群成员", onBack, group?.let { "${it.members.size} 人" }.orEmpty(), actions = {
-        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { adding = true }, enabled = group != null && !vm.busy) {
-            Icon(Icons.Outlined.PersonAdd, "添加成员")
+        TopBarActionButton(onClick = { adding = true }, enabled = group != null && !vm.busy) {
+            Icon(BrandyIcons.UserAdd, "添加成员", modifier = Modifier.size(20.dp))
         }
     }) { padding ->
         if (group == null) {
@@ -139,8 +135,11 @@ fun GroupMembersScreen(container: AppContainer, groupId: String, onBack: () -> U
                 .sortedBy { when (it.id) { group.ownerId -> 0; in group.admins -> 1; else -> 2 } }
         }
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
@@ -164,7 +163,7 @@ fun GroupMembersScreen(container: AppContainer, groupId: String, onBack: () -> U
                         trailingContent = {
                             if (vm.isAdmin(group) && member.id != vm.account && member.id != group.ownerId) {
                                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = { managing = member.id }, enabled = !vm.busy) {
-                                    Icon(Icons.Default.MoreVert, "管理${member.displayName}")
+                                    Icon(BrandyIcons.MoreVert, "管理${member.displayName}")
                                 }
                             }
                         },
@@ -195,18 +194,18 @@ private fun MemberActions(vm: GroupViewModel, container: AppContainer, group: Gr
                 supportingContent = { Text("@${user.username}") },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) { Text(user.displayName) }
             if (vm.canChangeMute(group, user.id)) {
-                SettingRow(Icons.Outlined.NotificationsOff, if (muted) "解除禁言" else "禁言", onClick = {
+                SettingRow(BrandyIcons.BellOff, if (muted) "解除禁言" else "禁言", onClick = {
                     onDismiss()
                     vm.act(if (muted) "已解除禁言" else "成员已禁言") { container.service.muteMember(group.id, user.id, !muted) }
                 })
             } else Text("此成员由群主禁言，仅群主可解除", Modifier.padding(16.dp))
-            if (vm.isOwner(group)) SettingRow(Icons.Outlined.ManageAccounts, if (admin) "撤销管理员" else "设为管理员", onClick = {
+            if (vm.isOwner(group)) SettingRow(BrandyIcons.ManageAccounts, if (admin) "撤销管理员" else "设为管理员", onClick = {
                 onDismiss()
                 vm.act("管理员已更新") {
                     if (admin) container.service.removeAdmin(group.id, user.id) else container.service.addAdmin(group.id, user.id)
                 }
             })
-            SettingRow(Icons.Outlined.PersonRemove, "移出群聊", danger = true, onClick = { onDismiss(); onRemove() })
+            SettingRow(BrandyIcons.UserRemove, "移出群聊", danger = true, onClick = { onDismiss(); onRemove() })
         }
     }
 }

@@ -6,9 +6,9 @@ import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import com.glassous.brandy.ui.icons.AnimatedPlayPauseIcon
+import com.glassous.brandy.ui.icons.BrandyIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,12 +81,12 @@ internal fun ColumnScope.PlayerPreview(uri: Uri, video: Boolean, fail: () -> Uni
                 }
             }, modifier = Modifier.aspectRatio(ratio))
         }
-    } else Icon(Icons.Outlined.Headphones, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+    } else Icon(BrandyIcons.Headphones, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
     if (duration == 0) CircularProgressIndicator() else Row(verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = {
             if (playing) player.pause() else player.start()
             playing = !playing
-        }) { Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "暂停" else "播放") }
+        }) { AnimatedPlayPauseIcon(playing = playing) }
         val slider = remember(duration) { SliderState(trackRange = 0f..duration.toFloat()) }
         SideEffect { slider.value = position }
         Slider(slider, onValueChange = {

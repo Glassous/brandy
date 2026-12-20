@@ -49,17 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -119,6 +108,7 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatMessageTime
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.brandy.ui.parseMessage
 import com.glassous.brandy.ui.previewOf
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
@@ -638,7 +628,7 @@ fun ChatScreen(
                             modifier = Modifier.align(Alignment.TopStart),
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = BrandyIcons.ArrowBack,
                                 contentDescription = "返回",
                                 modifier = Modifier.size(20.dp),
                             )
@@ -914,7 +904,7 @@ private fun MessageItem(
                                 modifier = Modifier.size(120.dp),
                             )
                         } else {
-                            FileCard(Icons.Outlined.Image, "表情", "图片地址无效")
+                            FileCard(BrandyIcons.Image, "表情", "图片地址无效")
                         }
                     }
                 } else if (attachments.isNotEmpty()) {
@@ -930,11 +920,11 @@ private fun MessageItem(
                             if (item.quoteContent.isNotBlank()) QuoteBlock(item)
                             when (body.kind) {
                                 "share" -> FileCard(
-                                    if (body.isFolder) Icons.Outlined.Folder else Icons.Outlined.Description,
+                                    if (body.isFolder) BrandyIcons.Folder else BrandyIcons.FileText,
                                     body.title.ifBlank { if (body.isFolder) "文件夹" else "文件分享" },
                                     listOf(if (body.isFolder) "文件夹" else "文件", formatFileSize(body.fileSize)).filter { it.isNotBlank() }.joinToString(" · "),
                                 )
-                                "bundle" -> FileCard(Icons.Outlined.Description, "文件合集", "暂无可用文件")
+                                "bundle" -> FileCard(BrandyIcons.FileText, "文件合集", "暂无可用文件")
                                 "game" -> GameCard(body, own, onOpenGame)
                                 "unsupported" -> Text("暂不支持的消息类型", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 else -> Text(body.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -983,9 +973,9 @@ internal fun FileCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 }
 
 internal fun bundleFileIcon(file: MessageFile) = when (file.fileType) {
-    "image" -> Icons.Outlined.Image
-    "video", "audio" -> Icons.Outlined.PlayCircleOutline
-    else -> Icons.Outlined.Description
+    "image" -> BrandyIcons.Image
+    "video", "audio" -> BrandyIcons.PlayCircle
+    else -> BrandyIcons.FileText
 }
 
 @Composable
@@ -1003,7 +993,7 @@ private fun MessageActions(
         else -> ""
     }
     if (text.isNotBlank()) {
-        SheetAction(Icons.Default.ContentCopy, "复制") { overlay.dismiss(); onCopy(text) }
+        SheetAction(BrandyIcons.Copy, "复制") { overlay.dismiss(); onCopy(text) }
     }
     if (file != null && !file.uploading) {
         SheetAction(bundleFileIcon(file), "预览") {
@@ -1011,7 +1001,7 @@ private fun MessageActions(
             onPreview(MediaKey(message.localId, fileIndex))
         }
     }
-    SheetAction(Icons.AutoMirrored.Filled.Reply, "引用") { overlay.dismiss(); onQuote() }
+    SheetAction(BrandyIcons.Reply, "引用") { overlay.dismiss(); onQuote() }
     if (file != null && !file.uploading && file.cosKey.startsWith("chat/")) {
         var saved by remember(file.cosKey) { mutableStateOf(false) }
         LaunchedEffect(file.cosKey) {
@@ -1023,16 +1013,16 @@ private fun MessageActions(
                 // Keep the save action available when the status request fails.
             }
         }
-        SheetAction(Icons.Outlined.CloudUpload, if (saved) "已转存到云盘" else "转存到云盘") {
+        SheetAction(BrandyIcons.CloudUpload, if (saved) "已转存到云盘" else "转存到云盘") {
             overlay.dismiss()
             if (!saved) onTransfer(file)
         }
     }
     if (message.senderId == account && message.serverId != null) {
         if (body.kind == "text") {
-            SheetAction(Icons.Default.Edit, "编辑") { overlay.dismiss(); onEdit() }
+            SheetAction(BrandyIcons.Edit, "编辑") { overlay.dismiss(); onEdit() }
         }
-        SheetAction(Icons.Outlined.DeleteOutline, if (body.kind == "bundle") "撤回整条合集" else "撤回", danger = true) {
+        SheetAction(BrandyIcons.Trash, if (body.kind == "bundle") "撤回整条合集" else "撤回", danger = true) {
             overlay.dismiss()
             onRecall()
         }

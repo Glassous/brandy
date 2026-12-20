@@ -1,5 +1,7 @@
 package com.glassous.brandy.navigation
 
+import com.glassous.brandy.data.model.DiskItemDto
+
 sealed interface BrandyRoute {
     data object Search : BrandyRoute
     data class Chat(val kind: String, val id: String, val name: String = "", val avatar: String = "") : BrandyRoute
@@ -19,8 +21,8 @@ sealed interface BrandyRoute {
     data class GroupAiEdit(val groupId: String, val aiId: String) : BrandyRoute
     data class GroupLogs(val groupId: String) : BrandyRoute
 
-    data class DriveFolder(val folderId: String) : BrandyRoute
-    data class DriveFile(val itemId: String) : BrandyRoute
+    data class DriveFolder(val item: DiskItemDto) : BrandyRoute
+    data class DriveFile(val item: DiskItemDto) : BrandyRoute
     data object DriveTrash : BrandyRoute
     data object DriveShares : BrandyRoute
     data object DriveOffline : BrandyRoute

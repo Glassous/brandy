@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,6 +46,7 @@ import com.glassous.brandy.ui.components.ChatAnchor
 import com.glassous.brandy.ui.components.PlayerPreview
 import com.glassous.brandy.ui.components.chatPress
 import com.glassous.brandy.ui.formatFileSize
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.brandy.ui.inferFileType
 import com.glassous.brandy.ui.parseMessage
 import com.glassous.glescompose.navigation.LocalSecondaryAnimatedVisibilityScope
@@ -167,10 +164,10 @@ private fun BoxScope.MediaTile(id: MediaKey, file: MessageFile, travel: Modifier
     )
     if (selected) return
     if (video) {
-        Icon(Icons.Outlined.PlayCircleOutline, "播放视频", Modifier.size(46.dp)
+        Icon(BrandyIcons.PlayCircle, "播放视频", Modifier.size(46.dp)
             .background(Color.Black.copy(.38f), RoundedCornerShape(50)), tint = Color.White)
     } else if (failed) {
-        Icon(Icons.Outlined.BrokenImage, "加载失败", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(BrandyIcons.BrokenImage, "加载失败", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val tag = when {
         file.uploading -> "发送中 ${file.progress}%"
@@ -250,7 +247,7 @@ internal fun MediaPreview(gallery: ChatGallery, onBack: () -> Unit) {
             }
             Row(Modifier.statusBarsPadding().fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Color.White) }
+                IconButton(onClick = onBack) { Icon(BrandyIcons.ArrowBack, "返回", tint = Color.White) }
                 Text(current.file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleSmall)
                 Text("${pager.currentPage + 1} / ${gallery.items.size}", Modifier.padding(horizontal = 12.dp),

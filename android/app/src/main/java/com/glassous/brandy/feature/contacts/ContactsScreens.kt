@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,13 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,19 +55,21 @@ import com.glassous.brandy.data.model.User
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
+import com.glassous.brandy.ui.components.BrandyPageTopBar
 import com.glassous.brandy.ui.components.ConfirmDialog
 import com.glassous.brandy.ui.components.DangerButton
 import com.glassous.brandy.ui.components.DetailPage
 import com.glassous.brandy.ui.components.EmptyView
 import com.glassous.brandy.ui.components.ErrorView
+import com.glassous.brandy.ui.components.FloatingPrimaryActionButton
 import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.PrimaryActionButton
 import com.glassous.brandy.ui.formatTime
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
-import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.google.gson.reflect.TypeToken
@@ -148,10 +144,9 @@ fun ContactsScreen(
     PageBackdropBox(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            FixedPageTopBar(
+            BrandyPageTopBar(
                 title = "联系人",
                 onBack = null,
-                edgeFeatherEnabled = false,
             )
         },
     ) {
@@ -167,13 +162,13 @@ fun ContactsScreen(
                     item(key = "shortcuts") {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             SharedCardOriginContainer(origin = BrandyOrigins.ContactRequests, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                                ShortcutRow(Icons.Outlined.PersonAddAlt, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }, titleModifier = titleModifier) { onOpenRequests() }
+                                ShortcutRow(BrandyIcons.UserAdd, "新的朋友", badge = vm.requestCount.takeIf { it > 0 }, titleModifier = titleModifier) { onOpenRequests() }
                             }
                             SharedCardOriginContainer(origin = BrandyOrigins.ContactAdd, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                                ShortcutRow(Icons.Default.PersonAdd, "添加朋友", titleModifier = titleModifier) { onOpenAdd() }
+                                ShortcutRow(BrandyIcons.UserAdd, "添加朋友", titleModifier = titleModifier) { onOpenAdd() }
                             }
                             SharedCardOriginContainer(origin = BrandyOrigins.GroupNew, shape = RoundedCornerShape(16.dp)) { titleModifier ->
-                                ShortcutRow(Icons.Default.GroupAdd, "发起群聊", titleModifier = titleModifier) { onNewGroup() }
+                                ShortcutRow(BrandyIcons.GroupAdd, "发起群聊", titleModifier = titleModifier) { onNewGroup() }
                             }
                         }
                     }
@@ -254,7 +249,7 @@ private fun ShortcutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, t
             if (badge != null) Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.error) {
                 Text(badge.toString(), Modifier.padding(horizontal = 7.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelSmall)
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 6.dp).size(22.dp))
+            Icon(BrandyIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 6.dp).size(20.dp))
         }
     }
 }
@@ -294,25 +289,32 @@ fun ContactRequestsScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { RequestsViewModel(it) }
     val items = vm.items
     DetailPage(title = "新的朋友", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::refresh) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 16.dp,
+            ),
+        ) {
+            vm.error?.let { err ->
+                item(key = "error") { InlineNotice(err, isError = true, onRetry = vm::refresh) }
+            }
             when {
-                items == null -> LoadingView()
-                items.isEmpty() -> EmptyView("没有新的好友申请")
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(items, key = { it.requestId }) { req ->
-                        ListItem(
-                            content = { Text(req.senderNickname.ifBlank { req.senderUsername }) },
-                            supportingContent = { Text("@" + req.senderUsername + " · " + formatTime(com.glassous.brandy.data.model.Times.parse(req.createdAt))) },
-                            leadingContent = { AppAvatar(req.senderAvatar, req.senderNickname, 46.dp) },
-                            trailingContent = {
-                                Row {
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "rejected") }, enabled = vm.working.isBlank()) { Text("拒绝") }
-                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "accepted") }, enabled = vm.working.isBlank()) { Text("接受") }
-                                }
-                            },
-                        )
-                    }
+                items == null -> item(key = "loading") { LoadingView(Modifier.height(240.dp)) }
+                items.isEmpty() -> item(key = "empty") { EmptyView("没有新的好友申请") }
+                else -> items(items, key = { it.requestId }) { req ->
+                    ListItem(
+                        content = { Text(req.senderNickname.ifBlank { req.senderUsername }) },
+                        supportingContent = { Text("@" + req.senderUsername + " · " + formatTime(com.glassous.brandy.data.model.Times.parse(req.createdAt))) },
+                        leadingContent = { AppAvatar(req.senderAvatar, req.senderNickname, 46.dp) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        trailingContent = {
+                            Row {
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "rejected") }, enabled = vm.working.isBlank()) { Text("拒绝") }
+                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.handle(req.requestId, "accepted") }, enabled = vm.working.isBlank()) { Text("接受") }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -366,7 +368,7 @@ private class AddFriendViewModel(private val container: AppContainer) : ViewMode
 fun AddFriendScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { AddFriendViewModel(it) }
     DetailPage(title = "添加朋友", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormTextField(vm.query, { vm.query = it }, "用户名", modifier = Modifier.weight(1f))
@@ -489,7 +491,12 @@ private class FriendViewModel(private val container: AppContainer, private val u
 
 @Composable
 fun FriendProfileScreen(container: AppContainer, userId: String, onBack: () -> Unit, onOpenChat: (String, String) -> Unit, onDeleted: () -> Unit) {
-    DetailPage(title = "朋友资料", onBack = onBack) { padding ->
+    DetailPage(
+        title = "朋友资料",
+        onBack = onBack,
+        edgeFeatherEnabled = false,
+        includeBottomInset = false,
+    ) { padding ->
         FriendProfileContent(
             container = container,
             userId = userId,
@@ -543,13 +550,13 @@ fun FriendProfileContent(
                 SegmentedListItem(
                     shapes = ListItemDefaults.segmentedShapes(1, count),
                     enabled = canEdit,
-                    leadingContent = { Icon(Icons.Outlined.Edit, null) },
+                    leadingContent = { Icon(BrandyIcons.Edit, null) },
                     supportingContent = { Text(friend.remark.ifBlank { "未设置" }) },
                     onClick = { remark = friend.remark; editingRemark = true },
                 ) { Text("备注") }
                 if (showMessageButton) SegmentedListItem(
                     shapes = ListItemDefaults.segmentedShapes(2, count),
-                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Message, null) },
+                    leadingContent = { Icon(BrandyIcons.Chat, null) },
                     onClick = { vm.prepareChat(friend) { onOpenChat("friend", userId) } },
                 ) { Text("发消息") }
             }
@@ -608,33 +615,52 @@ private class NewGroupViewModel(private val container: AppContainer) : ViewModel
 fun NewGroupScreen(container: AppContainer, onBack: () -> Unit, onCreated: (com.glassous.brandy.data.model.GroupDto) -> Unit) {
     val vm = appViewModel { NewGroupViewModel(it) }
     val selected = vm.selected.value
-    DetailPage(title = "发起群聊", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                vm.error?.let { InlineNotice(it, isError = true) }
-                FormTextField(vm.name, { vm.name = it }, "群名称（可选）", modifier = Modifier.padding(top = 8.dp))
-                Text("选择好友", Modifier.padding(top = 14.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    DetailPage(
+        title = "发起群聊",
+        onBack = onBack,
+        bottomBar = {
+            FloatingPrimaryActionButton(
+                text = "创建群聊（${selected.size}）",
+                onClick = { vm.create(onCreated) },
+                enabled = selected.isNotEmpty() && !vm.busy,
+                loading = vm.busy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        },
+    ) { padding ->
+        val friends = vm.friends
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 92.dp,
+            ),
+        ) {
+            item(key = "header") {
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    vm.error?.let { InlineNotice(it, isError = true) }
+                    FormTextField(vm.name, { vm.name = it }, "群名称（可选）", modifier = Modifier.padding(top = 8.dp))
+                    Text("选择好友", Modifier.padding(top = 14.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
             }
-            val friends = vm.friends
-            if (friends == null) {
-                if (vm.error == null) LoadingView()
-            } else if (friends.isEmpty()) EmptyView("还没有好友", "先添加好友再发起群聊")
-            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-                items(friends, key = { it.id }) { friend ->
+            when {
+                friends == null -> if (vm.error == null) {
+                    item(key = "loading") { LoadingView(Modifier.height(240.dp)) }
+                }
+                friends.isEmpty() -> item(key = "empty") { EmptyView("还没有好友", "先添加好友再发起群聊") }
+                else -> items(friends, key = { it.id }) { friend ->
                     ListItem(
                         content = { Text(friend.displayName) },
                         leadingContent = { AppAvatar(friend.avatar, friend.displayName, 44.dp) },
                         trailingContent = { Checkbox(checked = friend.id in selected, onCheckedChange = { vm.toggle(friend.id) }) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         onClick = { vm.toggle(friend.id) },
                     )
                 }
-            }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                PrimaryActionButton(
-                    "创建群聊（${selected.size}）", { vm.create(onCreated) },
-                    enabled = selected.isNotEmpty() && !vm.busy, loading = vm.busy,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                )
             }
         }
     }

@@ -40,13 +40,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.FlashlightOff
-import androidx.compose.material.icons.outlined.FlashlightOn
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -94,6 +87,8 @@ import com.glassous.brandy.data.repository.SessionState
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.brandy.ui.icons.AnimatedTorchIcon
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.ResultPoint
 import com.journeyapps.barcodescanner.BarcodeCallback
@@ -324,7 +319,7 @@ fun QrLoginScreen(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = BrandyIcons.ArrowBack,
                         contentDescription = "返回",
                         tint = Color.White,
                     )
@@ -348,9 +343,8 @@ fun QrLoginScreen(
                         runCatching { barcodeViewRef?.setTorch(next) }
                     },
                 ) {
-                    Icon(
-                        imageVector = if (torchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff,
-                        contentDescription = if (torchOn) "关闭手电筒" else "打开手电筒",
+                    AnimatedTorchIcon(
+                        on = torchOn,
                         tint = if (torchOn) MaterialTheme.colorScheme.onPrimary else Color.White,
                     )
                 }
@@ -399,7 +393,7 @@ fun QrLoginScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.QrCodeScanner,
+                        BrandyIcons.Scan,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(44.dp),
@@ -523,7 +517,7 @@ fun QrLoginScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Outlined.CheckCircle,
+                                        BrandyIcons.CheckCircle,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(38.dp),
@@ -553,7 +547,7 @@ fun QrLoginScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Outlined.ErrorOutline,
+                                        BrandyIcons.ErrorOutline,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.size(34.dp),

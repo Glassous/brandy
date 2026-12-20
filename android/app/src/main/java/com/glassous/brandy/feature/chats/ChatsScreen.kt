@@ -8,12 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.glassous.brandy.ui.components.BrandyPageTopBar
 import com.glassous.brandy.ui.components.ChatAnchor
-import com.glassous.brandy.ui.components.ChatHeaderGlass
 import com.glassous.brandy.ui.components.ConnectionIndicator
 import com.glassous.brandy.ui.components.LocalChatOverlay
 import com.glassous.brandy.ui.components.chatPress
-import com.glassous.brandy.ui.components.chatBlur
+import com.glassous.glescompose.glass.LiquidGlassActionMenuDefaults
 import com.glassous.glescompose.glass.LiquidGlassActionMenuItem
 import com.glassous.glescompose.glass.LiquidGlassActionMenuOverlay
 import com.glassous.glescompose.glass.LiquidGlassActionMenuState
@@ -42,12 +44,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -83,10 +79,11 @@ import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatTime
+import com.glassous.brandy.ui.icons.AnimatedActionPlusIcon
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.brandy.ui.previewOf
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
-import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import kotlinx.coroutines.CancellationException
@@ -173,10 +170,9 @@ fun ChatsScreen(
     Box(Modifier.fillMaxSize()) {
         PageBackdropBox(
             contentBackdrop = backdrop,
-            modifier = Modifier.fillMaxSize().chatBlur(menuState.expanded),
+            modifier = Modifier.fillMaxSize(),
             topBar = {
-                ChatHeaderGlass(topPadding + 24.dp)
-                FixedPageTopBar(title = "聊天", edgeFeatherEnabled = false)
+                BrandyPageTopBar(title = "聊天")
                 ConnectionIndicator(connection, LocalTopContentInset.current + 10.dp)
             },
         ) {
@@ -229,15 +225,15 @@ fun ChatsScreen(
                                     onLongClick = { anchor ->
                                         overlay.show(anchor) {
                                             val live = list?.firstOrNull { it.id == item.id } ?: item
-                                            SheetAction(Icons.Outlined.PushPin, if (live.pinnedAt > 0) "取消置顶" else "置顶会话") {
+                                            SheetAction(BrandyIcons.Pin, if (live.pinnedAt > 0) "取消置顶" else "置顶会话") {
                                                 overlay.dismiss()
                                                 vm.togglePin(item.id)
                                             }
-                                            SheetAction(Icons.Outlined.NotificationsOff, if (live.muted) "关闭免打扰" else "消息免打扰") {
+                                            SheetAction(BrandyIcons.BellOff, if (live.muted) "关闭免打扰" else "消息免打扰") {
                                                 overlay.dismiss()
                                                 vm.toggleMute(item.id)
                                             }
-                                            SheetAction(Icons.Outlined.DeleteOutline, "删除本地记录", danger = true) {
+                                            SheetAction(BrandyIcons.Trash, "删除本地记录", danger = true) {
                                                 overlay.dismiss()
                                                 deleting = item
                                             }
@@ -253,22 +249,28 @@ fun ChatsScreen(
 
         LiquidGlassActionMenuOverlay(
             items = listOf(
-                LiquidGlassActionMenuItem.Action("发起群聊", onClick = onNewGroup),
-                LiquidGlassActionMenuItem.Action("添加朋友", onClick = onAddFriend),
-                LiquidGlassActionMenuItem.Action("扫码", onClick = onQrScan),
+                LiquidGlassActionMenuItem.Action("发起群聊", icon = BrandyIcons.GroupAdd, onClick = onNewGroup),
+                LiquidGlassActionMenuItem.Action("添加朋友", icon = BrandyIcons.UserAdd, onClick = onAddFriend),
+                LiquidGlassActionMenuItem.Action("扫码", icon = BrandyIcons.Scan, onClick = onQrScan),
             ),
             backdrop = backdrop,
             state = menuState,
-            topPadding = LocalTopContentInset.current + 4.dp,
-            endPadding = 14.dp,
+            topPadding = LocalTopContentInset.current + 6.dp,
+            endPadding = 16.dp,
+            capsuleSize = DpSize(88.dp, 44.dp),
+            menuEndInset = LiquidGlassActionMenuDefaults.MenuHorizontalInset + 12.dp,
         ) { state ->
             SharedCardOriginContainer(origin = BrandyOrigins.Search, shape = CircleShape) {
-                IconButton(onClick = onOpenSearch, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Search, "搜索", Modifier.size(22.dp))
+                IconButton(onClick = onOpenSearch, modifier = Modifier.size(44.dp)) {
+                    Icon(BrandyIcons.Search, "搜索", Modifier.size(20.dp))
                 }
             }
-            IconButton(onClick = state::expand, interactionSource = state.triggerInteractionSource, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Add, "发起聊天", Modifier.size(23.dp))
+            IconButton(onClick = state::expand, interactionSource = state.triggerInteractionSource, modifier = Modifier.size(44.dp)) {
+                AnimatedActionPlusIcon(
+                    expanded = state.expanded,
+                    contentDescription = "发起聊天",
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -340,7 +342,7 @@ private fun androidx.compose.foundation.layout.RowScope.ConversationSummary(item
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (item.unread > 0 && !item.muted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (item.muted) Icon(Icons.Outlined.NotificationsOff, "免打扰", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.outline)
+            if (item.muted) Icon(BrandyIcons.BellOff, "免打扰", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.outline)
         }
     }
 }

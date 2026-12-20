@@ -1,15 +1,18 @@
 package com.glassous.brandy.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.Person
+import com.glassous.brandy.ui.icons.AnimatedChatNavIcon
+import com.glassous.brandy.ui.icons.AnimatedCloudNavIcon
+import com.glassous.brandy.ui.icons.AnimatedContactsNavIcon
+import com.glassous.brandy.ui.icons.AnimatedProfileNavIcon
+import com.glassous.brandy.ui.icons.AnimatedTransferNavIcon
+import com.glassous.brandy.ui.icons.BrandyIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -63,9 +66,9 @@ import com.glassous.brandy.feature.me.MeVipScreen
 import com.glassous.brandy.feature.me.QrLoginScreen
 import com.glassous.brandy.feature.search.SearchScreen
 import com.glassous.glescompose.dock.NavigationDock
+import com.glassous.glescompose.dock.NavigationDockDefaults
 import com.glassous.glescompose.dock.NavigationDockDestination
 import com.glassous.glescompose.dock.navigationDockBottomMargin
-import com.glassous.glescompose.dock.navigationDockInset
 import com.glassous.glescompose.dock.navigationDockStartPadding
 import com.glassous.glescompose.dock.rememberNavigationDockCollapseConnection
 import com.glassous.glescompose.dock.rememberNavigationDockCollapseState
@@ -172,18 +175,40 @@ private fun MainPagerScreen(
     val scope = rememberCoroutineScope()
     val isTablet = isTabletDevice()
     val collapseConnection = rememberNavigationDockCollapseConnection(dockCollapseState)
-    val dockBottomMargin = navigationDockBottomMargin()
-    val bottomInset = if (isTablet) 0.dp else navigationDockInset()
+    val dockBottomMargin = navigationDockBottomMargin() + if (isTablet) 0.dp else 8.dp
+    val bottomInset = if (isTablet) 0.dp else NavigationDockDefaults.BarHeight + dockBottomMargin
     // 单独录制 HorizontalPager 内容给 NavigationDock 采样，避免 NavigationDock 采样包含自身的 backdrop 导致 RenderNode 循环栈溢出。
     val dockBackdrop = rememberLayerBackdrop()
 
     val destinations = remember(unread, invitations) {
         listOf(
-            NavigationDockDestination(glyph = Icons.Rounded.ChatBubble, label = "聊天", badgeCount = unread),
-            NavigationDockDestination(glyph = Icons.Rounded.Contacts, label = "联系人"),
-            NavigationDockDestination(glyph = Icons.Rounded.Cloud, label = "云盘"),
-            NavigationDockDestination(glyph = Icons.Rounded.SwapHoriz, label = "文件传输", badgeCount = invitations),
-            NavigationDockDestination(glyph = Icons.Rounded.Person, label = "我的"),
+            NavigationDockDestination(
+                glyph = BrandyIcons.Chat,
+                label = "聊天",
+                badgeCount = unread,
+                iconContent = { selected, tint, mod -> AnimatedChatNavIcon(selected, tint, mod) },
+            ),
+            NavigationDockDestination(
+                glyph = BrandyIcons.Contacts,
+                label = "联系人",
+                iconContent = { selected, tint, mod -> AnimatedContactsNavIcon(selected, tint, mod) },
+            ),
+            NavigationDockDestination(
+                glyph = BrandyIcons.Cloud,
+                label = "云盘",
+                iconContent = { selected, tint, mod -> AnimatedCloudNavIcon(selected, tint, mod) },
+            ),
+            NavigationDockDestination(
+                glyph = BrandyIcons.Transfer,
+                label = "文件传输",
+                badgeCount = invitations,
+                iconContent = { selected, tint, mod -> AnimatedTransferNavIcon(selected, tint, mod) },
+            ),
+            NavigationDockDestination(
+                glyph = BrandyIcons.User,
+                label = "我的",
+                iconContent = { selected, tint, mod -> AnimatedProfileNavIcon(selected, tint, mod) },
+            ),
         )
     }
 
@@ -228,11 +253,12 @@ private fun MainPagerScreen(
                 )
                 2 -> DriveListScreen(
                     container = container,
-                    folderId = null,
+                    folder = null,
+                    active = pagerState.currentPage == 2 && hostState.stack.isEmpty(),
                     bottomPadding = bottomInset,
                     onBack = null,
-                    onOpenFolder = { id -> hostState.open(BrandyRoute.DriveFolder(id), BrandyOrigins.driveItem(id)) },
-                    onOpenFile = { id -> hostState.open(BrandyRoute.DriveFile(id), BrandyOrigins.driveItem(id)) },
+                    onOpenFolder = { item -> hostState.open(BrandyRoute.DriveFolder(item), BrandyOrigins.driveItem(item.id)) },
+                    onOpenFile = { item -> hostState.open(BrandyRoute.DriveFile(item), BrandyOrigins.driveItem(item.id)) },
                     onTrash = { hostState.open(BrandyRoute.DriveTrash, BrandyOrigins.DriveTrash) },
                     onShares = { hostState.open(BrandyRoute.DriveShares, BrandyOrigins.DriveShares) },
                     onOffline = { hostState.open(BrandyRoute.DriveOffline, BrandyOrigins.DriveOffline) },
@@ -255,13 +281,15 @@ private fun MainPagerScreen(
 
         // 不传入 leadingAction（无 AI 助手，不分体）；独立采样 HorizontalPager，避免自引用循环
         CompositionLocalProvider(LocalRootBackdrop provides dockBackdrop) {
-            if (!menuState.expanded) NavigationDock(
+            NavigationDock(
                 destinations = destinations,
                 selectedIndex = pagerState.targetPage,
                 onSelected = { index ->
+                    if (menuState.expanded) menuState.dismiss()
                     scope.launch { pagerState.animateScrollToPage(index) }
                 },
                 collapseState = dockCollapseState,
+                itemExtent = 54.dp,
                 vertical = isTablet,
                 leadingAction = null,
                 bottomMargin = dockBottomMargin,
@@ -361,11 +389,12 @@ private fun BrandySecondaryDestination(
 
         is BrandyRoute.DriveFolder -> DriveListScreen(
             container = container,
-            folderId = route.folderId,
-            bottomPadding = 0.dp,
+            folder = route.item,
+            active = hostState.stack.lastOrNull()?.sessionKey == destination.sessionKey,
+            bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             onBack = pop,
-            onOpenFolder = { id -> hostState.push(BrandyRoute.DriveFolder(id), BrandyOrigins.driveItem(id)) },
-            onOpenFile = { id -> hostState.push(BrandyRoute.DriveFile(id), BrandyOrigins.driveItem(id)) },
+            onOpenFolder = { item -> hostState.push(BrandyRoute.DriveFolder(item), BrandyOrigins.driveItem(item.id)) },
+            onOpenFile = { item -> hostState.push(BrandyRoute.DriveFile(item), BrandyOrigins.driveItem(item.id)) },
             onTrash = { hostState.push(BrandyRoute.DriveTrash, null) },
             onShares = { hostState.push(BrandyRoute.DriveShares, null) },
             onOffline = { hostState.push(BrandyRoute.DriveOffline, null) },
@@ -375,7 +404,7 @@ private fun BrandySecondaryDestination(
 
         is BrandyRoute.DriveFile -> DriveFileScreen(
             container = container,
-            itemId = route.itemId,
+            initialItem = route.item,
             onBack = pop,
             onPicker = { op, itemId -> hostState.push(BrandyRoute.DrivePicker(op, itemId), null) },
             onDeleted = pop,

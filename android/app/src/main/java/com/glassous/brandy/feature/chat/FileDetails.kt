@@ -8,9 +8,8 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.*
+import com.glassous.brandy.ui.icons.BrandyIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +41,7 @@ internal fun FileDetails(file: MessageFile, travel: Modifier, failed: Boolean) {
             else -> "暂不支持预览此格式"
         }, style = MaterialTheme.typography.bodyMedium, color = Color.LightGray)
         Button(onClick = { download(context, file) }, enabled = file.downloadable) {
-            Icon(Icons.Outlined.Download, null, Modifier.size(20.dp))
+            Icon(BrandyIcons.Download, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("下载文件")
         }

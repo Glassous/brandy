@@ -4,10 +4,8 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
+import com.glassous.brandy.ui.icons.BrandyIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,8 +16,10 @@ import androidx.compose.ui.unit.dp
 import com.glassous.brandy.data.local.ConversationEntity
 import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.User
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
+import com.glassous.glescompose.navigation.LocalSuppressedReturnOriginState
 import com.glassous.glescompose.motion.GlesMotion
 import androidx.compose.foundation.shape.CircleShape
 
@@ -29,6 +29,13 @@ internal data class QuickProfile(val group: GroupDto? = null, val friend: User? 
 @Composable
 internal fun AnimatedVisibilityScope.conversationAvatar(id: String): Modifier {
     val shared = LocalSharedTransitionScope.current ?: return Modifier
+    // The avatar travels outside the row. Detach both ends when the host cancels its return.
+    val suppressedOrigin = LocalSuppressedReturnOriginState.current
+    val suppressed by remember(id, suppressedOrigin) {
+        val origin = BrandyOrigins.chat(id)
+        derivedStateOf { suppressedOrigin.value == origin }
+    }
+    if (suppressed) return Modifier
     return with(shared) {
         Modifier.sharedElement(
             sharedContentState = rememberSharedContentState("conversation-avatar:$id"),
@@ -77,8 +84,8 @@ internal fun AnimatedVisibilityScope.ProfileQuickCard(
         Button(onClick = onChat, modifier = Modifier.fillMaxWidth()) {
             Text(if (groupChat) "进入群聊" else "发消息")
         }
-        QuickSwitch(Icons.Outlined.PushPin, "置顶会话", item.pinnedAt > 0, onPin)
-        QuickSwitch(Icons.Outlined.NotificationsOff, "消息免打扰", item.muted, onMute)
+        QuickSwitch(BrandyIcons.Pin, "置顶会话", item.pinnedAt > 0, onPin)
+        QuickSwitch(BrandyIcons.BellOff, "消息免打扰", item.muted, onMute)
         group?.let { ProfileField("创建日期", it.createdAt.take(10)) }
         friend?.let {
             ProfileField("性别", it.gender)

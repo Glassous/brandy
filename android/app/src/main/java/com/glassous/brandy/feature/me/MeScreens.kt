@@ -11,21 +11,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.WorkspacePremium
+import com.glassous.brandy.ui.icons.BrandyIcons
+
+
+
+
+
+
+
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -73,7 +74,7 @@ import com.glassous.glescompose.glass.LiquidGlassSwitch
 import com.glassous.glescompose.glass.LocalPageContentBackdrop
 import com.glassous.glescompose.glass.rememberSolidColorBackdrop
 import com.glassous.glescompose.navigation.SharedCardOriginContainer
-import com.glassous.glescompose.topbar.FixedPageTopBar
+import com.glassous.brandy.ui.components.BrandyPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import kotlinx.coroutines.CancellationException
@@ -108,10 +109,9 @@ fun MeScreen(
     PageBackdropBox(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         topBar = {
-            FixedPageTopBar(
+            BrandyPageTopBar(
                 title = "我的",
                 onBack = null,
-                edgeFeatherEnabled = false,
             )
         },
     ) {
@@ -144,7 +144,7 @@ fun MeScreen(
                                 Text("@" + user.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                                 if (user.bio.isNotBlank()) Text(user.bio, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                             }
-                            Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Icon(BrandyIcons.Edit, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -152,7 +152,7 @@ fun MeScreen(
             if (effectiveVip) {
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onVip)) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.WorkspacePremium, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Icon(BrandyIcons.Vip, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             if (permanentVip) "永久 VIP 会员生效中" else "VIP 会员生效中" + (if (!expiresText.isNullOrBlank()) " · 至 $expiresText" else ""),
@@ -164,7 +164,7 @@ fun MeScreen(
             } else if (user != null) {
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onVip)) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.WorkspacePremium, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Icon(BrandyIcons.Vip, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(if (expiredVip) "VIP 已过期 · 点击续费" else "升级 VIP · 享受更大云盘", color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -176,25 +176,25 @@ fun MeScreen(
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 Column {
                     SharedCardOriginContainer(origin = BrandyOrigins.MeEditRow, shape = RoundedCornerShape(18.dp)) { titleModifier ->
-                        SettingRow(Icons.Outlined.Edit, "编辑资料", onClick = onEdit, titleModifier = titleModifier)
+                        SettingRow(BrandyIcons.Edit, "编辑资料", onClick = onEdit, titleModifier = titleModifier)
                     }
                     SharedCardOriginContainer(origin = BrandyOrigins.MeSecurity, shape = RoundedCornerShape(18.dp)) { titleModifier ->
-                        SettingRow(Icons.Outlined.Lock, "账号安全", onClick = onSecurity, titleModifier = titleModifier)
+                        SettingRow(BrandyIcons.Lock, "账号安全", onClick = onSecurity, titleModifier = titleModifier)
                     }
                     SharedCardOriginContainer(origin = BrandyOrigins.MeVip, shape = RoundedCornerShape(18.dp)) { titleModifier ->
-                        SettingRow(Icons.Outlined.WorkspacePremium, "会员兑换", onClick = onVip, titleModifier = titleModifier)
+                        SettingRow(BrandyIcons.Vip, "会员兑换", onClick = onVip, titleModifier = titleModifier)
                     }
                     SharedCardOriginContainer(origin = BrandyOrigins.MeAppearance, shape = RoundedCornerShape(18.dp)) { titleModifier ->
-                        SettingRow(Icons.Outlined.Palette, "外观", onClick = onAppearance, titleModifier = titleModifier)
+                        SettingRow(BrandyIcons.Palette, "外观", onClick = onAppearance, titleModifier = titleModifier)
                     }
                     SharedCardOriginContainer(origin = BrandyOrigins.MeAbout, shape = RoundedCornerShape(18.dp)) { titleModifier ->
-                        SettingRow(Icons.Outlined.Info, "关于与更新", onClick = onAbout, titleModifier = titleModifier)
+                        SettingRow(BrandyIcons.Info, "关于与更新", onClick = onAbout, titleModifier = titleModifier)
                     }
                 }
             }
             Spacer(Modifier.height(14.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                SettingRow(Icons.AutoMirrored.Filled.Logout, "退出登录", onClick = { confirmLogout = true }, danger = true)
+                SettingRow(BrandyIcons.Logout, "退出登录", onClick = { confirmLogout = true }, danger = true)
             }
             Spacer(Modifier.height(bottomPadding + 24.dp))
         }
@@ -274,14 +274,14 @@ fun MeEditScreen(container: AppContainer, onBack: () -> Unit) {
     val form = vm.form
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) vm.uploadAvatar(context, uri) }
     DetailPage(title = "编辑资料", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 20.dp)) {
             vm.error?.let { InlineNotice(it, isError = true) }
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.BottomEnd) {
                     AppAvatar(user?.avatar.orEmpty(), user?.displayName.orEmpty(), 84.dp)
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, onClick = { picker.launch("image/*") }) {
-                        Icon(Icons.Outlined.PhotoCamera, "更换头像", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(8.dp).size(18.dp))
+                        Icon(BrandyIcons.Camera, "更换头像", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(8.dp).size(18.dp))
                     }
                 }
             }
@@ -337,7 +337,7 @@ private class SecurityViewModel(private val container: AppContainer) : ViewModel
 fun MeSecurityScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { SecurityViewModel(it) }
     DetailPage(title = "账号安全", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
             vm.error?.let { InlineNotice(it, isError = true) }
             FormTextField(vm.old, { vm.old = it }, "当前密码", password = true, keyboardType = KeyboardType.Password)
@@ -382,7 +382,7 @@ fun MeVipScreen(container: AppContainer, onBack: () -> Unit) {
     val state by container.session.state.collectAsStateWithLifecycle()
     val user = (state as? SessionState.LoggedIn)?.user
     DetailPage(title = "会员兑换", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text(if (user?.isVip == true) "会员已开通" else "开通 Brandy 会员", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -418,7 +418,7 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
     val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
     val segBackdrop = rememberSolidColorBackdrop(cardColor)
     DetailPage(title = "外观", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Text("主题", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalPageContentBackdrop provides segBackdrop) {
@@ -433,7 +433,7 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 SettingRow(
-                    Icons.Outlined.Palette,
+                    BrandyIcons.Palette,
                     "液态玻璃效果",
                     trailing = {
                         LiquidGlassSwitch(
@@ -456,7 +456,7 @@ fun MeAboutScreen(container: AppContainer, onBack: () -> Unit) {
     var url by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     DetailPage(title = "关于与更新", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
             Text("Brandy", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text("版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

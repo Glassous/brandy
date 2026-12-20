@@ -24,13 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.glassous.brandy.ui.formatFileSize
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.brandy.ui.previewOf
 import com.glassous.glescompose.dialog.LiquidGlassDialog
 import com.glassous.glescompose.glass.glassSurface
@@ -126,7 +120,7 @@ internal fun ChatComposer(
                                 Text("引用 ${quote.senderName.ifBlank { "消息" }}", style = MaterialTheme.typography.labelSmall, color = colors.primary)
                                 Text(previewOf(quote.content, quote.recalled), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.quote = null }) { Icon(Icons.Filled.Close, "取消引用") }
+                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.quote = null }) { Icon(BrandyIcons.Close, "取消引用") }
                         }
                     }
                     if (vm.pendingAttachments.isNotEmpty() || vm.readingAttachments || vm.attachmentError != null) {
@@ -200,12 +194,12 @@ private fun ComposerControls(
                 )
                 Box(segment) {
                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = onOpenEmoji, modifier = Modifier.size(ControlSize)) {
-                        Icon(Icons.Outlined.EmojiEmotions, "表情")
+                        Icon(BrandyIcons.Emoji, "表情")
                     }
                 }
                 Row(segment) {
                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = onOpenAttachments, modifier = Modifier.size(ControlSize)) {
-                        Icon(Icons.Filled.Add, "添加附件")
+                        Icon(BrandyIcons.Add, "添加附件")
                     }
                     if (showSend) {
                         val enabled = !vm.sending && !vm.readingAttachments
@@ -217,7 +211,7 @@ private fun ComposerControls(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Filled.Send, "发送",
+                                    BrandyIcons.Send, "发送",
                                     modifier = Modifier.size(18.dp),
                                     tint = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
                                 )
@@ -267,7 +261,7 @@ private fun PendingAttachments(
                     Text("正在读取附件…", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text(vm.attachmentError.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.error)
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = vm::clearAttachmentError) { Icon(Icons.Filled.Close, "关闭附件提示") }
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = vm::clearAttachmentError) { Icon(BrandyIcons.Close, "关闭附件提示") }
                 }
             }
         }
@@ -291,7 +285,7 @@ private fun PendingAttachments(
                                         modifier = Modifier.padding(start = 8.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).clickable { preview = file },
                                     )
                                 } else {
-                                    val icon = if (file.fileType == "audio" || file.fileType == "video") Icons.Outlined.PlayCircleOutline else Icons.Outlined.Description
+                                    val icon = if (file.fileType == "audio" || file.fileType == "video") BrandyIcons.PlayCircle else BrandyIcons.FileText
                                     Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = 8.dp).size(36.dp))
                                 }
                                 Column(Modifier.weight(1f).padding(start = 6.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
@@ -304,7 +298,7 @@ private fun PendingAttachments(
                                 }
                                 if (!vm.sending) {
                                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.removeAttachment(file.id) }, modifier = Modifier.size(40.dp)) {
-                                        Icon(Icons.Filled.Close, "移除 ${file.name}", Modifier.size(18.dp))
+                                        Icon(BrandyIcons.Close, "移除 ${file.name}", Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -322,7 +316,7 @@ private fun PendingAttachments(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(file.name, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { preview = null }) { Icon(Icons.Filled.Close, "关闭预览") }
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { preview = null }) { Icon(BrandyIcons.Close, "关闭预览") }
                 }
                 AsyncImage(
                     model = file.previewModel, contentDescription = file.name, contentScale = ContentScale.Fit,

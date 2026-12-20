@@ -1,17 +1,25 @@
 package com.glassous.brandy.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,17 +29,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -60,9 +69,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.glassous.brandy.ui.icons.AnimatedEmptyInboxIcon
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
+import com.glassous.glescompose.glass.LocalLiquidGlassEnabled
+import com.glassous.glescompose.glass.LocalPageContentBackdrop
+import com.glassous.glescompose.glass.glassSurface
+import com.glassous.glescompose.layout.LocalTopContentInset
 import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.TopEdgeFeather
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 
 @Composable
@@ -100,7 +116,7 @@ fun EmptyView(title: String, subtitle: String = "", actionLabel: String? = null,
     Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(72.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Inbox, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                AnimatedEmptyInboxIcon(tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -120,7 +136,7 @@ fun EmptyView(title: String, subtitle: String = "", actionLabel: String? = null,
 fun ErrorView(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(40.dp))
+            Icon(BrandyIcons.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(12.dp))
             Text(if (message.isBlank()) "加载失败" else message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
@@ -149,19 +165,138 @@ fun InlineNotice(text: String, isError: Boolean = false, onRetry: (() -> Unit)? 
 }
 
 @Composable
-fun DetailTopBar(
+private fun Modifier.topBarGlassChrome(): Modifier {
+    val backdrop = LocalPageContentBackdrop.current
+    val liquidGlassEnabled = LocalLiquidGlassEnabled.current
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val baseCard = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val tintColor = baseCard.copy(alpha = if (isDark) 0.62f else 0.68f)
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDark) 0.36f else 0.28f
+    )
+    return this
+        .glassSurface(
+            backdrop = backdrop,
+            shape = { CircleShape },
+            tintColor = tintColor,
+            blurRadius = 14.dp,
+            refractionHeight = 10.dp,
+            refractionAmount = 20.dp,
+            liquidGlassEnabled = liquidGlassEnabled,
+            depthEffect = true,
+            chromaticAberration = false,
+        )
+        .border(0.5.dp, outlineColor, CircleShape)
+}
+
+@Composable
+fun TopBarActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    IconButton(
+        shapes = IconButtonDefaults.shapes(),
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(44.dp).topBarGlassChrome(),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        ),
+        content = content,
+    )
+}
+
+@Composable
+fun TopBarActionCapsule(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier.height(44.dp).topBarGlassChrome(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            content()
+        }
+    }
+}
+
+@Composable
+fun TopBarTextActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val resolvedColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f)
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .topBarGlassChrome()
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = resolvedColor,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun BoxScope.BrandyPageTopBar(
     title: String,
-    subtitle: String = "",
-    backContentDescription: String = "返回",
+    onBack: (() -> Unit)? = null,
+    edgeFeatherEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val nav = LocalBackHandler.current
+    if (edgeFeatherEnabled) {
+        TopEdgeFeather(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(LocalTopContentInset.current + 88.dp),
+        )
+    }
     FixedPageTopBar(
-        title = if (subtitle.isNotBlank()) "$title ($subtitle)" else title,
-        onBack = nav,
+        title = title,
+        onBack = onBack,
         actions = actions,
         backgroundColor = Color.Transparent,
         edgeFeatherEnabled = false,
+        backIcon = BrandyIcons.ArrowBack,
+    )
+}
+
+@Composable
+fun BoxScope.DetailTopBar(
+    title: String,
+    subtitle: String = "",
+    backContentDescription: String = "返回",
+    edgeFeatherEnabled: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val nav = LocalBackHandler.current
+    BrandyPageTopBar(
+        title = if (subtitle.isNotBlank()) "$title ($subtitle)" else title,
+        onBack = nav,
+        edgeFeatherEnabled = edgeFeatherEnabled,
+        actions = actions,
     )
 }
 
@@ -170,13 +305,20 @@ fun DetailPage(
     title: String,
     onBack: (() -> Unit)?,
     subtitle: String = "",
+    edgeFeatherEnabled: Boolean = true,
+    includeBottomInset: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalBackHandler provides onBack) {
+    CompositionLocalProvider(LocalBackHandler provides onBack) {
         val topPadding = pageTopBarTopPadding(extra = 4.dp)
+        val navBottom = if (includeBottomInset) {
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        } else {
+            0.dp
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,15 +328,26 @@ fun DetailPage(
             PageBackdropBox(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    DetailTopBar(title = title, subtitle = subtitle, actions = actions)
+                    DetailTopBar(
+                        title = title,
+                        subtitle = subtitle,
+                        edgeFeatherEnabled = edgeFeatherEnabled,
+                        actions = actions,
+                    )
                 },
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    content(PaddingValues(top = topPadding))
+                    content(PaddingValues(top = topPadding, bottom = navBottom))
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         bottomBar()
                     }
-                    Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(16.dp),
+                    ) {
                         floatingActionButton()
                     }
                 }
@@ -283,6 +436,42 @@ fun PrimaryActionButton(text: String, onClick: () -> Unit, enabled: Boolean = tr
     Button(shapes = ButtonDefaults.shapesFor(52.dp), onClick = onClick, enabled = enabled && !loading, modifier = modifier.fillMaxWidth().height(52.dp)) {
         if (loading) {
             LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+fun FloatingPrimaryActionButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val active = enabled && !loading
+    Button(
+        shapes = ButtonDefaults.shapesFor(52.dp),
+        onClick = onClick,
+        enabled = active,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 8.dp,
+            pressedElevation = 10.dp,
+            focusedElevation = 8.dp,
+            hoveredElevation = 9.dp,
+            disabledElevation = 4.dp,
+        ),
+        modifier = modifier.fillMaxWidth().height(52.dp),
+    ) {
+        if (loading) {
+            LoadingIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(10.dp))
         }
         Text(text, style = MaterialTheme.typography.titleMedium)
@@ -393,7 +582,7 @@ fun VipBadge(
         ) {
             if (!compact) {
                 Icon(
-                    imageVector = Icons.Outlined.WorkspacePremium,
+                    imageVector = BrandyIcons.Vip,
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
                     tint = contentColor,

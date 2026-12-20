@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,31 +90,42 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenChat: (Strin
     val local = if (q.isEmpty()) emptyList() else conversations.filter { it.title.contains(q, true) || previewOf(it.lastPreview).contains(q, true) }
     val friendIds = vm.friends.map { it.id }.toSet()
     DetailPage(title = "搜索", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FormTextField(vm.query, { vm.query = it }, "搜索会话、消息或用户", modifier = Modifier.weight(1f))
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = vm::search, enabled = q.isNotEmpty() && !vm.searching) { Text(if (vm.searching) "搜索中" else "搜索") }
+        val messages = vm.messages
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+        ) {
+            item(key = "search-bar") {
+                Column {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FormTextField(vm.query, { vm.query = it }, "搜索会话、消息或用户", modifier = Modifier.weight(1f))
+                        TextButton(shapes = ButtonDefaults.shapes(), onClick = vm::search, enabled = q.isNotEmpty() && !vm.searching) { Text(if (vm.searching) "搜索中" else "搜索") }
+                    }
+                    vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::search) }
+                }
             }
-            vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::search) }
-            val messages = vm.messages
             if (q.isEmpty()) {
-                EmptyView("搜索聊天记录", "输入关键词，查找本机会话、服务器消息和用户")
-            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                item(key = "empty-query") { EmptyView("搜索聊天记录", "输入关键词，查找本机会话、服务器消息和用户") }
+            } else {
                 if (local.isNotEmpty()) {
-                    item { Section("会话") }
+                    item(key = "sec-conv") { Section("会话") }
                     items(local, key = { "conv-" + it.id }) { conv ->
                         ConversationResult(conv) { onOpenChat(conv.kind, conv.targetId) }
                     }
                 }
                 if (messages != null) {
                     if (messages.isNotEmpty()) {
-                        item { Section("消息") }
+                        item(key = "sec-msg") { Section("消息") }
                         items(messages, key = { "msg-" + it.id }) { result ->
                             ListItem(
                                 content = { Text(result.chatName.ifBlank { "聊天" }, fontWeight = FontWeight.Medium) },
                                 supportingContent = { Text(previewOf(result.content), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 overlineContent = { Text((result.senderName.ifBlank { "消息" }) + " · " + formatTime(com.glassous.brandy.data.model.Times.parse(result.createdAt))) },
                                 leadingContent = { AppAvatar(result.chatAvatar, result.chatName, 42.dp) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 onClick = {
                                     val kind = if (result.isGroup) "group" else "friend"
                                     vm.prepare(kind, result.chatId, result.chatName, result.chatAvatar) { onOpenChat(kind, result.chatId) }
@@ -120,17 +134,20 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenChat: (Strin
                         }
                     }
                     if (vm.users.isNotEmpty()) {
-                        item { Section("用户") }
+                        item(key = "sec-user") { Section("用户") }
                         items(vm.users, key = { "user-" + it.id }) { user ->
                             ListItem(
                                 content = { Text(user.displayName) },
                                 supportingContent = { Text(if (user.id in friendIds) "@" + user.username else "@" + user.username + " · 还不是好友") },
                                 leadingContent = { AppAvatar(user.avatar, user.displayName, 42.dp) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 enabled = user.id in friendIds, onClick = { onOpenFriend(user.id) },
                             )
                         }
                     }
-                    if (messages.isEmpty() && vm.users.isEmpty() && local.isEmpty()) item { EmptyView("没有找到相关内容", "换一个关键词试试") }
+                    if (messages.isEmpty() && vm.users.isEmpty() && local.isEmpty()) {
+                        item(key = "empty-result") { EmptyView("没有找到相关内容", "换一个关键词试试") }
+                    }
                 }
             }
         }
@@ -148,6 +165,7 @@ private fun ConversationResult(conv: ConversationEntity, onClick: () -> Unit) {
         content = { Text(conv.title) },
         supportingContent = { Text(previewOf(conv.lastPreview), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = { AppAvatar(conv.avatar, conv.title, 42.dp) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         onClick = onClick,
     )
 }

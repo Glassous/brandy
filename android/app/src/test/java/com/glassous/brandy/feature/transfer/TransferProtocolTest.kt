@@ -1,5 +1,7 @@
 package com.glassous.brandy.feature.transfer
 
+import com.glassous.brandy.ui.components.PreviewType
+
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test

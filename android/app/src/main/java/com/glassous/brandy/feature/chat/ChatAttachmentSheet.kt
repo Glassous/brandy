@@ -14,14 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.CloudQueue
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -48,6 +40,7 @@ import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.data.repository.BrandyService
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.formatFileSize
+import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.glescompose.sheet.FloatingBottomSheet
 import kotlinx.coroutines.CancellationException
 
@@ -71,20 +64,20 @@ internal fun ChatAttachmentSheet(
                 showGames && onCreateGame != null -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showGames = false }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                            Icon(BrandyIcons.ArrowBack, "返回")
                         }
                         Text("发起小游戏", style = MaterialTheme.typography.titleMedium)
                     }
-                    SheetAction(Icons.Outlined.SportsEsports, "石头剪刀布（三局两胜）", containerColor = Color.Transparent) { onCreateGame("rps") }
-                    SheetAction(Icons.Outlined.SportsEsports, "掷骰子比大小（三局两胜）", containerColor = Color.Transparent) { onCreateGame("dice") }
-                    SheetAction(Icons.Outlined.SportsEsports, "随机小游戏", containerColor = Color.Transparent) { onCreateGame("random") }
+                    SheetAction(BrandyIcons.Gamepad, "石头剪刀布（三局两胜）", containerColor = Color.Transparent) { onCreateGame("rps") }
+                    SheetAction(BrandyIcons.Gamepad, "掷骰子比大小（三局两胜）", containerColor = Color.Transparent) { onCreateGame("dice") }
+                    SheetAction(BrandyIcons.Gamepad, "随机小游戏", containerColor = Color.Transparent) { onCreateGame("random") }
                 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-                    SheetAction(Icons.Outlined.Image, "从相册选择图片或视频", containerColor = Color.Transparent, onClick = onPickPhotos)
-                    SheetAction(Icons.Outlined.AttachFile, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
-                    SheetAction(Icons.Outlined.CloudQueue, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
+                    SheetAction(BrandyIcons.Image, "从相册选择图片或视频", containerColor = Color.Transparent, onClick = onPickPhotos)
+                    SheetAction(BrandyIcons.Paperclip, "从本地选择文件", containerColor = Color.Transparent, onClick = onPickFiles)
+                    SheetAction(BrandyIcons.Cloud, "从 Brandy 云盘选择", containerColor = Color.Transparent) { showCloud = true }
                     if (onCreateGame != null) {
-                        SheetAction(Icons.Outlined.SportsEsports, "发起小游戏", containerColor = Color.Transparent) { showGames = true }
+                        SheetAction(BrandyIcons.Gamepad, "发起小游戏", containerColor = Color.Transparent) { showGames = true }
                     }
                 }
             }
@@ -124,7 +117,7 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
                     loading = true
                     path = path.dropLast(1)
                 }
-            }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, if (path.isEmpty()) "返回附件来源" else "返回上一级") }
+            }) { Icon(BrandyIcons.ArrowBack, if (path.isEmpty()) "返回附件来源" else "返回上一级") }
             Column(Modifier.weight(1f)) {
                 Text("Brandy 云盘", style = MaterialTheme.typography.titleMedium)
                 Text(folder?.name ?: "根目录", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -156,7 +149,7 @@ private fun ChatCloudPicker(service: BrandyService, onBack: () -> Unit, onPick: 
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(if (isFolder) Icons.Outlined.Folder else Icons.Outlined.Description, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(if (isFolder) BrandyIcons.Folder else BrandyIcons.FileText, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
                             Column(Modifier.weight(1f)) {
                                 Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (!isFolder) Text(
