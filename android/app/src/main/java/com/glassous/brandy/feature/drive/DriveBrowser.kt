@@ -54,11 +54,11 @@ internal fun driveItems(items: List<DiskItemDto>, query: String, order: DriveSor
 
 internal fun driveIcon(item: DiskItemDto) = if (item.type == "folder") BrandyIcons.FolderFilled
 else when (previewType(item.name)) {
-    PreviewType.Image -> BrandyIcons.Image
+    PreviewType.Image, PreviewType.Svg -> BrandyIcons.Image
     PreviewType.Video -> BrandyIcons.Video
     PreviewType.Audio -> BrandyIcons.Audio
     PreviewType.Pdf -> BrandyIcons.Pdf
-    PreviewType.Text -> BrandyIcons.FileText
+    PreviewType.Html, PreviewType.Markdown, PreviewType.Csv, PreviewType.Code, PreviewType.Text -> BrandyIcons.FileText
     PreviewType.Other -> BrandyIcons.File
 }
 

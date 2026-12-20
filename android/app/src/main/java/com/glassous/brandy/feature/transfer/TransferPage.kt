@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.glassous.brandy.AppContainer
+import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.components.BrandyPageTopBar
 import com.glassous.brandy.ui.components.ConfirmDialog
 import com.glassous.brandy.ui.components.FormTextField
@@ -38,20 +39,25 @@ import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.glass.*
 import com.glassous.glescompose.motion.GlesMotion
 import com.glassous.glescompose.motion.pressClickable
+import com.glassous.glescompose.navigation.SharedCardOriginContainer
 import com.glassous.glescompose.sheet.FloatingBottomSheet
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
 import com.glassous.glescompose.topbar.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
+internal fun TransferPage(
+    container: AppContainer,
+    visible: Boolean,
+    bottomPadding: Dp,
+    onOpenHistory: () -> Unit = {},
+    onPreview: (TransferFile) -> Unit = {},
+) {
     val host = container.transfer
     val ui by host.state.collectAsStateWithLifecycle()
     var selecting by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf<String?>(null) }
-    var preview by remember { mutableStateOf<TransferFile?>(null) }
-    var filter by rememberSaveable { mutableStateOf("all") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         if (it.isNotEmpty()) host.files(it)
     }
@@ -60,11 +66,8 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
     val top = pageTopBarTopPadding(extra = 8.dp)
     val target = ui.targets.firstOrNull { it.id == ui.selected }
     val invites = ui.rows.filter { it.phase == Phase.Invite }
-    val records = ui.rows.filter { it.phase != Phase.Invite && when (filter) {
-        "running" -> !it.phase.terminal
-        "done" -> it.phase == Phase.Done
-        else -> true
-    } }
+    val active = ui.rows.filter { it.phase != Phase.Invite && !it.phase.terminal }
+    val historyCount = ui.rows.count { it.phase != Phase.Invite }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val rotation = remember { Animatable(0f) }
@@ -74,7 +77,7 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
         Unit
     }
     LaunchedEffect(visible) {
-        if (!visible) { preview = null; return@LaunchedEffect }
+        if (!visible) return@LaunchedEffect
         host.refresh()
         val context = container.appContext
         val prefs = context.getSharedPreferences("transfer", Context.MODE_PRIVATE)
@@ -91,7 +94,6 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
     val sending = ui.rows.firstOrNull { it.outgoing }
     LaunchedEffect(sending?.id) {
         if (visible && sending != null && sending.id != lastSent && !sending.phase.terminal && invites.isEmpty()) {
-            filter = "all"
             listState.animateScrollToItem(if (ui.notice.isBlank()) 2 else 3)
         }
         lastSent = sending?.id
@@ -108,7 +110,7 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ui.notice.isNotBlank()) item { InlineNotice(ui.notice, isError = true, onRetry = refresh) }
             items(invites, key = { it.id }) { row ->
-                TaskCard(row, host, Modifier.animateItem(), { preview = it }, { cancelling = row.id })
+                TaskCard(row, host, Modifier.animateItem(), onPreview, { cancelling = row.id })
             }
             item("device") {
                 val online = ui.online || ui.targets.isNotEmpty()
@@ -166,7 +168,7 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
                         AnimatedVisibility(ui.files.isNotEmpty()) {
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 224.dp)) {
                                 itemsIndexed(ui.files, key = { _, f -> f.source }) { i, file ->
-                                    FileLine(file, Modifier.animateItem(), { preview = it }) {
+                                    FileLine(file, Modifier.animateItem(), onPreview) {
                                         IconButton(onClick = { host.removeFile(i) }, shapes = IconButtonDefaults.shapes()) {
                                             Icon(BrandyIcons.Close, "移除 ${file.name}", Modifier.size(19.dp))
                                         }
@@ -174,7 +176,7 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
                                 }
                             }
                         }
-                        Button(onClick = { filter = "all"; host.send() }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                        Button(onClick = { host.send() }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             enabled = ui.files.isNotEmpty() && target != null && !ui.sending, shapes = ButtonDefaults.shapes()) {
                             Icon(BrandyIcons.Send, null, Modifier.size(19.dp))
                             Spacer(Modifier.width(9.dp))
@@ -186,27 +188,43 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
                     }
                 }
             }
-            item("filter") {
-                Column {
-                    Row(Modifier.fillMaxWidth().padding(start = 5.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("传输记录", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        if (ui.rows.any { it.phase.terminal })
-                            TextButton(onClick = { host.command("clear") }, shapes = ButtonDefaults.shapes()) { Text("清除记录") }
-                    }
-                    Segments(listOf("all" to "全部", "running" to "进行中", "done" to "已完成"), filter) { filter = it }
-                }
+            item("activeHeader") {
+                Text("正在传输", Modifier.padding(start = 5.dp, top = 4.dp), style = MaterialTheme.typography.titleMedium)
             }
-            if (records.isEmpty()) item("empty") {
-                Column(Modifier.fillMaxWidth().animateItem().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(BrandyIcons.Transfer, null, Modifier.size(36.dp), tint = colors.primary)
-                    AnimatedContent(filter, label = "emptyState") {
-                        Text(when (it) { "done" -> "还没有完成的传输"; "running" -> "暂无进行中的传输"
-                            else -> "在另一台设备上选择本机即可发送" }, color = colors.onSurfaceVariant)
+            if (active.isEmpty()) item("emptyActive") {
+                Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow, modifier = Modifier.fillMaxWidth().animateItem()) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(BrandyIcons.Transfer, null, Modifier.size(32.dp), tint = colors.primary)
+                        Text("暂无正在传输的文件", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                 }
             }
-            items(records, key = { it.id }) { row ->
-                TaskCard(row, host, Modifier.animateItem(), { preview = it }, { cancelling = row.id })
+            items(active, key = { it.id }) { row ->
+                TaskCard(row, host, Modifier.animateItem(), onPreview, { cancelling = row.id })
+            }
+            item("historyEntry") {
+                SharedCardOriginContainer(
+                    origin = BrandyOrigins.TransferHistory,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { _ ->
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colors.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        LineItem(
+                            icon = BrandyIcons.History,
+                            title = "传输记录",
+                            detail = if (historyCount > 0) "共 $historyCount 条记录 · 支持按状态与文件类型筛选" else "查看全部历史记录与筛选",
+                            click = onOpenHistory,
+                        ) {
+                            Icon(BrandyIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
+                        }
+                    }
+                }
             }
             item { Text("接收位置 · 下载 / Brandy", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
         }
@@ -229,11 +247,10 @@ fun TransferPage(container: AppContainer, visible: Boolean, bottomPadding: Dp) {
         ConfirmDialog("取消传输", "未完成的部分将被清理，已保存的文件会保留。", "取消传输",
             { host.command("cancel", id); cancelling = null }, { cancelling = null }, danger = true)
     }
-    preview?.let { TransferPreview(it) { preview = null } }
 }
 
 @Composable
-private fun Segments(options: List<Pair<String, String>>, selected: String, choose: (String) -> Unit) {
+internal fun Segments(options: List<Pair<String, String>>, selected: String, choose: (String) -> Unit) {
     val color = MaterialTheme.colorScheme.surfaceContainerLow
     val backdrop = rememberSolidColorBackdrop(color)
     CompositionLocalProvider(LocalPageContentBackdrop provides backdrop) {
@@ -284,7 +301,7 @@ private fun DeviceSheet(ui: TransferState, close: (String?) -> Unit) {
 }
 
 @Composable
-private fun BadgeIcon(glyph: ImageVector, round: Boolean = false) {
+internal fun BadgeIcon(glyph: ImageVector, round: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.size(44.dp).background(if (round) colors.surface.copy(alpha = .64f) else colors.primaryContainer,
         if (round) CircleShape else RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
@@ -293,7 +310,7 @@ private fun BadgeIcon(glyph: ImageVector, round: Boolean = false) {
 }
 
 @Composable
-private fun LineItem(icon: ImageVector, title: String, detail: String, click: (() -> Unit)?, trailing: @Composable () -> Unit) {
+internal fun LineItem(icon: ImageVector, title: String, detail: String, click: (() -> Unit)?, trailing: @Composable () -> Unit) {
     val interaction = if (click != null) Modifier.pressClickable(onClick = click) else Modifier
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(interaction).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -307,14 +324,15 @@ private fun LineItem(icon: ImageVector, title: String, detail: String, click: ((
 }
 
 @Composable
-private fun FileLine(file: TransferFile, modifier: Modifier, preview: (TransferFile) -> Unit, trailing: @Composable () -> Unit = {}) {
+internal fun FileLine(file: TransferFile, modifier: Modifier, preview: (TransferFile) -> Unit, trailing: @Composable () -> Unit = {}) {
     val kind = file.previewType()
     val canPreview = file.source.isNotBlank() && kind != PreviewType.Other
-    val icon = when (kind) {
+    val icon = when (kind.historyCategory()) {
         PreviewType.Image -> BrandyIcons.Image
         PreviewType.Video -> BrandyIcons.Video
         PreviewType.Audio -> BrandyIcons.Audio
         PreviewType.Pdf -> BrandyIcons.Pdf
+        PreviewType.Text -> BrandyIcons.FileText
         else -> BrandyIcons.File
     }
     Box(modifier) {
@@ -324,7 +342,7 @@ private fun FileLine(file: TransferFile, modifier: Modifier, preview: (TransferF
 }
 
 @Composable
-private fun TaskCard(row: TransferRow, host: TransferHost, modifier: Modifier, preview: (TransferFile) -> Unit, cancel: () -> Unit) {
+internal fun TaskCard(row: TransferRow, host: TransferHost, modifier: Modifier, preview: (TransferFile) -> Unit, cancel: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val invite = row.phase == Phase.Invite
     val running = row.phase.busy || row.phase == Phase.Paused

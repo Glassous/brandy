@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -31,9 +33,17 @@ import com.glassous.brandy.core.realtime.ConnectionState
 import com.glassous.glescompose.glass.LocalLiquidGlassEnabled
 import com.glassous.glescompose.glass.LocalPageContentBackdrop
 import com.glassous.glescompose.glass.glassSurface
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 
-internal class ChatAnchor(val bounds: Rect, val touch: Offset, val layer: GraphicsLayer)
+internal class ChatAnchor(
+    val bounds: Rect,
+    val touch: Offset,
+    val layer: GraphicsLayer,
+    val fillBackground: Boolean = true,
+)
 
 internal class ChatOverlay {
     var host: LayoutCoordinates? = null
@@ -70,7 +80,11 @@ internal val LocalChatOverlay = staticCompositionLocalOf<ChatOverlay> { error("M
 
 // Observe the down event without taking over scrolling, ripple or long-press semantics.
 @Composable
-internal fun Modifier.chatPress(onClick: () -> Unit, onHold: (ChatAnchor) -> Unit): Modifier {
+internal fun Modifier.chatPress(
+    onClick: () -> Unit,
+    onHold: (ChatAnchor) -> Unit,
+    liftBackground: Boolean = true,
+): Modifier {
     val layer = rememberGraphicsLayer()
     val overlay = LocalChatOverlay.current
     var source by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -78,7 +92,8 @@ internal fun Modifier.chatPress(onClick: () -> Unit, onHold: (ChatAnchor) -> Uni
     return this.onGloballyPositioned { source = it }
         .drawWithContent {
             layer.record { this@drawWithContent.drawContent() }
-            if (overlay.anchor?.layer !== layer || !overlay.visible) drawLayer(layer)
+            // Keep the original slot hidden until the exit transition finishes and release() clears anchor.
+            if (overlay.anchor?.layer !== layer) drawLayer(layer)
         }
         .pointerInput(Unit) {
             awaitEachGesture {
@@ -91,7 +106,14 @@ internal fun Modifier.chatPress(onClick: () -> Unit, onHold: (ChatAnchor) -> Uni
             if (!parent.isAttached || !child.isAttached || layer.isReleased) return@combinedClickable
             val position = parent.localPositionOf(child, Offset.Zero)
             val bounds = Rect(position, layer.size.toSize())
-            onHold(ChatAnchor(bounds, down?.let { parent.localPositionOf(child, it) } ?: bounds.center, layer))
+            onHold(
+                ChatAnchor(
+                    bounds = bounds,
+                    touch = down?.let { parent.localPositionOf(child, it) } ?: bounds.center,
+                    layer = layer,
+                    fillBackground = liftBackground,
+                ),
+            )
         })
 }
 
@@ -109,63 +131,156 @@ internal fun Modifier.chatBlur(active: Boolean): Modifier {
 @Composable
 internal fun ChatOverlayHost(content: @Composable () -> Unit) {
     val overlay = remember { ChatOverlay() }
-    val transition = androidx.compose.animation.core.updateTransition(overlay.visible, label = "chatFocus")
+    val backdrop = rememberLayerBackdrop()
+    val transition = updateTransition(overlay.visible, label = "chatFocus")
+
     CompositionLocalProvider(LocalChatOverlay provides overlay) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { overlay.host = it }) {
-            Box(Modifier.fillMaxSize().chatBlur(overlay.visible)) { content() }
+            // Record unblurred content inside chatBlur so liquid-glass cards refract crisp edges.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .chatBlur(overlay.visible)
+                    .layerBackdrop(backdrop)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                content()
+            }
             BackHandler(overlay.visible, overlay::dismiss)
             transition.AnimatedVisibility(
-                visible = { it }, enter = fadeIn(tween(160)), exit = fadeOut(tween(145)),
+                visible = { it },
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
                 modifier = Modifier.fillMaxSize(),
             ) {
+                val visibilityTransition = this@AnimatedVisibility.transition
+                val scrimProgress by visibilityTransition.animateFloat(
+                    transitionSpec = { tween(if (targetState == EnterExitState.Visible) 160 else 140) },
+                    label = "chatOverlayScrim",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
+                val liftProgress by visibilityTransition.animateFloat(
+                    transitionSpec = { tween(if (targetState == EnterExitState.Visible) 165 else 140) },
+                    label = "chatOverlayLift",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
+                val cardProgress by visibilityTransition.animateFloat(
+                    transitionSpec = {
+                        if (targetState == EnterExitState.Visible) spring(dampingRatio = 0.72f, stiffness = 420f)
+                        else tween(durationMillis = 140)
+                    },
+                    label = "chatOverlayCard",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
+
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.21f))
-                        .clickable(remember { MutableInteractionSource() }, indication = null,
-                            onClickLabel = "关闭", onClick = overlay::dismiss))
-                    FocusLayout(overlay)
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = scrimProgress }
+                            .background(Color.Black.copy(alpha = 0.21f))
+                            .clickable(
+                                remember { MutableInteractionSource() },
+                                indication = null,
+                                onClickLabel = "关闭",
+                                onClick = overlay::dismiss,
+                            ),
+                    )
+                    FocusLayout(
+                        overlay = overlay,
+                        backdrop = backdrop,
+                        liftProgress = { liftProgress },
+                        cardProgress = { cardProgress },
+                    )
                 }
             }
         }
     }
     LaunchedEffect(transition.currentState, transition.isRunning, overlay.visible) {
-        if (!transition.isRunning && !transition.currentState) overlay.release()
+        if (!overlay.visible && !transition.isRunning && !transition.currentState) overlay.release()
     }
 }
 
 // The source and the menu are placed by one parent, in physical pixels. A requiredSize
 // under the full-screen transition constraints would center the source before applying offsets.
 @Composable
-private fun AnimatedVisibilityScope.FocusLayout(overlay: ChatOverlay) {
+private fun AnimatedVisibilityScope.FocusLayout(
+    overlay: ChatOverlay,
+    backdrop: Backdrop,
+    liftProgress: () -> Float,
+    cardProgress: () -> Float,
+) {
     val scope = this
     val target = overlay.anchor
     val insets = WindowInsets.safeDrawing
-    val lift by animateEnterScale()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val liquidGlassEnabled = LocalLiquidGlassEnabled.current
+    val glassBase = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val glassTint = glassBase.copy(alpha = if (isDark) 0.72f else 0.78f)
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDark) 0.46f else 0.32f,
+    )
+    val menuShape = RoundedCornerShape(if (target == null) 30.dp else 23.dp)
+
     Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
             if (target != null) {
-                Box(Modifier.graphicsLayer {
-                    scaleX = 1f + .018f * lift
-                    scaleY = scaleX
-                    translationY = -3.dp.toPx() * lift
-                    shadowElevation = 9.dp.toPx() * lift
-                    shape = RoundedCornerShape(16.dp)
-                    clip = true
-                }.background(MaterialTheme.colorScheme.surface)
-                    .drawWithContent {
-                        drawContent()
-                        if (!target.layer.isReleased) drawLayer(target.layer)
-                    })
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            val lift = liftProgress()
+                            scaleX = 1f + .018f * lift
+                            scaleY = scaleX
+                            translationY = -3.dp.toPx() * lift
+                            if (target.fillBackground) {
+                                shadowElevation = 9.dp.toPx() * lift
+                                shape = RoundedCornerShape(16.dp)
+                                clip = true
+                            }
+                        }
+                        .then(
+                            if (target.fillBackground) Modifier.background(MaterialTheme.colorScheme.surface)
+                            else Modifier,
+                        )
+                        .drawWithContent {
+                            drawContent()
+                            if (!target.layer.isReleased) drawLayer(target.layer)
+                        },
+                )
             }
-            Surface(
-                modifier = Modifier.width(if (target == null) 342.dp else 212.dp)
-                    .animateEnterExit(enter = scaleIn(initialScale = .92f), exit = scaleOut(targetScale = .96f)),
-                shape = RoundedCornerShape(if (target == null) 30.dp else 23.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shadowElevation = 12.dp,
+            Box(
+                modifier = Modifier
+                    .width(if (target == null) 342.dp else 212.dp)
+                    .graphicsLayer {
+                        val raw = cardProgress()
+                        val clamped = raw.coerceIn(0f, 1f)
+                        val s = (0.90f + 0.10f * raw).coerceAtLeast(0.5f)
+                        scaleX = s
+                        scaleY = s
+                        alpha = (clamped * 1.6f).coerceIn(0f, 1f)
+                        shadowElevation = 18.dp.toPx() * clamped
+                        shape = menuShape
+                        clip = true
+                    }
+                    .glassSurface(
+                        backdrop = backdrop,
+                        shape = { menuShape },
+                        tintColor = glassTint,
+                        blurRadius = 22.dp,
+                        refractionHeight = 14.dp,
+                        refractionAmount = 22.dp,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        depthEffect = true,
+                        chromaticAberration = false,
+                    )
+                    .border(0.75.dp, outlineColor, menuShape),
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-                    overlay.card?.invoke(scope)
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                        overlay.card?.invoke(scope)
+                    }
                 }
             }
         },
@@ -202,11 +317,6 @@ private fun AnimatedVisibilityScope.FocusLayout(overlay: ChatOverlay) {
         }
     }
 }
-
-@Composable
-private fun AnimatedVisibilityScope.animateEnterScale() = transition.animateFloat(
-    transitionSpec = { tween(165) }, label = "lift",
-) { if (it == EnterExitState.Visible) 1f else 0f }
 
 @Composable
 internal fun ChatHeaderGlass(height: Dp) {

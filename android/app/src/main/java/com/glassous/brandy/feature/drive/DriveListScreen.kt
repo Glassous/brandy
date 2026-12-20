@@ -7,20 +7,44 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,8 +65,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -66,7 +96,10 @@ import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.LoadingView
 import com.glassous.brandy.ui.components.SheetAction
+import com.glassous.brandy.ui.components.TopBarActionButton
 import com.glassous.brandy.ui.components.TopBarActionCapsule
+import com.glassous.brandy.ui.components.preview.UnifiedPreviewStage
+import com.glassous.brandy.ui.components.previewType
 import com.glassous.brandy.ui.icons.AnimatedActionPlusIcon
 import com.glassous.brandy.ui.icons.AnimatedSearchCloseIcon
 import com.glassous.brandy.ui.icons.BrandyIcons
@@ -76,9 +109,12 @@ import com.glassous.glescompose.glass.LiquidGlassActionMenuItem
 import com.glassous.glescompose.glass.LiquidGlassActionMenuOverlay
 import com.glassous.glescompose.glass.rememberLiquidGlassActionMenuState
 import com.glassous.glescompose.layout.LocalTopContentInset
+import com.glassous.glescompose.motion.GlesMotion
 import com.glassous.glescompose.sheet.FloatingBottomSheet
 import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
+import com.glassous.glescompose.topbar.FixedPageTopBar
 import com.glassous.glescompose.topbar.PageBackdropBox
+import com.glassous.glescompose.topbar.TopEdgeFeather
 import com.glassous.glescompose.topbar.pageTopBarTopPadding
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.google.gson.reflect.TypeToken
@@ -270,14 +306,53 @@ fun DriveListScreen(
         if (uri != null) vm.upload(context, uri)
     }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var extrasHidden by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    fun closeSearch() { searching = false; query = "" }
+    val searchFieldState = remember { TextFieldState(query) }
+    val focusManager = LocalFocusManager.current
+    val searchFocusRequester = remember { FocusRequester() }
+    fun enterSearch() {
+        if (menuState.expanded) menuState.dismiss()
+        searching = true
+        extrasHidden = true
+    }
+    fun clearSearch() {
+        if (selectedIds.isNotEmpty()) selectedIds = emptySet()
+        searchFieldState.clearText()
+        query = ""
+        extrasHidden = false
+    }
+    fun closeSearch() {
+        searching = false
+        extrasHidden = false
+        searchFieldState.clearText()
+        query = ""
+        focusManager.clearFocus()
+    }
+    LaunchedEffect(searchFieldState) {
+        snapshotFlow { searchFieldState.text.toString() }.collect { next ->
+            if (query != next) {
+                selectedIds = emptySet()
+                query = next
+                if (searching) extrasHidden = next.isNotEmpty()
+            }
+        }
+    }
     LaunchedEffect(active) {
         if (active) vm.refresh()
         else if (menuState.expanded) menuState.dismiss()
     }
     LaunchedEffect(multiSelect) {
         if (multiSelect && menuState.expanded) menuState.dismiss()
+    }
+    LaunchedEffect(searching) {
+        if (searching) {
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: IllegalStateException) {
+                // Ignore if text field is not yet attached on the first frame.
+            }
+        }
     }
     LaunchedEffect(Unit) { vm.loadFriends() }
     BackHandler(enabled = active && (multiSelect || searching)) {
@@ -307,19 +382,50 @@ fun DriveListScreen(
             add(LiquidGlassActionMenuItem.Action("转存分享", icon = BrandyIcons.FolderCopy, onClick = onTransfer))
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val targetCapsuleWidth = if (searching && !multiSelect) {
+            (maxWidth - 32.dp).coerceAtLeast(88.dp)
+        } else {
+            88.dp
+        }
+        val capsuleWidth by animateDpAsState(
+            targetValue = targetCapsuleWidth,
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = 0.84f,
+                stiffness = 460f,
+            ),
+            label = "driveSearchCapsuleWidth",
+        )
         PageBackdropBox(
             contentBackdrop = backdrop,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             topBar = {
-                BrandyPageTopBar(
-                    title = when {
-                        multiSelect -> "已选 ${selectedIds.size} 项"
-                        onBack == null -> "云盘"
-                        else -> currentFolderName.ifBlank { "文件夹" }
-                    },
-                    onBack = if (multiSelect) { { selectedIds = emptySet() } } else if (searching) ::closeSearch else onBack,
+                TopEdgeFeather(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(LocalTopContentInset.current + 88.dp),
                 )
+                AnimatedVisibility(
+                    visible = !searching || multiSelect,
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    enter = fadeIn(tween(180)) + slideInHorizontally(tween(200)) { -it / 8 },
+                    exit = fadeOut(tween(130)) + slideOutHorizontally(tween(160)) { -it / 8 },
+                ) {
+                    Box(Modifier.fillMaxWidth()) {
+                        FixedPageTopBar(
+                            title = when {
+                                multiSelect -> "已选 ${selectedIds.size} 项"
+                                onBack == null -> "云盘"
+                                else -> currentFolderName.ifBlank { "文件夹" }
+                            },
+                            onBack = if (multiSelect) { { selectedIds = emptySet() } } else onBack,
+                            backgroundColor = Color.Transparent,
+                            edgeFeatherEnabled = false,
+                            backIcon = BrandyIcons.ArrowBack,
+                        )
+                    }
+                }
             },
         ) {
             DriveBrowser(
@@ -333,20 +439,21 @@ fun DriveListScreen(
                 onUpload = { if (!vm.uploading) picker.launch(arrayOf("*/*")) },
             ) {
                 Column(Modifier.fillMaxWidth()) {
-                    if (searching) {
-                        FormTextField(
-                            query,
-                            { if (query != it) selectedIds = emptySet(); query = it },
-                            "搜索当前文件夹",
-                            Modifier.padding(bottom = 8.dp),
-                        )
-                    }
-                    if (!searching && onBack == null) {
-                        DriveOverview(vm.usage, onShares, onOffline, onTransfer, onTrash)
-                    } else if (!searching && vm.crumbs.isNotEmpty()) {
-                        Text("云盘 / " + vm.crumbs.joinToString(" / ") { it.name },
-                            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AnimatedVisibility(
+                        visible = !extrasHidden,
+                        enter = fadeIn(tween(220)) + expandVertically(tween(240), expandFrom = Alignment.Top),
+                        exit = fadeOut(tween(150)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
+                    ) {
+                        if (onBack == null) {
+                            DriveOverview(vm.usage, onShares, onOffline, onTransfer, onTrash)
+                        } else if (vm.crumbs.isNotEmpty()) {
+                            Text(
+                                "云盘 / " + vm.crumbs.joinToString(" / ") { it.name },
+                                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     if (vm.uploading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
                     if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
@@ -362,31 +469,112 @@ fun DriveListScreen(
             state = menuState,
             topPadding = LocalTopContentInset.current + 6.dp,
             endPadding = 16.dp,
-            capsuleSize = DpSize(88.dp, 44.dp),
+            capsuleSize = DpSize(capsuleWidth, 44.dp),
             menuEndInset = LiquidGlassActionMenuDefaults.MenuHorizontalInset + 12.dp,
         ) { state ->
-            if (multiSelect) {
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { confirmBatchDelete = true }, modifier = Modifier.size(44.dp)) {
-                    Icon(BrandyIcons.Trash, "批量删除", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
-                }
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { selectedIds = emptySet() }, modifier = Modifier.size(44.dp)) {
-                    Icon(BrandyIcons.Close, "取消选择", modifier = Modifier.size(20.dp))
-                }
-            } else {
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { if (searching) closeSearch() else searching = true }, modifier = Modifier.size(44.dp)) {
-                    AnimatedSearchCloseIcon(searching = searching, modifier = Modifier.size(20.dp))
-                }
-                IconButton(
-                    shapes = IconButtonDefaults.shapes(),
-                    onClick = state::expand,
-                    interactionSource = state.triggerInteractionSource,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    AnimatedActionPlusIcon(
-                        expanded = state.expanded,
-                        contentDescription = "上传或新建",
-                        modifier = Modifier.size(20.dp),
-                    )
+            val mode = when {
+                multiSelect -> "multi"
+                searching -> "search"
+                else -> "normal"
+            }
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+                label = "driveCapsuleMode",
+            ) { activeMode ->
+                when (activeMode) {
+                    "multi" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { confirmBatchDelete = true }, modifier = Modifier.size(44.dp)) {
+                            Icon(BrandyIcons.Trash, "批量删除", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                        }
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { selectedIds = emptySet() }, modifier = Modifier.size(44.dp)) {
+                            Icon(BrandyIcons.Close, "取消选择", modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    "search" -> Row(
+                        modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            BrandyIcons.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f).widthIn(min = 1.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            BasicTextField(
+                                state = searchFieldState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                onKeyboardAction = { focusManager.clearFocus() },
+                                decorator = { innerTextField ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (searchFieldState.text.isEmpty()) {
+                                            Text(
+                                                text = "搜索当前文件夹",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
+                            )
+                        }
+                        IconButton(
+                            shapes = IconButtonDefaults.shapes(),
+                            onClick = ::clearSearch,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                BrandyIcons.Backspace,
+                                contentDescription = "清空搜索",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = if (query.isNotEmpty() || extrasHidden) 1f else 0.42f,
+                                ),
+                            )
+                        }
+                        IconButton(
+                            shapes = IconButtonDefaults.shapes(),
+                            onClick = ::closeSearch,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                BrandyIcons.Close,
+                                contentDescription = "退出搜索",
+                                modifier = Modifier.size(19.dp),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::enterSearch, modifier = Modifier.size(44.dp)) {
+                            AnimatedSearchCloseIcon(searching = false, modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(
+                            shapes = IconButtonDefaults.shapes(),
+                            onClick = state::expand,
+                            interactionSource = state.triggerInteractionSource,
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            AnimatedActionPlusIcon(
+                                expanded = state.expanded,
+                                contentDescription = "上传或新建",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -546,21 +734,34 @@ fun DriveFileScreen(
     var deleting by remember { mutableStateOf(false) }
     var choosingFriend by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
-    DetailPage(title = item.name, onBack = onBack, actions = {
-        TopBarActionCapsule {
+    val stageBg = if (previewType(item.name).isVisualMedia) Color.Black else MaterialTheme.colorScheme.background
+    UnifiedPreviewStage(
+        backgroundColor = stageBg,
+        onBack = onBack,
+        capsuleActions = {
             IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.download(context) }, modifier = Modifier.size(44.dp)) {
                 Icon(BrandyIcons.Download, "下载到设备", modifier = Modifier.size(20.dp))
             }
             IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showActions = true }, modifier = Modifier.size(44.dp)) {
                 Icon(BrandyIcons.MoreVert, "文件详情与操作", modifier = Modifier.size(20.dp))
             }
-        }
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            vm.error?.let { InlineNotice(it, isError = true) }
-            if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            DrivePreview(item, container.api.http) { vm.download(context) }
-        }
+        },
+        overlay = {
+            if (vm.error != null || vm.notice.isNotBlank()) {
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 58.dp),
+                ) {
+                    vm.error?.let { InlineNotice(it, isError = true) }
+                    if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
+                }
+            }
+        },
+    ) {
+        DrivePreview(item, container.api.http, onClose = onBack, onDownload = { vm.download(context) })
     }
     if (showActions) {
         FloatingBottomSheet(onDismissRequest = { showActions = false }, sheetState = rememberFloatingBottomSheetState()) {

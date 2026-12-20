@@ -67,4 +67,5 @@ object BrandyOrigins {
     val DriveShares = BrandySharedOrigin("drive_shares", "brandy_drive_shares", "brandy_drive_shares_title", 20.dp)
     val DriveOffline = BrandySharedOrigin("drive_offline", "brandy_drive_offline", "brandy_drive_offline_title", 20.dp)
     val DriveTransfer = BrandySharedOrigin("drive_transfer", "brandy_drive_transfer", "brandy_drive_transfer_title", 20.dp)
+    val TransferHistory = BrandySharedOrigin("transfer_history", "brandy_transfer_history", null, 24.dp)
 }

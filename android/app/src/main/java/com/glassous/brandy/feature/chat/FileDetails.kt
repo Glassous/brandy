@@ -29,17 +29,17 @@ internal fun FileDetails(file: MessageFile, travel: Modifier, failed: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(bundleFileIcon(file), null, travel.size(88.dp), tint = Color.White)
+        Icon(bundleFileIcon(file), null, travel.size(88.dp), tint = MaterialTheme.colorScheme.primary)
         Text(file.name.ifBlank { "未命名文件" }, style = MaterialTheme.typography.titleLarge,
-            color = Color.White, textAlign = TextAlign.Center)
+            color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         val type = file.name.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.uppercase() ?: "文件"
         val size = formatFileSize(file.size)
-        Text(if (size.isBlank()) type else "$type · $size", color = Color.LightGray)
+        Text(if (size.isBlank()) type else "$type · $size", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(when {
             !file.downloadable -> "文件地址不可用"
             failed -> "预览加载失败，可下载后打开"
             else -> "暂不支持预览此格式"
-        }, style = MaterialTheme.typography.bodyMedium, color = Color.LightGray)
+        }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { download(context, file) }, enabled = file.downloadable) {
             Icon(BrandyIcons.Download, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

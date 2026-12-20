@@ -27,6 +27,8 @@ sealed interface BrandyRoute {
     data object DriveShares : BrandyRoute
     data object DriveOffline : BrandyRoute
     data object DriveTransfer : BrandyRoute
+    data object TransferHistory : BrandyRoute
+    class TransferPreview internal constructor(internal val file: com.glassous.brandy.feature.transfer.TransferFile) : BrandyRoute
     data class DrivePicker(val operation: String, val itemId: String) : BrandyRoute
 
     data object MeEdit : BrandyRoute

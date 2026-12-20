@@ -1,56 +1,95 @@
 package com.glassous.brandy.feature.chat
 
+import android.app.DownloadManager
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.widget.Toast
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.RectangleShape
-import com.glassous.glescompose.motion.GlesMotion
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.center
-import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
+import com.glassous.brandy.AppContainer
 import com.glassous.brandy.data.local.MessageEntity
 import com.glassous.brandy.ui.MessageBody
 import com.glassous.brandy.ui.MessageFile
 import com.glassous.brandy.ui.components.ChatAnchor
-import com.glassous.brandy.ui.components.PlayerPreview
+import com.glassous.brandy.ui.components.PreviewType
+import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.components.chatPress
+import com.glassous.brandy.ui.components.preview.UnifiedFilePreview
+import com.glassous.brandy.ui.components.preview.UnifiedPreviewSource
+import com.glassous.brandy.ui.components.preview.UnifiedPreviewStage
+import com.glassous.brandy.ui.components.previewType
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.icons.BrandyIcons
 import com.glassous.brandy.ui.inferFileType
 import com.glassous.brandy.ui.parseMessage
+import com.glassous.glescompose.motion.GlesMotion
 import com.glassous.glescompose.navigation.LocalSecondaryAnimatedVisibilityScope
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
+import com.glassous.glescompose.sheet.FloatingBottomSheet
+import com.glassous.glescompose.sheet.rememberFloatingBottomSheetState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 internal fun MessageBody.attachments(): List<MessageFile> = when {
     kind == "share" && !isFolder -> listOf(MessageFile(title, fileSize, inferFileType(title, ""), url, fileId = fileId))
@@ -79,10 +118,12 @@ internal class ChatGallery private constructor(
     val items: List<GalleryItem>, val initial: Int, val thumbnails: ChatThumbnails,
 ) {
     var current by mutableStateOf(items[initial].key)
-    var hasPaged = false
+    var hasPaged by mutableStateOf(false)
     var unavailable by mutableStateOf(emptySet<String>())
     var closed by mutableStateOf(false)
     var targetBounds by mutableStateOf<Pair<MediaKey, Rect>?>(null)
+    // -1: target message/tile lies above the viewport; 0: visible (shared element); 1: below the viewport.
+    var exitDirection by mutableIntStateOf(0)
 
     companion object {
         fun open(messages: List<MessageEntity>, key: MediaKey, thumbnails: ChatThumbnails): ChatGallery? {
@@ -108,10 +149,11 @@ internal fun AttachmentTile(
 ) {
     val shared = LocalSharedTransitionScope.current
     val selected = gallery?.current == id
+    val shareVisible = !selected || gallery.exitDirection != 0
     val travel = if (shared == null) Modifier else with(shared) {
         Modifier.sharedElementWithCallerManagedVisibility(
             sharedContentState = rememberSharedContentState(id.token),
-            visible = !selected,
+            visible = shareVisible,
             boundsTransform = GlesMotion.sharedBoundsTransform,
             clipInOverlayDuringTransition = OverlayClip(RectangleShape),
             zIndexInOverlay = 32f,
@@ -124,16 +166,26 @@ internal fun AttachmentTile(
     Box(track) {
         val shape = RoundedCornerShape(16.dp)
         if (file.visual && file.url.isNotBlank()) {
-            Box(Modifier.width(222.dp).heightIn(min = 132.dp, max = 288.dp)
-                .chatPress(onClick, onHold).clip(shape), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.width(222.dp).heightIn(min = 132.dp, max = 288.dp)
+                    .chatPress(onClick, onHold, liftBackground = false).clip(shape),
+                contentAlignment = Alignment.Center,
+            ) {
                 MediaTile(id, file, travel, selected)
             }
         } else {
-            Surface(Modifier.chatPress(onClick, onHold), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(
+                Modifier.chatPress(onClick, onHold, liftBackground = false),
+                shape = shape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
                 Box(Modifier.padding(12.dp)) {
-                    FileCard(bundleFileIcon(file), file.name.ifBlank { "文件" },
+                    FileCard(
+                        bundleFileIcon(file),
+                        file.name.ifBlank { "文件" },
                         if (file.uploading) "上传中 ${file.progress}%" else formatFileSize(file.size),
-                        iconModifier = travel)
+                        iconModifier = travel,
+                    )
                 }
             }
         }
@@ -164,8 +216,11 @@ private fun BoxScope.MediaTile(id: MediaKey, file: MessageFile, travel: Modifier
     )
     if (selected) return
     if (video) {
-        Icon(BrandyIcons.PlayCircle, "播放视频", Modifier.size(46.dp)
-            .background(Color.Black.copy(.38f), RoundedCornerShape(50)), tint = Color.White)
+        Icon(
+            BrandyIcons.PlayCircle, "播放视频",
+            Modifier.size(46.dp).background(Color.Black.copy(.38f), RoundedCornerShape(50)),
+            tint = Color.White,
+        )
     } else if (failed) {
         Icon(BrandyIcons.BrokenImage, "加载失败", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -175,17 +230,26 @@ private fun BoxScope.MediaTile(id: MediaKey, file: MessageFile, travel: Modifier
         else -> null
     }
     if (tag != null) {
-        Text(tag, Modifier.align(Alignment.BottomStart).padding(8.dp)
-            .background(Color.Black.copy(.55f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Text(
+            tag,
+            Modifier.align(Alignment.BottomStart).padding(8.dp)
+                .background(Color.Black.copy(.55f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+        )
     }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun MediaPreview(gallery: ChatGallery, onBack: () -> Unit) {
+internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = gallery.initial) { gallery.items.size }
+    var showActions by remember { mutableStateOf(false) }
+    var savedToDrive by remember { mutableStateOf(emptySet<String>()) }
     DisposableEffect(gallery) {
         onDispose { gallery.closed = true }
     }
@@ -200,107 +264,239 @@ internal fun MediaPreview(gallery: ChatGallery, onBack: () -> Unit) {
         }
     }
     val current = gallery.items[pager.currentPage]
+    val currentType = remember(current.file.name) { previewType(current.file.name) }
+    val stageBg = if (currentType.isVisualMedia) Color.Black else MaterialTheme.colorScheme.background
     val page = LocalSecondaryAnimatedVisibilityScope.current
     val shared = LocalSharedTransitionScope.current
-    val moving = page != null && (page.transition.currentState != EnterExitState.Visible ||
-        page.transition.targetState != EnterExitState.Visible || shared?.isTransitionActive == true)
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { gallery.items[it].key.token }) { index ->
-                val entry = gallery.items[index]
-                val file = entry.file
-                val selected = entry.key == gallery.current
-                val thumb = gallery.thumbnails.painters[entry.key]
-                val travel = if (shared == null || page == null || !selected) Modifier else with(shared) {
-                    Modifier.sharedElement(
-                        sharedContentState = rememberSharedContentState(entry.key.token),
-                        animatedVisibilityScope = page,
-                        boundsTransform = GlesMotion.sharedBoundsTransform,
-                        clipInOverlayDuringTransition = OverlayClip(RectangleShape),
-                        zIndexInOverlay = 32f,
+    val isExiting = page?.transition?.targetState == EnterExitState.PostExit
+    val lockedExitDirection = remember(gallery) { mutableIntStateOf(0) }
+    SideEffect {
+        if (!isExiting) {
+            lockedExitDirection.intValue = gallery.exitDirection
+        }
+    }
+    val effectiveExitDir = lockedExitDirection.intValue
+    val canShareReturn = effectiveExitDir == 0
+    val flyOutProgress by (if (page != null && effectiveExitDir != 0) {
+        page.transition.animateFloat(
+            transitionSpec = {
+                tween(
+                    durationMillis = GlesMotion.SecondaryExitMillis,
+                    easing = GlesMotion.EmphasizedAccelerate,
+                )
+            },
+            label = "mediaDirectionalExit",
+        ) { state -> if (state == EnterExitState.PostExit) 1f else 0f }
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    })
+    // Only track the page's own enter/exit transition so paging never drops AsyncImage alpha to 0.
+    val moving = page != null && (
+        page.transition.currentState != EnterExitState.Visible ||
+            page.transition.targetState != EnterExitState.Visible
+        )
+
+    fun downloadCurrent(file: MessageFile) {
+        if (!file.downloadable) {
+            Toast.makeText(context, "文件地址不可用", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            val filename = file.name.ifBlank { "brandy_file" }.replace(Regex("[\\\\/\\u0000-\\u001F]"), "_")
+            val request = DownloadManager.Request(Uri.parse(file.url)).setTitle(filename)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+            (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        }.onSuccess {
+            Toast.makeText(context, "已加入系统下载", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(context, "下载失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openExternal(file: MessageFile) {
+        if (!file.downloadable) return
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(file.url))) }
+            .onFailure { Toast.makeText(context, "没有可打开此文件的应用", Toast.LENGTH_SHORT).show() }
+    }
+
+    UnifiedPreviewStage(
+        backgroundColor = stageBg,
+        onBack = onBack,
+        topBarModifier = Modifier.graphicsLayer {
+            if (effectiveExitDir != 0 && flyOutProgress > 0f) {
+                alpha = (1f - flyOutProgress * 2f).coerceIn(0f, 1f)
+            }
+        },
+        capsuleActions = {
+            IconButton(
+                shapes = IconButtonDefaults.shapes(),
+                onClick = { downloadCurrent(current.file) },
+                enabled = current.file.downloadable,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(BrandyIcons.Download, "下载到设备", modifier = Modifier.size(20.dp))
+            }
+            IconButton(
+                shapes = IconButtonDefaults.shapes(),
+                onClick = { showActions = true },
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(BrandyIcons.MoreVert, "文件详情与操作", modifier = Modifier.size(20.dp))
+            }
+        },
+    ) {
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (effectiveExitDir != 0 && flyOutProgress > 0f) {
+                        translationY = effectiveExitDir * size.height * 0.58f * flyOutProgress
+                        val scale = 1f - 0.24f * flyOutProgress
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = (1f - flyOutProgress * 1.15f).coerceIn(0f, 1f)
+                    }
+                },
+            key = { gallery.items[it].key.token },
+        ) { index ->
+            val entry = gallery.items[index]
+            val file = entry.file
+            val selected = entry.key == gallery.current
+            val thumb = gallery.thumbnails.painters[entry.key]
+            val fileType = remember(file.name) { previewType(file.name) }
+            // Do not attach/detach sharedElement while paging across items, which re-layers the image and flashes.
+            val attachShared = shared != null && page != null && selected && canShareReturn &&
+                (!gallery.hasPaged || isExiting)
+            val travel = if (!attachShared) Modifier else with(shared) {
+                Modifier.sharedElement(
+                    sharedContentState = rememberSharedContentState(entry.key.token),
+                    animatedVisibilityScope = page,
+                    boundsTransform = GlesMotion.sharedBoundsTransform,
+                    clipInOverlayDuringTransition = OverlayClip(RectangleShape),
+                    zIndexInOverlay = 32f,
+                )
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    entry.key.message in gallery.unavailable -> Text(
+                        "消息已撤回或不可用",
+                        color = if (fileType.isVisualMedia) Color.White else MaterialTheme.colorScheme.onBackground,
+                    )
+                    !file.downloadable -> FileDetails(file, travel, failed = false)
+                    else -> UnifiedFilePreview(
+                        name = file.name,
+                        size = file.size,
+                        detail = formatFileSize(file.size),
+                        source = UnifiedPreviewSource.Remote(file.url, container.api.http),
+                        onClose = onBack,
+                        onPrimaryAction = { downloadCurrent(file) },
+                        isActive = selected,
+                        moving = moving,
+                        travelModifier = travel,
+                        poster = thumb,
                     )
                 }
-                var failed by remember(file.url) { mutableStateOf(false) }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    when {
-                        entry.key.message in gallery.unavailable -> Text("消息已撤回或不可用")
-                        !file.visual || !file.downloadable || failed -> FileDetails(file, travel, failed)
-                        file.fileType == "video" -> {
-                            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 58.dp, bottom = 12.dp)) {
-                                Box(Modifier.fillMaxSize().padding(bottom = 48.dp), contentAlignment = Alignment.Center) {
-                                    if (thumb != null) {
-                                        Image(thumb, file.name, travel.aspectRatio(thumb.ratio()), contentScale = ContentScale.Crop)
-                                    } else {
-                                        AsyncImage(file.url, file.name, travel.fillMaxSize(), contentScale = ContentScale.Fit)
-                                    }
-                                }
-                                if (selected && !moving) {
-                                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        PlayerPreview(Uri.parse(file.url), video = true, fail = { failed = true }, fullScreen = true)
-                                    }
-                                }
-                            }
-                        }
-                        else -> ZoomableMedia(file, thumb, travel, moving, onError = { failed = true })
-                    }
-                }
-            }
-            Row(Modifier.statusBarsPadding().fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(BrandyIcons.ArrowBack, "返回", tint = Color.White) }
-                Text(current.file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall)
-                Text("${pager.currentPage + 1} / ${gallery.items.size}", Modifier.padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.labelLarge)
             }
         }
     }
-}
 
-private fun Painter.ratio(): Float {
-    val size = intrinsicSize
-    return if (size.isSpecified && size.height > 0f && size.width > 0f) size.width / size.height else 1f
-}
-
-@Composable
-private fun ZoomableMedia(file: MessageFile, thumb: Painter?, travel: Modifier, moving: Boolean, onError: () -> Unit) {
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
-    var bounds by remember { mutableStateOf(IntSize.Zero) }
-    fun applyZoom(center: Offset, scale: Float, movement: Offset) {
-        val previous = zoom
-        zoom = (zoom * scale).coerceIn(1f, 5f)
-        val x = bounds.width * (zoom - 1f) / 2f
-        val y = bounds.height * (zoom - 1f) / 2f
-        val pivot = if (center.isSpecified) center - bounds.toSize().center else Offset.Zero
-        val shifted = pivot + (pan - pivot) * (zoom / previous) + movement
-        pan = Offset(shifted.x.coerceIn(-x, x), shifted.y.coerceIn(-y, y))
-    }
-    val transform = rememberTransformableState { center, scale, movement, _ ->
-        applyZoom(center, scale, movement)
-    }
-    Box(Modifier.fillMaxSize().onSizeChanged { bounds = it }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = {
-                    applyZoom(it, if (zoom > 1f) 1f / zoom else 2.5f, Offset.Zero)
-                })
+    if (showActions) {
+        val file = current.file
+        val alreadySaved = file.cosKey.isNotBlank() && file.cosKey in savedToDrive
+        FloatingBottomSheet(onDismissRequest = { showActions = false }, sheetState = rememberFloatingBottomSheetState()) {
+            var checkedSaved by remember(file.cosKey) { mutableStateOf(alreadySaved) }
+            LaunchedEffect(file.cosKey) {
+                if (file.cosKey.startsWith("chat/") && !checkedSaved) {
+                    try {
+                        if (container.service.checkChatTransfer(file.cosKey)) {
+                            checkedSaved = true
+                            savedToDrive = savedToDrive + file.cosKey
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep the action available if status check fails.
+                    }
+                }
             }
-            .transformable(state = transform, canPan = { zoom > 1f })
-            .graphicsLayer {
-                scaleX = zoom
-                scaleY = zoom
-                translationX = pan.x
-                translationY = pan.y
-            }, contentAlignment = Alignment.Center) {
-        // Keep the decoded thumbnail in the shared layer until the bounds stop changing.
-        // The full-resolution request can finish at any time without replacing it mid-flight.
-        val frame = if (thumb == null) travel.fillMaxSize() else travel.aspectRatio(thumb.ratio())
-        Box(frame) {
-            AsyncImage(model = file.url, contentDescription = file.name,
-                contentScale = if (thumb == null) ContentScale.Fit else ContentScale.Crop,
-                placeholder = thumb, onError = { onError() },
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (moving && thumb != null) 0f else 1f })
-            if (moving && thumb != null) Image(thumb, file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = handleTopInset, bottom = 16.dp),
+            ) {
+                Text(file.name.ifBlank { "文件" }, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    buildList {
+                        add(
+                            when (previewType(file.name)) {
+                                PreviewType.Image, PreviewType.Svg -> "图片"
+                                PreviewType.Video -> "视频"
+                                PreviewType.Audio -> "音频"
+                                PreviewType.Pdf -> "PDF"
+                                PreviewType.Html -> "HTML"
+                                PreviewType.Markdown -> "Markdown"
+                                PreviewType.Csv -> "表格"
+                                PreviewType.Code -> "代码"
+                                PreviewType.Text -> "文本"
+                                PreviewType.Other -> "文件"
+                            },
+                        )
+                        if (file.size > 0L) add(formatFileSize(file.size))
+                    }.joinToString(" · "),
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (file.downloadable) {
+                    SheetAction(BrandyIcons.Download, "下载到设备") {
+                        showActions = false
+                        downloadCurrent(file)
+                    }
+                    SheetAction(BrandyIcons.OpenInNew, "用其他应用打开") {
+                        showActions = false
+                        openExternal(file)
+                    }
+                    SheetAction(BrandyIcons.Copy, "复制链接") {
+                        showActions = false
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("文件链接", file.url)))
+                            Toast.makeText(context, "已复制链接", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                if (file.cosKey.startsWith("chat/")) {
+                    SheetAction(BrandyIcons.CloudUpload, if (checkedSaved) "已转存至云盘" else "转存至云盘") {
+                        showActions = false
+                        if (!checkedSaved) {
+                            scope.launch {
+                                val result = runCatching {
+                                    container.service.saveChatFileToDisk(file.cosKey, file.name, file.size)
+                                }
+                                result.onSuccess {
+                                    savedToDrive = savedToDrive + file.cosKey
+                                    Toast.makeText(context, "已转存至云盘", Toast.LENGTH_SHORT).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "转存失败", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }
+                if (file.fileType == "image" && file.downloadable) {
+                    SheetAction(BrandyIcons.Emoji, "添加到表情包") {
+                        showActions = false
+                        scope.launch {
+                            runCatching { container.service.addSticker(file.url) }
+                                .onSuccess { Toast.makeText(context, "已添加到表情包", Toast.LENGTH_SHORT).show() }
+                                .onFailure { err -> Toast.makeText(context, err.message ?: "添加表情失败", Toast.LENGTH_SHORT).show() }
+                        }
+                    }
+                }
+            }
         }
     }
 }

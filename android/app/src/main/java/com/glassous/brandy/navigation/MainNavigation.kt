@@ -265,7 +265,13 @@ private fun MainPagerScreen(
                     onTransfer = { hostState.open(BrandyRoute.DriveTransfer, BrandyOrigins.DriveTransfer) },
                     onPicker = { op, id -> hostState.open(BrandyRoute.DrivePicker(op, id), null) },
                 )
-                3 -> com.glassous.brandy.feature.transfer.TransferPage(container, pagerState.currentPage == 3, bottomInset)
+                3 -> com.glassous.brandy.feature.transfer.TransferPage(
+                    container = container,
+                    visible = pagerState.currentPage == 3,
+                    bottomPadding = bottomInset,
+                    onOpenHistory = { hostState.open(BrandyRoute.TransferHistory, BrandyOrigins.TransferHistory) },
+                    onPreview = { file -> hostState.open(BrandyRoute.TransferPreview(file), null) },
+                )
                 4 -> MeScreen(
                     container = container,
                     bottomPadding = bottomInset,
@@ -318,7 +324,7 @@ private fun BrandySecondaryDestination(
             onOpenFriend = { hostState.push(BrandyRoute.Friend(it), BrandyOrigins.friend(it)) },
         )
 
-        is BrandyRoute.Media -> com.glassous.brandy.feature.chat.MediaPreview(route.gallery, pop)
+        is BrandyRoute.Media -> com.glassous.brandy.feature.chat.MediaPreview(route.gallery, container, pop)
 
         is BrandyRoute.Chat -> ChatOverlayHost {
             CompositionLocalProvider(LocalChatThumbnails provides remember { ChatThumbnails() }) {
@@ -414,6 +420,12 @@ private fun BrandySecondaryDestination(
         BrandyRoute.DriveShares -> DriveSharesScreen(container, onBack = pop)
         BrandyRoute.DriveOffline -> DriveOfflineScreen(container, onBack = pop)
         BrandyRoute.DriveTransfer -> DriveTransferScreen(container, onBack = pop)
+        BrandyRoute.TransferHistory -> com.glassous.brandy.feature.transfer.TransferHistoryScreen(
+            container = container,
+            onBack = pop,
+            onPreview = { file -> hostState.push(BrandyRoute.TransferPreview(file), null) },
+        )
+        is BrandyRoute.TransferPreview -> com.glassous.brandy.feature.transfer.TransferFilePreviewScreen(route.file, pop)
         is BrandyRoute.DrivePicker -> DrivePickerScreen(container, route.operation, route.itemId, onBack = pop)
 
         BrandyRoute.MeEdit -> MeEditScreen(container, onBack = pop)

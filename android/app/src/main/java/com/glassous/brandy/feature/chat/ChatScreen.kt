@@ -106,6 +106,8 @@ import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.FormTextField
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.SheetAction
+import com.glassous.brandy.ui.components.markdown.MarkdownText
+import com.glassous.brandy.ui.components.markdown.looksLikeMarkdownOrMath
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.formatMessageTime
 import com.glassous.brandy.ui.icons.BrandyIcons
@@ -535,27 +537,44 @@ fun ChatScreen(
 
     val errorRows = if (vm.error == null) 0 else 1
     val latestIndex = orderedMessages.lastIndex + errorRows
-    LaunchedEffect(preview, preview?.current, orderedMessages, errorRows) {
+    LaunchedEffect(preview, preview?.current, orderedMessages, errorRows, listState, listTop) {
         if (preview == null || preview.closed) return@LaunchedEffect
         val available = orderedMessages.filterNot { it.recalled }.mapTo(hashSetOf()) { it.localId }
         preview.unavailable = preview.items.map { it.key.message }.filterNot { it in available }.toSet()
-        // Keep the tapped thumbnail still during entry, even when it is partially visible.
-        if (!preview.hasPaged) return@LaunchedEffect
         val id = preview.current
-        val index = orderedMessages.indexOfFirst { it.localId == id.message && !it.recalled }
-        if (index < 0) return@LaunchedEffect
-        if (listState.layoutInfo.visibleItemsInfo.none { it.key == id.message }) {
-            listState.scrollToItem(index + errorRows)
+        val msgIndex = orderedMessages.indexOfFirst { it.localId == id.message && !it.recalled }
+        if (msgIndex < 0) {
+            preview.exitDirection = -1
+            return@LaunchedEffect
         }
-        // A bundle can be taller than the viewport. Align the selected attachment, not its first row.
-        val rect = snapshotFlow { preview.targetBounds }.filterNotNull().first { it.first == id }.second
-        withFrameNanos { }
-        val actual = preview.targetBounds?.takeIf { it.first == id }?.second ?: rect
-        val layout = listState.layoutInfo
-        val top = listTop + layout.beforeContentPadding
-        val bottom = listTop + layout.viewportSize.height - layout.afterContentPadding
-        if (actual.top < top || actual.bottom > bottom) {
-            listState.scrollBy(actual.center.y - (top + bottom) / 2f)
+        val itemIndex = msgIndex + errorRows
+        snapshotFlow {
+            Triple(
+                listState.layoutInfo.visibleItemsInfo.map { it.index to it.key },
+                listState.layoutInfo.beforeContentPadding to listState.layoutInfo.afterContentPadding,
+                preview.targetBounds,
+            )
+        }.collect { (visible, paddings, bounds) ->
+            val match = visible.firstOrNull { it.second == id.message }
+            val viewportTop = listTop + paddings.first
+            val viewportBottom = listTop + listState.layoutInfo.viewportSize.height - paddings.second
+            preview.exitDirection = when {
+                match == null -> {
+                    val first = visible.firstOrNull()?.first ?: itemIndex
+                    if (itemIndex < first) -1 else 1
+                }
+                bounds != null && bounds.first == id -> {
+                    val rect = bounds.second
+                    when {
+                        rect.bottom < viewportTop -> -1
+                        rect.top > viewportBottom -> 1
+                        else -> 0
+                    }
+                }
+                !preview.hasPaged -> 0
+                id.index >= 4 -> 1
+                else -> 0
+            }
         }
     }
     LaunchedEffect(orderedMessages.lastOrNull()?.localId) {
@@ -896,7 +915,7 @@ private fun MessageItem(
                     Text(item.senderName.ifBlank { "成员" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 }
                 if (isSticker) {
-                    Column(modifier = Modifier.chatPress({}) { onLongClick(it, null) }) {
+                    Column(modifier = Modifier.chatPress({}, { onLongClick(it, null) }, liftBackground = false)) {
                         if (item.quoteContent.isNotBlank()) QuoteBlock(item)
                         if (body.url.isNotBlank()) {
                             AsyncImage(
@@ -914,7 +933,7 @@ private fun MessageItem(
                     Surface(
                         shape = if (own) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
                         color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.chatPress({ if (body.url.isNotBlank()) onOpenUrl(body.url) }) { onLongClick(it, null) },
+                        modifier = Modifier.chatPress({ if (body.url.isNotBlank()) onOpenUrl(body.url) }, { onLongClick(it, null) }, liftBackground = false),
                     ) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             if (item.quoteContent.isNotBlank()) QuoteBlock(item)
@@ -927,7 +946,19 @@ private fun MessageItem(
                                 "bundle" -> FileCard(BrandyIcons.FileText, "文件合集", "暂无可用文件")
                                 "game" -> GameCard(body, own, onOpenGame)
                                 "unsupported" -> Text("暂不支持的消息类型", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                else -> Text(body.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                                else -> {
+                                    val useMarkdown = remember(body.text) { looksLikeMarkdownOrMath(body.text) }
+                                    if (useMarkdown) {
+                                        MarkdownText(
+                                            text = body.text,
+                                            textStyle = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            compact = true,
+                                        )
+                                    } else {
+                                        Text(body.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1036,18 +1067,25 @@ private fun AttachmentList(
     onHold: (ChatAnchor, Int?) -> Unit,
 ) {
     var expanded by rememberSaveable(item.localId) { mutableStateOf(false) }
-    val selected = gallery?.current?.takeIf { it.message == item.localId }
-    LaunchedEffect(selected) {
-        if (selected != null && selected.index >= 4) expanded = true
-    }
     Column(
         horizontalAlignment = if (own) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (body.bundleText.isNotBlank()) {
-            Surface(Modifier.chatPress({}) { onHold(it, null) }, shape = RoundedCornerShape(16.dp),
+            Surface(Modifier.chatPress({}, { onHold(it, null) }, liftBackground = false), shape = RoundedCornerShape(16.dp),
                 color = if (own) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(body.bundleText, Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                val useMarkdown = remember(body.bundleText) { looksLikeMarkdownOrMath(body.bundleText) }
+                if (useMarkdown) {
+                    MarkdownText(
+                        text = body.bundleText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        compact = true,
+                    )
+                } else {
+                    Text(body.bundleText, Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                }
             }
         }
         files.take(if (expanded) files.size else 4).forEachIndexed { index, file ->

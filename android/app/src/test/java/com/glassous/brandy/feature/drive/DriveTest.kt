@@ -3,9 +3,14 @@ package com.glassous.brandy.feature.drive
 import com.glassous.brandy.data.model.DiskItemDto
 import com.glassous.brandy.ui.components.PreviewType
 import com.glassous.brandy.ui.components.TEXT_PREVIEW_LIMIT
+import com.glassous.brandy.ui.components.preview.parseDelimitedTable
+import com.glassous.brandy.ui.components.preview.prettyPrintJson
 import com.glassous.brandy.ui.components.previewType
 import com.glassous.brandy.ui.components.readTextPreview
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -30,14 +35,33 @@ class DriveTest {
         assertTrue(driveItems(files, "missing", DriveSort.Recent).isEmpty())
     }
 
-    @Test fun previewTypeUsesLastExtension() {
+    @Test fun previewTypeUsesLastExtensionAndCoversRichFormats() {
         assertEquals(PreviewType.Image, previewType("照片.JpG"))
+        assertEquals(PreviewType.Svg, previewType("logo.svg"))
         assertEquals(PreviewType.Video, previewType("视频.mp4"))
         assertEquals(PreviewType.Audio, previewType("录音.m4a"))
         assertEquals(PreviewType.Pdf, previewType("说明.PDF"))
-        assertEquals(PreviewType.Text, previewType("data.backup.JSON"))
+        assertEquals(PreviewType.Html, previewType("index.html"))
+        assertEquals(PreviewType.Markdown, previewType("README.md"))
+        assertEquals(PreviewType.Csv, previewType("table.csv"))
+        assertEquals(PreviewType.Csv, previewType("table.tsv"))
+        assertEquals(PreviewType.Code, previewType("data.backup.JSON"))
+        assertEquals(PreviewType.Code, previewType("Main.kt"))
+        assertEquals(PreviewType.Text, previewType("notes.txt"))
+        assertEquals(PreviewType.Text, previewType("Dockerfile"))
         assertEquals(PreviewType.Other, previewType("image.jpg.zip"))
         assertEquals(PreviewType.Other, previewType("pdf"))
+    }
+
+    @Test fun parsesCsvAndPrettyPrintsJson() {
+        val rows = parseDelimitedTable("name,note\n\"Alice, A\",\"He said \"\"hi\"\"\"\nBob,ok", ',')
+        assertEquals(3, rows.size)
+        assertEquals(listOf("Alice, A", "He said \"hi\""), rows[1])
+        assertEquals(listOf("Bob", "ok"), rows[2])
+
+        val pretty = prettyPrintJson("""{"a":1,"b":[2,3]}""")
+        assertTrue(pretty.contains("\n"))
+        assertTrue(pretty.contains("\"a\": 1"))
     }
 
     @Test fun textPreviewReadsOnlyOneBytePastLimit() {
@@ -46,7 +70,7 @@ class DriveTest {
         val prefix = "a".repeat(TEXT_PREVIEW_LIMIT)
         assertEquals(prefix, readTextPreview(prefix.byteInputStream()))
         val input = (prefix + "more").byteInputStream()
-        assertEquals(prefix + "\n… 仅展示前 256 KiB", readTextPreview(input))
+        assertEquals(prefix + "\n… 仅展示前 512 KiB", readTextPreview(input))
         assertEquals(3, input.available())
     }
 

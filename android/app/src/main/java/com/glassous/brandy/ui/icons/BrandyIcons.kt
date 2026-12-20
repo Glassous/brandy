@@ -57,6 +57,23 @@ object BrandyIcons {
         }
     }
 
+    val Backspace: ImageVector by lazy {
+        brandyIcon("Backspace", autoMirror = true) {
+            stroke {
+                moveTo(9.2f, 6.2f)
+                lineTo(18.6f, 6.2f)
+                quadTo(20.6f, 6.2f, 20.6f, 8.2f)
+                lineTo(20.6f, 15.8f)
+                quadTo(20.6f, 17.8f, 18.6f, 17.8f)
+                lineTo(9.2f, 17.8f)
+                lineTo(3.6f, 12f)
+                close()
+            }
+            line(11.8f, 9.6f, 16.4f, 14.4f)
+            line(16.4f, 9.6f, 11.8f, 14.4f)
+        }
+    }
+
     val Close: ImageVector by lazy {
         brandyIcon("Close") {
             line(6.5f, 6.5f, 17.5f, 17.5f)
@@ -89,6 +106,16 @@ object BrandyIcons {
                 moveTo(19.2f, 5.8f)
                 lineTo(19.2f, 11.2f)
                 lineTo(14.2f, 11.2f)
+            }
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        brandyIcon("Check") {
+            stroke {
+                moveTo(5.2f, 12.6f)
+                lineTo(9.8f, 17.2f)
+                lineTo(18.8f, 7.2f)
             }
         }
     }

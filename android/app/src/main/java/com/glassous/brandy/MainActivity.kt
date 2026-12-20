@@ -42,6 +42,8 @@ import com.glassous.brandy.feature.auth.AuthScreen
 import com.glassous.brandy.navigation.MainNavigation
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.PrimaryActionButton
+import com.glassous.brandy.ui.components.LiquidGlassGuard
+import com.glassous.brandy.ui.components.LocalLiquidGlassGuard
 import com.glassous.brandy.ui.components.clearFocusOnTapOutside
 import com.glassous.brandy.ui.theme.BrandyTheme
 import com.glassous.glescompose.dialog.LiquidGlassDialogHost
@@ -125,6 +127,14 @@ private fun BrandyRoot(
     val container = (LocalContext.current.applicationContext as BrandyApplication).container
     val themeMode by container.prefs.themeMode.collectAsStateWithLifecycle()
     val liquidGlassEnabled by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val glassSuppressedCount = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val glassGuard = remember {
+        LiquidGlassGuard(
+            acquire = { glassSuppressedCount.intValue++ },
+            release = { glassSuppressedCount.intValue = (glassSuppressedCount.intValue - 1).coerceAtLeast(0) },
+        )
+    }
+    val effectiveLiquidGlass = liquidGlassEnabled && glassSuppressedCount.intValue == 0
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val sheetHostState = rememberFloatingBottomSheetHostState()
     val dialogHostState = rememberLiquidGlassDialogHostState()
@@ -135,18 +145,19 @@ private fun BrandyRoot(
     BrandyTheme(darkTheme = dark) {
         SideEffect { onDarkChange(dark) }
         CompositionLocalProvider(
-            LocalLiquidGlassEnabled provides liquidGlassEnabled,
+            LocalLiquidGlassEnabled provides effectiveLiquidGlass,
+            LocalLiquidGlassGuard provides glassGuard,
             LocalFloatingBottomSheetHost provides sheetHostState,
             LocalLiquidGlassDialogHost provides dialogHostState,
             LocalTopContentInset provides statusTop,
             LocalBottomContentInset provides bottomInset,
         ) {
             Box(Modifier.fillMaxSize().clearFocusOnTapOutside()) {
-                // 根内容录制到 rootBackdrop，供 FloatingBottomSheetHost 采样；FloatingBottomSheetHost 位于录制层外，避免 RenderNode 自引用循环。
+                // 根内容录制到 rootBackdrop，供 FloatingBottomSheetHost 采样；HTML/SVG WebView 预览期关闭录制避免爆闪。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(rootBackdrop),
+                        .then(if (effectiveLiquidGlass) Modifier.layerBackdrop(rootBackdrop) else Modifier),
                 ) {
                     val state by container.session.state.collectAsStateWithLifecycle()
                     when (val current = state) {
@@ -160,7 +171,7 @@ private fun BrandyRoot(
                         )
                     }
                 }
-                CompositionLocalProvider(LocalRootBackdrop provides rootBackdrop) {
+                CompositionLocalProvider(LocalRootBackdrop provides if (effectiveLiquidGlass) rootBackdrop else null) {
                     FloatingBottomSheetHost(
                         hostState = sheetHostState,
                         modifier = Modifier.fillMaxSize(),
