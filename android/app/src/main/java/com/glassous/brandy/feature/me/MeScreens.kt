@@ -406,8 +406,15 @@ fun MeVipScreen(container: AppContainer, onBack: () -> Unit) {
 
 @Composable
 fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
+    val context = LocalContext.current
     val mode by container.prefs.themeMode.collectAsStateWithLifecycle()
     val liquidGlass by container.prefs.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val autoFloat by container.prefs.autoFloatOnBack.collectAsStateWithLifecycle()
+    val largeThresholdMb by container.prefs.largeFileThresholdMb.collectAsStateWithLifecycle()
+    val liveUpdateChip by container.prefs.liveUpdateMediaChipEnabled.collectAsStateWithLifecycle()
+    val videoBgAudio by container.prefs.videoBackgroundAudioEnabled.collectAsStateWithLifecycle()
+    var cacheBytes by remember { mutableStateOf(container.previewProgress.totalCacheBytes()) }
+
     val options = remember {
         listOf(
             "system" to "跟随系统",
@@ -415,9 +422,22 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
             "dark" to "深色",
         )
     }
+    val thresholdOptions = remember {
+        listOf(
+            10 to "10 MB",
+            20 to "20 MB",
+            50 to "50 MB",
+            0 to "关闭",
+        )
+    }
     val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
     val segBackdrop = rememberSolidColorBackdrop(cardColor)
-    DetailPage(title = "外观", onBack = onBack) { padding ->
+    val liveSupported = remember { com.glassous.brandy.feature.preview.media.BrandyMediaNotificationManager.isLiveUpdatePlatformSupported() }
+    val liveGranted = remember(liveUpdateChip) {
+        com.glassous.brandy.feature.preview.media.BrandyMediaNotificationManager.canPostLiveUpdates(context)
+    }
+
+    DetailPage(title = "外观与预览", onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Text("主题", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -430,7 +450,7 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 SettingRow(
                     BrandyIcons.Palette,
@@ -443,7 +463,80 @@ fun MeAppearanceScreen(container: AppContainer, onBack: () -> Unit) {
                     },
                 )
             }
-            Spacer(Modifier.height(24.dp))
+
+            Spacer(Modifier.height(20.dp))
+            Text("预览与播放", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column {
+                    SettingRow(
+                        BrandyIcons.SouthWest,
+                        "音视频返回收进悬浮窗",
+                        subtitle = "仅音频、视频持续播放时收起为可操控与关闭的悬浮窗",
+                        trailing = {
+                            LiquidGlassSwitch(
+                                checked = autoFloat,
+                                onCheckedChange = { container.prefs.setAutoFloatOnBack(it) },
+                            )
+                        },
+                    )
+                    SettingRow(
+                        BrandyIcons.Headphones,
+                        "视频退后台继续播放音频",
+                        subtitle = "退后台隐藏悬浮窗，通过媒体通知与实况胶囊继续收听",
+                        trailing = {
+                            LiquidGlassSwitch(
+                                checked = videoBgAudio,
+                                onCheckedChange = { container.prefs.setVideoBackgroundAudioEnabled(it) },
+                            )
+                        },
+                    )
+                    if (liveSupported) {
+                        SettingRow(
+                            BrandyIcons.BellActive,
+                            "Android 16 实况通知胶囊",
+                            subtitle = if (liveGranted) "已在状态栏展示后台实时播放进度（灵动岛效果）" else "需在系统设置中开启“实时更新”权限",
+                            onClick = if (!liveGranted) {
+                                {
+                                    runCatching {
+                                        context.startActivity(
+                                            com.glassous.brandy.feature.preview.media.BrandyMediaNotificationManager.openLiveUpdateSettingsIntent(context),
+                                        )
+                                    }
+                                }
+                            } else null,
+                            trailing = {
+                                LiquidGlassSwitch(
+                                    checked = liveUpdateChip,
+                                    onCheckedChange = { container.prefs.setLiveUpdateMediaChipEnabled(it) },
+                                )
+                            },
+                        )
+                    }
+                    SettingRow(
+                        BrandyIcons.Trash,
+                        "清理预览与打开缓存",
+                        subtitle = "当前已占用 ${formatFileSize(cacheBytes).ifBlank { "0 B" }}（上限 300 MB 自动回收）",
+                        onClick = {
+                            container.previewProgress.clearAllCaches()
+                            cacheBytes = container.previewProgress.totalCacheBytes()
+                        },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Text("大文件预览确认阈值", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Surface(shape = RoundedCornerShape(18.dp), color = cardColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPageContentBackdrop provides segBackdrop) {
+                    LiquidGlassSegmentedControl(
+                        options = thresholdOptions,
+                        selected = largeThresholdMb,
+                        onSelect = { container.prefs.setLargeFileThresholdMb(it) },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(28.dp))
         }
     }
 }

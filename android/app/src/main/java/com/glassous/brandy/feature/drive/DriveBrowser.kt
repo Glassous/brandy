@@ -58,6 +58,9 @@ else when (previewType(item.name)) {
     PreviewType.Video -> BrandyIcons.Video
     PreviewType.Audio -> BrandyIcons.Audio
     PreviewType.Pdf -> BrandyIcons.Pdf
+    PreviewType.Archive -> BrandyIcons.FolderFilled
+    PreviewType.Docx, PreviewType.Xlsx, PreviewType.Pptx, PreviewType.Epub,
+    PreviewType.Font, PreviewType.Calendar, PreviewType.Contact, PreviewType.Lyrics,
     PreviewType.Html, PreviewType.Markdown, PreviewType.Csv, PreviewType.Code, PreviewType.Text -> BrandyIcons.FileText
     PreviewType.Other -> BrandyIcons.File
 }

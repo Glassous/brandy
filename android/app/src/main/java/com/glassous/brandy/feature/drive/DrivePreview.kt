@@ -2,6 +2,7 @@ package com.glassous.brandy.feature.drive
 
 import androidx.compose.runtime.Composable
 import com.glassous.brandy.data.model.DiskItemDto
+import com.glassous.brandy.feature.preview.media.MediaQueueEntry
 import com.glassous.brandy.ui.components.preview.UNIFIED_PDF_LIMIT
 import com.glassous.brandy.ui.components.preview.UnifiedFilePreview
 import com.glassous.brandy.ui.components.preview.UnifiedPreviewSource
@@ -20,6 +21,10 @@ internal fun DrivePreview(
     http: OkHttpClient,
     onClose: () -> Unit,
     onDownload: () -> Unit,
+    onOpenWithDefaultApp: () -> Unit,
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
+    onMinimizeToFloat: (() -> Unit)? = null,
+    mediaQueue: List<MediaQueueEntry>? = null,
 ) {
     UnifiedFilePreview(
         name = item.name,
@@ -28,5 +33,9 @@ internal fun DrivePreview(
         source = UnifiedPreviewSource.Remote(item.url, http),
         onClose = onClose,
         onPrimaryAction = onDownload,
+        onOpenWithDefaultApp = onOpenWithDefaultApp,
+        onChromeVisibilityChanged = onChromeVisibilityChanged,
+        onMinimizeToFloat = onMinimizeToFloat,
+        mediaQueue = mediaQueue,
     )
 }

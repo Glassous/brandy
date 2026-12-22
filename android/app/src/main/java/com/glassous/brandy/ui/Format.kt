@@ -76,9 +76,9 @@ internal fun inferFileType(name: String, declared: String): String {
     if (type == "image" || type == "video" || type == "audio" || type == "file") return type
     val ext = name.substringAfterLast('.', "").lowercase()
     return when {
-        ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg") -> "image"
-        ext in setOf("mp4", "mov", "mkv", "webm", "avi", "m4v", "3gp") -> "video"
-        ext in setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "amr") -> "audio"
+        ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "ico", "tif", "tiff", "dng", "svg") -> "image"
+        ext in setOf("mp4", "mov", "mkv", "webm", "avi", "m4v", "3gp", "ts", "m2ts", "mts", "flv", "f4v", "ogv", "m3u8", "mpd", "wmv", "mpg", "mpeg") -> "video"
+        ext in setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "amr", "opus", "wma", "alac", "aiff", "aif", "ape", "mka", "oga", "ac3", "eac3", "dts", "mid", "midi", "wv") -> "audio"
         else -> "file"
     }
 }

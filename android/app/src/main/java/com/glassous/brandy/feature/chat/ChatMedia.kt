@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
@@ -247,9 +248,19 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage = gallery.initial) { gallery.items.size }
+    val autoFloat by container.prefs.autoFloatOnBack.collectAsStateWithLifecycle()
+    val (_, launchExternal) = com.glassous.brandy.ui.components.preview.rememberExternalOpenLauncher()
+    val initialIndex = remember(gallery) {
+        gallery.items.indexOfFirst { it.key == gallery.current }.takeIf { it >= 0 } ?: gallery.initial
+    }
+    val pager = rememberPagerState(initialPage = initialIndex) { gallery.items.size }
     var showActions by remember { mutableStateOf(false) }
+    var showTopBar by remember { mutableStateOf(true) }
     var savedToDrive by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(gallery) {
+        gallery.closed = false
+        container.previewSession.setFullScreenActive()
+    }
     DisposableEffect(gallery) {
         onDispose { gallery.closed = true }
     }
@@ -261,10 +272,27 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
                 gallery.targetBounds = null
                 gallery.current = id
             }
+            showTopBar = true
         }
     }
     val current = gallery.items[pager.currentPage]
     val currentType = remember(current.file.name) { previewType(current.file.name) }
+    val audioQueue = remember(gallery) {
+        gallery.items.mapNotNull { item ->
+            val f = item.file
+            if (f.downloadable && previewType(f.name) == PreviewType.Audio) {
+                com.glassous.brandy.feature.preview.media.MediaQueueEntry(
+                    id = f.url,
+                    uri = Uri.parse(f.url),
+                    title = f.name,
+                    isVideo = false,
+                    size = f.size,
+                    subtitle = formatFileSize(f.size),
+                    ext = f.name.substringAfterLast('.', "").lowercase(),
+                )
+            } else null
+        }
+    }
     val stageBg = if (currentType.isVisualMedia) Color.Black else MaterialTheme.colorScheme.background
     val page = LocalSecondaryAnimatedVisibilityScope.current
     val shared = LocalSharedTransitionScope.current
@@ -290,11 +318,42 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
     } else {
         remember { mutableFloatStateOf(0f) }
     })
-    // Only track the page's own enter/exit transition so paging never drops AsyncImage alpha to 0.
     val moving = page != null && (
         page.transition.currentState != EnterExitState.Visible ||
             page.transition.targetState != EnterExitState.Visible
         )
+
+    fun minimizeAndBack() {
+        val file = current.file
+        if (file.downloadable && currentType.isMedia) {
+            container.previewSession.minimize(
+                com.glassous.brandy.feature.preview.floating.FloatingPreviewSession(
+                    id = file.url,
+                    name = file.name.ifBlank { "文件" },
+                    size = file.size,
+                    type = currentType,
+                    detail = formatFileSize(file.size),
+                    restoreRoute = com.glassous.brandy.navigation.BrandyRoute.Media(gallery),
+                    subtitleHint = com.glassous.brandy.ui.components.preview.previewTypeLabel(currentType),
+                ),
+                startExpanded = currentType == PreviewType.Video,
+            )
+        }
+        onBack()
+    }
+
+    fun handleBack() {
+        if (autoFloat && current.file.downloadable && currentType.isMedia) {
+            minimizeAndBack()
+        } else {
+            if (currentType.isMedia) container.media.stopAndClear()
+            onBack()
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = !showActions) {
+        handleBack()
+    }
 
     fun downloadCurrent(file: MessageFile) {
         if (!file.downloadable) {
@@ -314,21 +373,34 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
         }
     }
 
-    fun openExternal(file: MessageFile) {
+    fun openExternal(file: MessageFile, forceChooser: Boolean = false) {
         if (!file.downloadable) return
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(file.url))) }
-            .onFailure { Toast.makeText(context, "没有可打开此文件的应用", Toast.LENGTH_SHORT).show() }
+        launchExternal(
+            UnifiedPreviewSource.Remote(file.url, container.api.http),
+            file.name.ifBlank { "brandy_file" },
+            file.size,
+            forceChooser,
+        )
     }
 
     UnifiedPreviewStage(
         backgroundColor = stageBg,
-        onBack = onBack,
+        onBack = ::handleBack,
+        showTopBar = showTopBar,
         topBarModifier = Modifier.graphicsLayer {
             if (effectiveExitDir != 0 && flyOutProgress > 0f) {
                 alpha = (1f - flyOutProgress * 2f).coerceIn(0f, 1f)
             }
         },
         capsuleActions = {
+            IconButton(
+                shapes = IconButtonDefaults.shapes(),
+                onClick = { openExternal(current.file, forceChooser = false) },
+                enabled = current.file.downloadable,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(BrandyIcons.OpenInNew, "用默认应用打开", modifier = Modifier.size(20.dp))
+            }
             IconButton(
                 shapes = IconButtonDefaults.shapes(),
                 onClick = { downloadCurrent(current.file) },
@@ -367,7 +439,6 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
             val selected = entry.key == gallery.current
             val thumb = gallery.thumbnails.painters[entry.key]
             val fileType = remember(file.name) { previewType(file.name) }
-            // Do not attach/detach sharedElement while paging across items, which re-layers the image and flashes.
             val attachShared = shared != null && page != null && selected && canShareReturn &&
                 (!gallery.hasPaged || isExiting)
             val travel = if (!attachShared) Modifier else with(shared) {
@@ -391,8 +462,12 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
                         size = file.size,
                         detail = formatFileSize(file.size),
                         source = UnifiedPreviewSource.Remote(file.url, container.api.http),
-                        onClose = onBack,
+                        onClose = ::handleBack,
                         onPrimaryAction = { downloadCurrent(file) },
+                        onOpenWithDefaultApp = { openExternal(file, forceChooser = false) },
+                        onChromeVisibilityChanged = { if (selected) showTopBar = it },
+                        onMinimizeToFloat = ::minimizeAndBack,
+                        mediaQueue = if (fileType == PreviewType.Audio) audioQueue else null,
                         isActive = selected,
                         moving = moving,
                         travelModifier = travel,
@@ -431,20 +506,7 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
                 Text(file.name.ifBlank { "文件" }, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Text(
                     buildList {
-                        add(
-                            when (previewType(file.name)) {
-                                PreviewType.Image, PreviewType.Svg -> "图片"
-                                PreviewType.Video -> "视频"
-                                PreviewType.Audio -> "音频"
-                                PreviewType.Pdf -> "PDF"
-                                PreviewType.Html -> "HTML"
-                                PreviewType.Markdown -> "Markdown"
-                                PreviewType.Csv -> "表格"
-                                PreviewType.Code -> "代码"
-                                PreviewType.Text -> "文本"
-                                PreviewType.Other -> "文件"
-                            },
-                        )
+                        add(com.glassous.brandy.ui.components.preview.previewTypeLabel(previewType(file.name)))
                         if (file.size > 0L) add(formatFileSize(file.size))
                     }.joinToString(" · "),
                     Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -452,13 +514,23 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (file.downloadable) {
+                    SheetAction(BrandyIcons.OpenInNew, "用默认应用打开") {
+                        showActions = false
+                        openExternal(file, forceChooser = false)
+                    }
+                    SheetAction(BrandyIcons.Share, "选择其他应用打开") {
+                        showActions = false
+                        openExternal(file, forceChooser = true)
+                    }
+                    if (previewType(file.name).isMedia) {
+                        SheetAction(BrandyIcons.SouthWest, "收起为应用内悬浮窗") {
+                            showActions = false
+                            minimizeAndBack()
+                        }
+                    }
                     SheetAction(BrandyIcons.Download, "下载到设备") {
                         showActions = false
                         downloadCurrent(file)
-                    }
-                    SheetAction(BrandyIcons.OpenInNew, "用其他应用打开") {
-                        showActions = false
-                        openExternal(file)
                     }
                     SheetAction(BrandyIcons.Copy, "复制链接") {
                         showActions = false
@@ -495,6 +567,11 @@ internal fun MediaPreview(gallery: ChatGallery, container: AppContainer, onBack:
                                 .onFailure { err -> Toast.makeText(context, err.message ?: "添加表情失败", Toast.LENGTH_SHORT).show() }
                         }
                     }
+                }
+                SheetAction(BrandyIcons.Close, "退出并关闭预览") {
+                    showActions = false
+                    container.previewSession.dismissAndClose(stopMedia = true)
+                    onBack()
                 }
             }
         }

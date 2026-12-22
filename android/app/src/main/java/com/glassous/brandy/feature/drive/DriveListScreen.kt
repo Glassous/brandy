@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.glassous.brandy.AppContainer
 import com.glassous.brandy.CosUpload
@@ -729,16 +730,65 @@ fun DriveFileScreen(
     val vm = appViewModel(key = "drive-file-${initialItem.id}") { FileDetailViewModel(it, initialItem) }
     val item = vm.item
     val context = androidx.compose.ui.platform.LocalContext.current
+    val autoFloat by container.prefs.autoFloatOnBack.collectAsStateWithLifecycle()
+    val (_, launchExternal) = com.glassous.brandy.ui.components.preview.rememberExternalOpenLauncher()
     var renaming by remember { mutableStateOf(false) }
     var renameInput by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
     var choosingFriend by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
-    val stageBg = if (previewType(item.name).isVisualMedia) Color.Black else MaterialTheme.colorScheme.background
+    var showTopBar by remember { mutableStateOf(true) }
+    val fileType = remember(item.name) { previewType(item.name) }
+    val stageBg = if (fileType.isVisualMedia) Color.Black else MaterialTheme.colorScheme.background
+    val previewSource = remember(item.url) { com.glassous.brandy.ui.components.preview.UnifiedPreviewSource.Remote(item.url, container.api.http) }
+
+    LaunchedEffect(item.id) {
+        container.previewSession.setFullScreenActive()
+    }
+
+    fun minimizeAndBack() {
+        if (fileType.isMedia) {
+            container.previewSession.minimize(
+                com.glassous.brandy.feature.preview.floating.FloatingPreviewSession(
+                    id = item.url.ifBlank { item.id },
+                    name = item.name,
+                    size = item.size,
+                    type = fileType,
+                    detail = driveMetadata(item),
+                    restoreRoute = com.glassous.brandy.navigation.BrandyRoute.DriveFile(item),
+                    subtitleHint = com.glassous.brandy.ui.components.preview.previewTypeLabel(fileType),
+                ),
+                startExpanded = fileType == com.glassous.brandy.ui.components.PreviewType.Video,
+            )
+        }
+        onBack()
+    }
+
+    fun handleBack() {
+        if (autoFloat && fileType.isMedia) {
+            minimizeAndBack()
+        } else {
+            if (fileType.isMedia) container.media.stopAndClear()
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = !showActions && !renaming && !deleting && !choosingFriend) {
+        handleBack()
+    }
+
     UnifiedPreviewStage(
         backgroundColor = stageBg,
-        onBack = onBack,
+        onBack = ::handleBack,
+        showTopBar = showTopBar,
         capsuleActions = {
+            IconButton(
+                shapes = IconButtonDefaults.shapes(),
+                onClick = { launchExternal(previewSource, item.name, item.size, false) },
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(BrandyIcons.OpenInNew, "用默认应用打开", modifier = Modifier.size(20.dp))
+            }
             IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.download(context) }, modifier = Modifier.size(44.dp)) {
                 Icon(BrandyIcons.Download, "下载到设备", modifier = Modifier.size(20.dp))
             }
@@ -761,7 +811,15 @@ fun DriveFileScreen(
             }
         },
     ) {
-        DrivePreview(item, container.api.http, onClose = onBack, onDownload = { vm.download(context) })
+        DrivePreview(
+            item = item,
+            http = container.api.http,
+            onClose = ::handleBack,
+            onDownload = { vm.download(context) },
+            onOpenWithDefaultApp = { launchExternal(previewSource, item.name, item.size, false) },
+            onChromeVisibilityChanged = { showTopBar = it },
+            onMinimizeToFloat = ::minimizeAndBack,
+        )
     }
     if (showActions) {
         FloatingBottomSheet(onDismissRequest = { showActions = false }, sheetState = rememberFloatingBottomSheetState()) {
@@ -770,12 +828,30 @@ fun DriveFileScreen(
                 Text(item.name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Text(driveMetadata(item), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SheetAction(BrandyIcons.OpenInNew, "用其他应用打开") { showActions = false; vm.open(context) }
+                SheetAction(BrandyIcons.OpenInNew, "用默认应用打开") {
+                    showActions = false
+                    launchExternal(previewSource, item.name, item.size, false)
+                }
+                SheetAction(BrandyIcons.Share, "选择其他应用打开") {
+                    showActions = false
+                    launchExternal(previewSource, item.name, item.size, true)
+                }
+                if (fileType.isMedia) {
+                    SheetAction(BrandyIcons.SouthWest, "收起为应用内悬浮窗") {
+                        showActions = false
+                        minimizeAndBack()
+                    }
+                }
                 SheetAction(BrandyIcons.Edit, "重命名") { showActions = false; renameInput = item.name; renaming = true }
                 SheetAction(BrandyIcons.Copy, "复制分享链接") { showActions = false; vm.share() }
                 SheetAction(BrandyIcons.Send, "发送给好友") { showActions = false; choosingFriend = true }
                 SheetAction(BrandyIcons.FolderMove, "移动到…") { showActions = false; onPicker("move", item.id) }
                 SheetAction(BrandyIcons.FolderCopy, "复制到…") { showActions = false; onPicker("copy", item.id) }
+                SheetAction(BrandyIcons.Close, "退出并关闭预览") {
+                    showActions = false
+                    container.previewSession.dismissAndClose(stopMedia = true)
+                    onBack()
+                }
                 SheetAction(BrandyIcons.Trash, "移到回收站", danger = true) { showActions = false; deleting = true }
             }
         }

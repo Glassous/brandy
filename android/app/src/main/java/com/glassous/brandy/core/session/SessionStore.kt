@@ -67,6 +67,14 @@ class AppPreferences(context: Context) {
     val themeMode: StateFlow<String> = _themeMode
     private val _liquidGlassEnabled = MutableStateFlow(prefs.getBoolean("liquid_glass", true))
     val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled
+    private val _autoFloatOnBack = MutableStateFlow(prefs.getBoolean("preview_auto_float", true))
+    val autoFloatOnBack: StateFlow<Boolean> = _autoFloatOnBack
+    private val _largeFileThresholdMb = MutableStateFlow(prefs.getInt("preview_large_file_mb", 20))
+    val largeFileThresholdMb: StateFlow<Int> = _largeFileThresholdMb
+    private val _liveUpdateMediaChipEnabled = MutableStateFlow(prefs.getBoolean("preview_live_update_chip", true))
+    val liveUpdateMediaChipEnabled: StateFlow<Boolean> = _liveUpdateMediaChipEnabled
+    private val _videoBackgroundAudioEnabled = MutableStateFlow(prefs.getBoolean("preview_video_bg_audio", true))
+    val videoBackgroundAudioEnabled: StateFlow<Boolean> = _videoBackgroundAudioEnabled
 
     fun setTheme(value: String) {
         prefs.edit().putString("theme", value).apply()
@@ -76,5 +84,25 @@ class AppPreferences(context: Context) {
     fun setLiquidGlassEnabled(value: Boolean) {
         prefs.edit().putBoolean("liquid_glass", value).apply()
         _liquidGlassEnabled.value = value
+    }
+
+    fun setAutoFloatOnBack(value: Boolean) {
+        prefs.edit().putBoolean("preview_auto_float", value).apply()
+        _autoFloatOnBack.value = value
+    }
+
+    fun setLargeFileThresholdMb(value: Int) {
+        prefs.edit().putInt("preview_large_file_mb", value).apply()
+        _largeFileThresholdMb.value = value
+    }
+
+    fun setLiveUpdateMediaChipEnabled(value: Boolean) {
+        prefs.edit().putBoolean("preview_live_update_chip", value).apply()
+        _liveUpdateMediaChipEnabled.value = value
+    }
+
+    fun setVideoBackgroundAudioEnabled(value: Boolean) {
+        prefs.edit().putBoolean("preview_video_bg_audio", value).apply()
+        _videoBackgroundAudioEnabled.value = value
     }
 }

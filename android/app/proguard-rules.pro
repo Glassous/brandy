@@ -29,3 +29,8 @@
 # Keep ZXing barcode scanner view/callbacks referenced from AndroidView / manifest.
 -keep class com.journeyapps.barcodescanner.** { *; }
 -keep class com.google.zxing.** { *; }
+
+# Keep Media3 & Jellyfin FFmpeg native decoder classes referenced via reflection/JNI.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keep class androidx.media3.exoplayer.** { *; }
+-dontwarn androidx.media3.decoder.ffmpeg.**

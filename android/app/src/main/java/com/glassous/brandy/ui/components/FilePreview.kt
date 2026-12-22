@@ -50,12 +50,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 
-internal enum class PreviewType {
+enum class PreviewType {
     Image,
     Svg,
     Audio,
     Video,
     Pdf,
+    Docx,
+    Xlsx,
+    Pptx,
+    Epub,
+    Archive,
+    Font,
+    Calendar,
+    Contact,
+    Lyrics,
     Html,
     Markdown,
     Csv,
@@ -66,20 +75,26 @@ internal enum class PreviewType {
     val isVisualMedia: Boolean
         get() = this == Image || this == Video
 
+    val isMedia: Boolean
+        get() = this == Audio || this == Video
+
     val isTextLike: Boolean
-        get() = this == Svg || this == Html || this == Markdown || this == Csv || this == Code || this == Text
+        get() = this == Svg || this == Html || this == Markdown || this == Csv ||
+            this == Code || this == Text || this == Calendar || this == Contact || this == Lyrics
 
     /** Maps granular preview types back to the 6 broad filter categories used in transfer history. */
     fun historyCategory(): PreviewType = when (this) {
         Svg -> Image
-        Html, Markdown, Csv, Code, Text -> Text
+        Docx, Xlsx, Pptx, Epub -> Pdf
+        Html, Markdown, Csv, Code, Text, Calendar, Contact, Lyrics -> Text
+        Archive, Font -> Other
         else -> this
     }
 }
 
 private val KNOWN_TEXT_FILENAMES = setOf(
     "readme", "license", "notice", "changelog", "dockerfile", "makefile",
-    ".gitignore", ".gitattributes", ".editorconfig", ".env",
+    ".gitignore", ".gitattributes", ".editorconfig", ".env", "gemfile", "podfile", "procfile",
 )
 
 internal fun previewType(name: String): PreviewType {
@@ -87,20 +102,34 @@ internal fun previewType(name: String): PreviewType {
     val lowerName = fileName.lowercase()
     if (lowerName in KNOWN_TEXT_FILENAMES) return PreviewType.Text
     return when (lowerName.substringAfterLast('.', "")) {
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "heic", "heif" -> PreviewType.Image
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "heic", "heif", "ico", "tif", "tiff", "dng" -> PreviewType.Image
         "svg" -> PreviewType.Svg
-        "mp3", "wav", "m4a", "aac", "flac", "ogg", "opus", "amr", "wma" -> PreviewType.Audio
-        "mp4", "webm", "mov", "m4v", "mkv", "3gp", "avi" -> PreviewType.Video
+        "mp3", "wav", "m4a", "aac", "flac", "ogg", "opus", "amr", "wma",
+        "alac", "aiff", "aif", "ape", "mka", "oga", "spx", "ac3", "eac3",
+        "dts", "mp2", "mid", "midi", "caf", "wv", "tta", "m4b", "m4r", "3ga" -> PreviewType.Audio
+        "mp4", "webm", "mov", "m4v", "mkv", "3gp", "avi",
+        "ts", "m2ts", "mts", "flv", "f4v", "ogv", "m3u8", "mpd", "wmv", "asf", "mpg", "mpeg", "vob" -> PreviewType.Video
         "pdf" -> PreviewType.Pdf
+        "docx" -> PreviewType.Docx
+        "xlsx" -> PreviewType.Xlsx
+        "pptx" -> PreviewType.Pptx
+        "epub" -> PreviewType.Epub
+        "zip", "jar", "apk", "aab", "cbz", "tar", "gz", "tgz" -> PreviewType.Archive
+        "ttf", "otf", "ttc" -> PreviewType.Font
+        "ics" -> PreviewType.Calendar
+        "vcf" -> PreviewType.Contact
+        "lrc", "srt", "vtt" -> PreviewType.Lyrics
         "html", "htm" -> PreviewType.Html
         "md", "markdown" -> PreviewType.Markdown
         "csv", "tsv" -> PreviewType.Csv
-        "json", "jsonl", "xml", "yaml", "yml", "toml", "sql",
+        "json", "jsonl", "json5", "jsonc", "ndjson", "xml", "yaml", "yml", "toml", "sql",
         "kt", "kts", "java", "js", "jsx", "mjs", "cjs", "ts", "tsx",
         "py", "go", "rs", "c", "h", "cpp", "cc", "cxx", "hpp", "cs",
         "swift", "php", "rb", "sh", "bash", "zsh", "ps1", "bat", "cmd",
-        "css", "scss", "less", "gradle", "vue", "svelte", "diff", "patch", "tex", "bib" -> PreviewType.Code
-        "txt", "log", "srt", "vtt", "ini", "conf", "cfg", "env", "properties",
+        "css", "scss", "less", "gradle", "vue", "svelte", "diff", "patch", "tex", "bib",
+        "graphql", "gql", "proto", "prisma", "tf", "hcl", "lua", "dart", "scala",
+        "groovy", "zig", "nim", "ex", "exs", "erl", "clj", "hs", "ml", "pl", "cmake", "nix" -> PreviewType.Code
+        "txt", "log", "ini", "conf", "cfg", "env", "properties", "ass", "ssa", "nfo", "reg",
         "editorconfig", "gitignore", "makefile", "dockerfile", "lock", "readme", "license" -> PreviewType.Text
         else -> PreviewType.Other
     }

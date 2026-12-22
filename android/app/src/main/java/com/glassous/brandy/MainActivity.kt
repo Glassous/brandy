@@ -83,8 +83,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleQrIntent(intent: android.content.Intent?) {
-        if (intent?.action == "com.glassous.brandy.OPEN_TRANSFER") {
-            (application as BrandyApplication).container.transfer.openPage.value = true
+        val container = (application as BrandyApplication).container
+        when (intent?.action) {
+            "com.glassous.brandy.OPEN_TRANSFER" -> {
+                container.transfer.openPage.value = true
+                return
+            }
+            com.glassous.brandy.feature.preview.media.BrandyMediaNotificationManager.ACTION_RESTORE_PREVIEW -> {
+                container.previewSession.requestRestoreFullScreen()
+                return
+            }
         }
         val data = intent?.data ?: return
         if (data.scheme == "brandy" && data.host == "qr-login") {

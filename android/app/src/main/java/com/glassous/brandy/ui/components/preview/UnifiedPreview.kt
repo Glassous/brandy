@@ -1,9 +1,15 @@
 package com.glassous.brandy.ui.components.preview
 
+import android.content.Context
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,10 +41,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,8 +55,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,9 +84,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.glassous.brandy.ui.components.DocumentPreview
-import com.glassous.brandy.ui.components.PlayerPreview
+import com.glassous.brandy.BrandyApplication
+import com.glassous.brandy.feature.preview.media.MediaQueueEntry
 import com.glassous.brandy.ui.components.PreviewType
 import com.glassous.brandy.ui.components.SuppressLiquidGlass
 import com.glassous.brandy.ui.components.TEXT_PREVIEW_LIMIT
@@ -86,14 +97,29 @@ import com.glassous.brandy.ui.components.ZoomBox
 import com.glassous.brandy.ui.components.codeLanguageFor
 import com.glassous.brandy.ui.components.markdown.MarkdownCodeBlock
 import com.glassous.brandy.ui.components.markdown.MarkdownText
+import com.glassous.brandy.ui.components.preview.audio.ExpressiveAudioPlayer
+import com.glassous.brandy.ui.components.preview.video.ImmersiveVideoPlayer
+import com.glassous.brandy.ui.components.preview.viewers.ArchivePreviewViewer
+import com.glassous.brandy.ui.components.preview.viewers.CalendarPreviewCard
+import com.glassous.brandy.ui.components.preview.viewers.ContactPreviewCard
+import com.glassous.brandy.ui.components.preview.viewers.DocxPreviewViewer
+import com.glassous.brandy.ui.components.preview.viewers.EnhancedPdfViewer
+import com.glassous.brandy.ui.components.preview.viewers.EpubPreviewViewer
+import com.glassous.brandy.ui.components.preview.viewers.FontPreviewViewer
+import com.glassous.brandy.ui.components.preview.viewers.LyricsSubtitleTimeline
+import com.glassous.brandy.ui.components.preview.viewers.PptxPreviewViewer
+import com.glassous.brandy.ui.components.preview.viewers.XlsxPreviewViewer
 import com.glassous.brandy.ui.components.previewType
 import com.glassous.brandy.ui.components.readTextPreview
 import com.glassous.brandy.ui.formatFileSize
 import com.glassous.brandy.ui.icons.BrandyIcons
+import com.glassous.glescompose.dialog.LiquidGlassAlertDialog
 import com.glassous.glescompose.topbar.PageBackdropBox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -108,15 +134,22 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal const val UNIFIED_PDF_LIMIT = 32 * 1024 * 1024
+internal const val UNIFIED_PDF_LIMIT = 128 * 1024 * 1024
 private class UnifiedPdfTooLarge : IOException()
 
 internal sealed interface UnifiedPreviewSource {
     data class Remote(val url: String, val http: OkHttpClient) : UnifiedPreviewSource
     data class LocalUri(val uri: Uri) : UnifiedPreviewSource
+
+    val cacheKey: String
+        get() = when (this) {
+            is Remote -> url
+            is LocalUri -> uri.toString()
+        }
 }
 
 internal fun copyPreviewPdfBytes(input: InputStream, output: OutputStream) {
@@ -186,8 +219,33 @@ internal fun previewGlyphFor(name: String): ImageVector = when (previewType(name
     PreviewType.Video -> BrandyIcons.Video
     PreviewType.Audio -> BrandyIcons.Audio
     PreviewType.Pdf -> BrandyIcons.Pdf
+    PreviewType.Archive -> BrandyIcons.FolderFilled
+    PreviewType.Docx, PreviewType.Xlsx, PreviewType.Pptx, PreviewType.Epub,
+    PreviewType.Font, PreviewType.Calendar, PreviewType.Contact, PreviewType.Lyrics,
     PreviewType.Html, PreviewType.Markdown, PreviewType.Csv, PreviewType.Code, PreviewType.Text -> BrandyIcons.FileText
     PreviewType.Other -> BrandyIcons.File
+}
+
+internal fun previewTypeLabel(type: PreviewType): String = when (type) {
+    PreviewType.Image, PreviewType.Svg -> "图片"
+    PreviewType.Video -> "视频"
+    PreviewType.Audio -> "音频"
+    PreviewType.Pdf -> "PDF"
+    PreviewType.Docx -> "Word 文档"
+    PreviewType.Xlsx -> "Excel 表格"
+    PreviewType.Pptx -> "PPT 演示"
+    PreviewType.Epub -> "EPUB 电子书"
+    PreviewType.Archive -> "压缩包"
+    PreviewType.Font -> "字体文件"
+    PreviewType.Calendar -> "日程文件"
+    PreviewType.Contact -> "联系人名片"
+    PreviewType.Lyrics -> "歌词 / 字幕"
+    PreviewType.Html -> "HTML"
+    PreviewType.Markdown -> "Markdown"
+    PreviewType.Csv -> "表格"
+    PreviewType.Code -> "代码"
+    PreviewType.Text -> "文本"
+    PreviewType.Other -> "文件"
 }
 
 private suspend fun <T> OkHttpClient.readRemote(request: Request, read: (InputStream) -> T): T =
@@ -211,13 +269,188 @@ private suspend fun <T> OkHttpClient.readRemote(request: Request, read: (InputSt
     }
 
 /**
+ * 将远程或本地文件缓存至 `preview_cache/` 供需要随机访问的本地解析器（PDF/DOCX/XLSX/PPTX/EPUB/ZIP/Font）读取。
+ */
+private suspend fun materializeFileToCache(
+    context: Context,
+    source: UnifiedPreviewSource,
+    fileName: String,
+    cacheDir: File,
+    maxBytes: Long = UNIFIED_PDF_LIMIT.toLong(),
+    onProgress: (Long, Long) -> Unit = { _, _ -> },
+): File = withContext(Dispatchers.IO) {
+    val hash = MessageDigest.getInstance("SHA-256")
+        .digest(source.cacheKey.toByteArray(Charsets.UTF_8))
+        .take(8)
+        .joinToString("") { "%02x".format(it) }
+    val ext = fileName.substringAfterLast('.', "bin").replace(Regex("[^A-Za-z0-9]"), "").take(10).ifBlank { "bin" }
+    val target = File(cacheDir, "pv_${hash}.$ext")
+    if (target.exists() && target.length() > 0L) {
+        target.setLastModified(System.currentTimeMillis())
+        return@withContext target
+    }
+    val tmp = File(cacheDir, "pv_${hash}.$ext.part")
+    try {
+        when (source) {
+            is UnifiedPreviewSource.Remote -> {
+                val req = Request.Builder().url(source.url).build()
+                source.http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                    val body = resp.body ?: throw IOException("空响应")
+                    val total = body.contentLength()
+                    body.byteStream().use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(32 * 1024)
+                            var written = 0L
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buf)
+                                if (n == -1) break
+                                written += n
+                                if (written > maxBytes) throw UnifiedPdfTooLarge()
+                                out.write(buf, 0, n)
+                                onProgress(written, total)
+                            }
+                        }
+                    }
+                }
+            }
+            is UnifiedPreviewSource.LocalUri -> {
+                checkNotNull(context.contentResolver.openInputStream(source.uri)).use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(32 * 1024)
+                        var written = 0L
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(buf)
+                            if (n == -1) break
+                            written += n
+                            if (written > maxBytes) throw UnifiedPdfTooLarge()
+                            out.write(buf, 0, n)
+                        }
+                    }
+                }
+            }
+        }
+        if (target.exists()) target.delete()
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+        target
+    } catch (e: Exception) {
+        tmp.delete()
+        throw e
+    }
+}
+
+/**
+ * 统一的「用默认应用打开」状态管理器与进度对话框，供聊天、云盘与传输预览共用。
+ */
+internal class ExternalOpenState {
+    var active by mutableStateOf(false)
+    var fileName by mutableStateOf("")
+    var downloaded by mutableLongStateOf(0L)
+    var total by mutableLongStateOf(0L)
+    var job: Job? = null
+}
+
+@Composable
+internal fun rememberExternalOpenLauncher(): Pair<ExternalOpenState, (source: UnifiedPreviewSource, name: String, size: Long, forceChooser: Boolean) -> Unit> {
+    val context = LocalContext.current
+    val container = (context.applicationContext as BrandyApplication).container
+    val scope = rememberCoroutineScope()
+    val state = remember { ExternalOpenState() }
+
+    val launcher: (UnifiedPreviewSource, String, Long, Boolean) -> Unit = remember(context, container, scope) {
+        { source, name, size, forceChooser ->
+            when (source) {
+                is UnifiedPreviewSource.LocalUri -> {
+                    ExternalFileOpener.openLocalUri(context, source.uri, name, forceChooser = forceChooser)
+                }
+                is UnifiedPreviewSource.Remote -> {
+                    state.job?.cancel()
+                    state.fileName = name
+                    state.downloaded = 0L
+                    state.total = size
+                    state.active = true
+                    state.job = scope.launch {
+                        val res = ExternalFileOpener.prepareAndOpenRemote(
+                            context = context,
+                            url = source.url,
+                            fileName = name,
+                            expectedSize = size,
+                            http = source.http,
+                            progressStore = container.previewProgress,
+                            forceChooser = forceChooser,
+                            onProgress = { d, t ->
+                                state.downloaded = d
+                                state.total = t
+                            },
+                        )
+                        state.active = false
+                        res.onFailure {
+                            android.widget.Toast.makeText(context, "准备文件失败：${it.message ?: "请稍后重试"}", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.active) {
+        LiquidGlassAlertDialog(
+            onDismissRequest = {
+                state.job?.cancel()
+                state.active = false
+            },
+            title = { Text("正在准备打开文件") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = state.fileName.ifBlank { "文件" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (state.total > 0L) {
+                        val frac = (state.downloaded.toFloat() / state.total.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                        LinearWavyProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = "${formatFileSize(state.downloaded)} / ${formatFileSize(state.total)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text("正在缓冲…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = {
+                        state.job?.cancel()
+                        state.active = false
+                    },
+                ) { Text("取消") }
+            },
+        )
+    }
+
+    return state to launcher
+}
+
+/**
  * Shared full-bleed immersive preview chrome used identically by Chat, Cloud Drive, and Transfer previews:
- * no filename in top bar, no n/m file count, only top-left glass back button and top-right glass capsule.
+ * supports hiding top bar cleanly when immersive video HUD hides.
  */
 @Composable
 internal fun UnifiedPreviewStage(
     backgroundColor: Color,
     onBack: () -> Unit,
+    showTopBar: Boolean = true,
     topBarModifier: Modifier = Modifier,
     capsuleActions: @Composable RowScope.() -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -227,20 +460,26 @@ internal fun UnifiedPreviewStage(
         modifier = Modifier.fillMaxSize().background(backgroundColor),
         backgroundColor = backgroundColor,
         topBar = {
-            Row(
-                modifier = topBarModifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                visible = showTopBar,
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + slideInVertically { -it / 2 },
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically { -it / 2 },
+                modifier = topBarModifier.align(Alignment.TopCenter).fillMaxWidth(),
             ) {
-                TopBarActionButton(onClick = onBack) {
-                    Icon(BrandyIcons.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
-                }
-                TopBarActionCapsule {
-                    capsuleActions()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TopBarActionButton(onClick = onBack) {
+                        Icon(BrandyIcons.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
+                    }
+                    TopBarActionCapsule {
+                        capsuleActions()
+                    }
                 }
             }
         },
@@ -269,6 +508,10 @@ internal fun UnifiedFilePreview(
     onPrimaryAction: (() -> Unit)? = null,
     primaryActionLabel: String = "下载文件",
     primaryActionIcon: ImageVector = BrandyIcons.Download,
+    onOpenWithDefaultApp: (() -> Unit)? = null,
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
+    onMinimizeToFloat: (() -> Unit)? = null,
+    mediaQueue: List<MediaQueueEntry>? = null,
     isActive: Boolean = true,
     moving: Boolean = false,
     travelModifier: Modifier = Modifier,
@@ -277,25 +520,50 @@ internal fun UnifiedFilePreview(
     val type = previewType(name)
     val ext = name.substringAfterLast('.', "").lowercase()
     val context = LocalContext.current
+    val container = (context.applicationContext as BrandyApplication).container
+    val thresholdMb by container.prefs.largeFileThresholdMb.collectAsStateWithLifecycle()
+
     val validSource = when (source) {
         is UnifiedPreviewSource.Remote -> source.url.toHttpUrlOrNull() != null
         is UnifiedPreviewSource.LocalUri -> source.uri.scheme == "content" || source.uri.scheme == "file"
     }
     val unavailable = when {
         !validSource -> "文件地址不可用"
-        type == PreviewType.Other -> "暂不支持在线预览此格式"
-        type == PreviewType.Pdf && size > UNIFIED_PDF_LIMIT -> "超过 32 MB 的 PDF 请下载后查看"
+        type == PreviewType.Other -> "暂不支持在线预览此格式，可使用默认应用打开"
         else -> null
     }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var attempt by remember(name, source) { mutableIntStateOf(0) }
 
-    key(name, source, type, attempt) {
+    // 统一大文件确认门禁（默认远程 > 20 MB 先确认再加载，同会话记忆确认态）
+    val sourceKey = source.cacheKey
+    val needsLargeGate = remember(sourceKey, size, thresholdMb, unavailable) {
+        unavailable == null &&
+            shouldGateLargeFile(size, isRemote = source is UnifiedPreviewSource.Remote, thresholdMb = thresholdMb) &&
+            !container.previewSession.isLargeFileConfirmed(sourceKey)
+    }
+    var largeConfirmed by remember(sourceKey, needsLargeGate) { mutableStateOf(!needsLargeGate) }
+
+    key(name, source, type, attempt, largeConfirmed) {
         var error by remember { mutableStateOf(unavailable) }
-        val fail = { error = "预览失败，请重试或使用其他方式打开" }
+        val fail = { error = "预览失败，请重试或用默认应用打开" }
+
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (error != null) {
+            if (!largeConfirmed) {
+                LargeFileGateCard(
+                    name = name,
+                    size = size,
+                    type = type,
+                    thresholdMb = thresholdMb,
+                    onContinuePreview = {
+                        container.previewSession.markLargeFileConfirmed(sourceKey)
+                        largeConfirmed = true
+                    },
+                    onDownload = onPrimaryAction,
+                    onOpenWithDefaultApp = onOpenWithDefaultApp,
+                )
+            } else if (error != null) {
                 UnsupportedFileCard(
                     name = name,
                     size = size,
@@ -306,6 +574,7 @@ internal fun UnifiedFilePreview(
                     primaryAction = if (validSource && onPrimaryAction != null) onPrimaryAction else null,
                     primaryActionLabel = primaryActionLabel,
                     primaryActionIcon = primaryActionIcon,
+                    secondaryAction = if (validSource) onOpenWithDefaultApp else null,
                     travelModifier = travelModifier,
                 )
             } else when (type) {
@@ -319,7 +588,6 @@ internal fun UnifiedFilePreview(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ZoomBox(Modifier.fillMaxSize(), onTap = onClose) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                // Match the thumbnail's aspect ratio so shared-element transitions never stretch or snap.
                                 val frame = if (posterRatio != null) {
                                     travelModifier.aspectRatio(posterRatio)
                                 } else {
@@ -344,7 +612,7 @@ internal fun UnifiedFilePreview(
                             }
                         }
                         if (loading && !moving) {
-                            CircularProgressIndicator(color = Color.White)
+                            LoadingIndicator(color = Color.White)
                         }
                     }
                 }
@@ -355,7 +623,7 @@ internal fun UnifiedFilePreview(
                     }
                     val posterRatio = poster?.ratioOrNull()
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (poster != null) {
+                        if (poster != null && (!isActive || moving)) {
                             val posterModifier = if (posterRatio != null) {
                                 travelModifier.aspectRatio(posterRatio)
                             } else {
@@ -369,22 +637,23 @@ internal fun UnifiedFilePreview(
                             )
                         }
                         if (isActive && !moving) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                PlayerPreview(
+                            val entry = remember(sourceKey, name, size, ext) {
+                                MediaQueueEntry(
+                                    id = sourceKey,
                                     uri = uri,
-                                    video = true,
-                                    fail = fail,
-                                    fullScreen = true,
-                                    controlsModifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding()
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    title = name,
+                                    isVideo = true,
+                                    size = size,
+                                    subtitle = detail,
+                                    ext = ext,
                                 )
                             }
+                            ImmersiveVideoPlayer(
+                                entry = entry,
+                                coordinator = container.media,
+                                onChromeVisibilityChanged = onChromeVisibilityChanged,
+                                onMinimizeToFloat = onMinimizeToFloat,
+                            )
                         }
                     }
                 }
@@ -393,21 +662,26 @@ internal fun UnifiedFilePreview(
                         is UnifiedPreviewSource.Remote -> Uri.parse(source.url)
                         is UnifiedPreviewSource.LocalUri -> source.uri
                     }
-                    Column(
-                        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (isActive && !moving) {
-                            PlayerPreview(
+                    if (isActive && !moving) {
+                        val entry = remember(sourceKey, name, size, ext) {
+                            MediaQueueEntry(
+                                id = sourceKey,
                                 uri = uri,
-                                video = false,
-                                fail = fail,
-                                fullScreen = true,
-                                formatBadge = ext,
-                                controlsModifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                title = name,
+                                isVideo = false,
+                                size = size,
+                                subtitle = detail,
+                                ext = ext,
                             )
                         }
+                        val queue = remember(mediaQueue, entry) {
+                            mediaQueue?.takeIf { it.isNotEmpty() } ?: listOf(entry)
+                        }
+                        ExpressiveAudioPlayer(
+                            entry = entry,
+                            queue = queue,
+                            coordinator = container.media,
+                        )
                     }
                 }
                 PreviewType.Pdf -> {
@@ -415,44 +689,93 @@ internal fun UnifiedFilePreview(
                         mutableStateOf(if (source is UnifiedPreviewSource.LocalUri) source.uri else null)
                     }
                     if (source is UnifiedPreviewSource.Remote) {
-                        val cache = context.cacheDir
                         LaunchedEffect(source.url) {
-                            var temp: File? = null
                             try {
-                                val request = Request.Builder().url(source.url).build()
-                                withContext(Dispatchers.IO) {
-                                    val file = File.createTempFile("preview-", ".pdf", cache)
-                                    temp = file
-                                    file.outputStream().use { out ->
-                                        source.http.readRemote(request) { input -> copyPreviewPdfBytes(input, out) }
-                                    }
-                                    documentUri = Uri.fromFile(file)
-                                }
-                                awaitCancellation()
+                                val cached = materializeFileToCache(
+                                    context = context,
+                                    source = source,
+                                    fileName = name,
+                                    cacheDir = container.previewProgress.previewCacheDir(),
+                                )
+                                container.previewProgress.trimCachesIfNeeded()
+                                documentUri = Uri.fromFile(cached)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: UnifiedPdfTooLarge) {
-                                error = "超过 32 MB 的 PDF 请下载后查看"
+                                error = "超过 128 MB 的 PDF 请下载或用默认应用打开"
                             } catch (_: Exception) {
                                 fail()
-                            } finally {
-                                temp?.delete()
                             }
                         }
                     }
                     val readyUri = documentUri
                     if (readyUri != null) {
-                        DocumentPreview(
+                        val initialPage = remember(sourceKey) { container.previewProgress.getDocumentPage(sourceKey) }
+                        EnhancedPdfViewer(
                             uri = readyUri,
+                            initialPage = initialPage,
+                            onPageChanged = { p -> container.previewProgress.saveDocumentPage(sourceKey, p) },
                             fail = fail,
-                            pageModifier = Modifier.fillMaxSize(),
-                            immersive = true,
+                            topPadding = statusTop + 62.dp,
+                            bottomPadding = navBottom,
                         )
                     } else {
-                        CircularProgressIndicator()
+                        LoadingIndicator()
                     }
                 }
-                PreviewType.Svg, PreviewType.Html, PreviewType.Markdown, PreviewType.Csv, PreviewType.Code, PreviewType.Text -> {
+                PreviewType.Archive, PreviewType.Docx, PreviewType.Xlsx, PreviewType.Pptx, PreviewType.Epub, PreviewType.Font -> {
+                    var localFile by remember { mutableStateOf<File?>(null) }
+                    LaunchedEffect(source, name) {
+                        try {
+                            val cached = materializeFileToCache(
+                                context = context,
+                                source = source,
+                                fileName = name,
+                                cacheDir = container.previewProgress.previewCacheDir(),
+                            )
+                            container.previewProgress.trimCachesIfNeeded()
+                            localFile = cached
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: UnifiedPdfTooLarge) {
+                            error = "文件过大，请下载或用默认应用打开"
+                        } catch (_: Exception) {
+                            fail()
+                        }
+                    }
+                    val readyFile = localFile
+                    if (readyFile == null) {
+                        LoadingIndicator()
+                    } else {
+                        val topPad = statusTop + 62.dp
+                        when (type) {
+                            PreviewType.Archive -> ArchivePreviewViewer(
+                                file = readyFile,
+                                fileName = name,
+                                topPadding = topPad,
+                                bottomPadding = navBottom,
+                                onOpenWithDefaultApp = onOpenWithDefaultApp,
+                            )
+                            PreviewType.Docx -> DocxPreviewViewer(readyFile, topPadding = topPad, bottomPadding = navBottom)
+                            PreviewType.Xlsx -> XlsxPreviewViewer(readyFile, topPadding = topPad, bottomPadding = navBottom)
+                            PreviewType.Pptx -> PptxPreviewViewer(readyFile, topPadding = topPad, bottomPadding = navBottom)
+                            PreviewType.Epub -> {
+                                val initCh = remember(sourceKey) { container.previewProgress.getDocumentPage(sourceKey) }
+                                EpubPreviewViewer(
+                                    file = readyFile,
+                                    initialChapter = initCh,
+                                    onChapterChanged = { ch -> container.previewProgress.saveDocumentPage(sourceKey, ch) },
+                                    topPadding = topPad,
+                                    bottomPadding = navBottom,
+                                    isActive = isActive,
+                                )
+                            }
+                            PreviewType.Font -> FontPreviewViewer(readyFile, name, topPadding = topPad, bottomPadding = navBottom)
+                        }
+                    }
+                }
+                PreviewType.Svg, PreviewType.Html, PreviewType.Markdown, PreviewType.Csv,
+                PreviewType.Code, PreviewType.Text, PreviewType.Calendar, PreviewType.Contact, PreviewType.Lyrics -> {
                     var text by remember { mutableStateOf<String?>(null) }
                     LaunchedEffect(source) {
                         try {
@@ -476,7 +799,7 @@ internal fun UnifiedFilePreview(
                     }
                     val loaded = text
                     if (loaded == null) {
-                        CircularProgressIndicator()
+                        LoadingIndicator()
                     } else {
                         TextFormatViewer(
                             name = name,
@@ -507,11 +830,10 @@ private fun TextFormatViewer(
 ) {
     val isJson = ext == "json"
     val supportsToggle = type == PreviewType.Html || type == PreviewType.Svg ||
-        type == PreviewType.Markdown || type == PreviewType.Csv || isJson
+        type == PreviewType.Markdown || type == PreviewType.Csv || isJson ||
+        type == PreviewType.Calendar || type == PreviewType.Contact || type == PreviewType.Lyrics
     var showSource by rememberSaveable(name, type) { mutableStateOf(false) }
 
-    // Temporarily disable ALL liquid glass effects app-wide while rendering an HTML/SVG WebView
-    // so the Backdrop GPU recording never flashes against WebView surfaces.
     val webViewActive = isActive && !showSource && (type == PreviewType.Html || type == PreviewType.Svg)
     SuppressLiquidGlass(active = webViewActive)
 
@@ -534,6 +856,9 @@ private fun TextFormatViewer(
                     MarkdownCodeBlock(code = rawText, language = lang.ifBlank { "text" }, compact = false)
                 }
             }
+            type == PreviewType.Calendar -> CalendarPreviewCard(rawText, topPadding, bottomPadding)
+            type == PreviewType.Contact -> ContactPreviewCard(rawText, topPadding, bottomPadding)
+            type == PreviewType.Lyrics -> LyricsSubtitleTimeline(rawText, ext, topPadding, bottomPadding)
             type == PreviewType.Html -> SandboxedWebPreview(
                 html = rawText,
                 isSvg = false,
@@ -580,6 +905,9 @@ private fun TextFormatViewer(
             val renderedLabel = when {
                 type == PreviewType.Csv -> "表格"
                 type == PreviewType.Markdown -> "渲染"
+                type == PreviewType.Calendar -> "日程"
+                type == PreviewType.Contact -> "名片"
+                type == PreviewType.Lyrics -> "时间轴"
                 isJson -> "格式化"
                 else -> "预览"
             }
@@ -702,6 +1030,7 @@ private fun UnsupportedFileCard(
     primaryAction: (() -> Unit)?,
     primaryActionLabel: String,
     primaryActionIcon: ImageVector,
+    secondaryAction: (() -> Unit)? = null,
     travelModifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -776,10 +1105,17 @@ private fun UnsupportedFileCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRetry) {
-                TextButton(onClick = onRetry) { Text("重试") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("重试") }
+            }
+            if (secondaryAction != null) {
+                OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = secondaryAction) {
+                    Icon(BrandyIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("默认应用打开")
+                }
             }
             if (primaryAction != null) {
-                Button(onClick = primaryAction) {
+                Button(shapes = ButtonDefaults.shapes(), onClick = primaryAction) {
                     Icon(primaryActionIcon, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(primaryActionLabel)

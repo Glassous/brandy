@@ -49,7 +49,15 @@ class DriveTest {
         assertEquals(PreviewType.Code, previewType("Main.kt"))
         assertEquals(PreviewType.Text, previewType("notes.txt"))
         assertEquals(PreviewType.Text, previewType("Dockerfile"))
-        assertEquals(PreviewType.Other, previewType("image.jpg.zip"))
+        assertEquals(PreviewType.Archive, previewType("image.jpg.zip"))
+        assertEquals(PreviewType.Docx, previewType("report.docx"))
+        assertEquals(PreviewType.Xlsx, previewType("budget.xlsx"))
+        assertEquals(PreviewType.Pptx, previewType("deck.pptx"))
+        assertEquals(PreviewType.Epub, previewType("book.epub"))
+        assertEquals(PreviewType.Font, previewType("Inter.ttf"))
+        assertEquals(PreviewType.Audio, previewType("lossless.alac"))
+        assertEquals(PreviewType.Video, previewType("movie.m2ts"))
+        assertEquals(PreviewType.Other, previewType("image.jpg.unknownbin"))
         assertEquals(PreviewType.Other, previewType("pdf"))
     }
 

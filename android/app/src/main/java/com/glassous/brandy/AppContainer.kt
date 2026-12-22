@@ -45,6 +45,9 @@ class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val prefs = AppPreferences(context)
+    val previewProgress = com.glassous.brandy.feature.preview.media.PreviewProgressStore(appContext)
+    val media = com.glassous.brandy.feature.preview.media.BrandyMediaCoordinator(appContext, scope, prefs, previewProgress)
+    val previewSession = com.glassous.brandy.feature.preview.floating.PreviewSessionManager(media)
     val sessionStore = SessionStore(context)
     val transfer = com.glassous.brandy.feature.transfer.TransferHost(this)
     private var sessionRef: SessionRepository? = null
@@ -108,6 +111,8 @@ class AppContainer(context: Context) {
     fun onForeground() {
         transfer.foreground(true)
         chat.setForeground(true)
+        media.onAppForegroundChanged(true)
+        previewSession.onAppForegroundChanged(true)
         val account = session.accountId
         if (account.isNotBlank() && sessionStore.current() != null) {
             scope.launch { chat.catchUp(account) }
@@ -117,6 +122,8 @@ class AppContainer(context: Context) {
     fun onBackground() {
         transfer.foreground(false)
         chat.setForeground(false)
+        previewSession.onAppForegroundChanged(false)
+        media.onAppForegroundChanged(false)
     }
 }
 

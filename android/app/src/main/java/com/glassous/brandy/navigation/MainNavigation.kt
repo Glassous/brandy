@@ -101,6 +101,15 @@ fun MainNavigation(
     val scope = rememberCoroutineScope()
     val stores = remember { mutableStateMapOf<Long, DestinationViewModelStoreOwner>() }
 
+    val pendingRestore by container.previewSession.pendingRestore.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(pendingRestore) {
+        val route = pendingRestore
+        if (route != null) {
+            hostState.push(route, null)
+            container.previewSession.consumeRestoreRequest()
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(pendingQrUuid) {
         if (!pendingQrUuid.isNullOrBlank()) {
             hostState.open(BrandyRoute.QrLogin(pendingQrUuid), BrandyOrigins.MeQrLogin)
@@ -118,39 +127,46 @@ fun MainNavigation(
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        SecondaryPageHost(
-            state = hostState,
-            modifier = Modifier.fillMaxSize(),
-            main = {
-                ChatOverlayHost {
-                    MainPagerScreen(
-                        container = container,
-                        unread = unread,
-                        dockCollapseState = dockCollapseState,
-                        hostState = hostState,
-                    )
+        Box(Modifier.fillMaxSize()) {
+            SecondaryPageHost(
+                state = hostState,
+                modifier = Modifier.fillMaxSize(),
+                main = {
+                    ChatOverlayHost {
+                        MainPagerScreen(
+                            container = container,
+                            unread = unread,
+                            dockCollapseState = dockCollapseState,
+                            hostState = hostState,
+                        )
+                    }
+                },
+            ) { destination ->
+                val owner = remember(destination.sessionKey) {
+                    stores.getOrPut(destination.sessionKey) { DestinationViewModelStoreOwner() }
                 }
-            },
-        ) { destination ->
-            val owner = remember(destination.sessionKey) {
-                stores.getOrPut(destination.sessionKey) { DestinationViewModelStoreOwner() }
-            }
-            DisposableEffect(destination.sessionKey) {
-                onDispose {
-                    val stillInStack = hostState.stack.any { it.sessionKey == destination.sessionKey }
-                    if (!stillInStack) {
-                        stores.remove(destination.sessionKey)?.viewModelStore?.clear()
+                DisposableEffect(destination.sessionKey) {
+                    onDispose {
+                        val stillInStack = hostState.stack.any { it.sessionKey == destination.sessionKey }
+                        if (!stillInStack) {
+                            stores.remove(destination.sessionKey)?.viewModelStore?.clear()
+                        }
                     }
                 }
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                    BrandySecondaryDestination(
+                        container = container,
+                        destination = destination,
+                        hostState = hostState,
+                        onExitGroup = ::exitGroup,
+                    )
+                }
             }
-            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                BrandySecondaryDestination(
-                    container = container,
-                    destination = destination,
-                    hostState = hostState,
-                    onExitGroup = ::exitGroup,
-                )
-            }
+
+            com.glassous.brandy.feature.preview.floating.PreviewFloatingHost(
+                container = container,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
