@@ -4,6 +4,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './components/shared/Toast';
 import { DialogHost } from './components/shared/GlobalDialogs';
 import { AppProvider, useApp } from './contexts/AppContext';
+import { PreviewProvider } from './components/preview/PreviewContext';
 import { MainLayout } from './components/Layout/MainLayout';
 import { AuthShell } from './components/Auth/AuthShell';
 import { ChatPage } from './pages/ChatPage';
@@ -149,7 +150,7 @@ export default function App() {
     <HashRouter>
       <ThemeProvider>
         <ToastProvider>
-          <AppProvider>
+          <AppProvider><PreviewProvider>
             <Routes>
               {/* 对外公开分享页: 免登录 */}
               <Route path="/s/:code" element={<SharePage />} />
@@ -172,7 +173,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/chat" replace />} />
             </Routes>
             <DialogHost />
-          </AppProvider>
+          </PreviewProvider></AppProvider>
         </ToastProvider>
       </ThemeProvider>
     </HashRouter>

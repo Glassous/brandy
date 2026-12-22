@@ -10,7 +10,8 @@ import { calculateContextMenuPosition, calculatePopoverPosition } from '../../ut
 import CloudFilePicker from './CloudFilePicker';
 import PendingFilesBar, { type PendingFile } from './PendingFilesBar';
 import ChatBundleCard from './ChatBundleCard';
-import MediaPreviewModal from './MediaPreviewModal';
+import { usePreview } from '../preview/PreviewContext';
+import { inferPreviewType, type PreviewItem } from '../preview/previewTypes';
 import { ChatMediaContext, type MediaItem } from './ChatMediaContext';
 import { Folder, File, Trash2, Upload, Plus, Edit3, ArrowLeft } from 'lucide-react';
 import GameRoomModal from './GameRoomModal';
@@ -309,7 +310,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
       <div
         className="chat-file-bubble media-preview"
         style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', cursor: 'pointer' }}
-        onClick={() => openViewer(data.url)}
+        onClick={(e) => openViewer(data.url, e.currentTarget)}
       >
         <div style={{ width: '220px', height: '180px' }}>
           <img
@@ -327,7 +328,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
       <div
         className="chat-file-bubble media-preview"
         style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', width: '260px', height: '200px', cursor: 'pointer' }}
-        onClick={() => openViewer(data.url)}
+        onClick={(e) => openViewer(data.url, e.currentTarget)}
       >
         <video src={data.url} preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.3)' }}>
@@ -340,9 +341,23 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
   }
 
   if (data.file_type === 'audio') {
-    // Inline player stays; click on the label row opens viewer for download/save options
+    // Inline compact bar with one-click upgrade to full M3E Expressive Audio Player + floating mode
     return (
-      <div className="chat-file-bubble media-preview" style={{ minWidth: '240px', background: 'var(--md-sys-color-surface-container-high)', borderRadius: '16px', padding: '8px 10px' }}>
+      <div
+        className="chat-file-bubble media-preview"
+        style={{ minWidth: '240px', background: 'var(--md-sys-color-surface-container-high)', borderRadius: '16px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}
+      >
+        <div
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
+          onClick={(e) => openViewer(data.url, e.currentTarget)}
+        >
+          <span style={{ fontSize: '12px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--md-sys-color-on-surface)' }} title={data.file_name}>
+            {data.file_name}
+          </span>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--md-sys-color-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            展开播放器
+          </span>
+        </div>
         <audio src={data.url} controls style={{ width: '100%', height: '32px', display: 'block' }} />
       </div>
     );
@@ -353,7 +368,7 @@ function ChatFileCard({ data }: { data: ChatFileData }) {
     <div
       className="chat-file-bubble file-card"
       style={{ cursor: 'pointer', minWidth: '200px', borderRadius: '16px', padding: '10px' }}
-      onClick={() => openViewer(data.url)}
+      onClick={(e) => openViewer(data.url, e.currentTarget)}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <div style={{ color: 'var(--md-sys-color-primary)' }}>
@@ -729,24 +744,63 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
     return media;
   }, [messages]);
 
-  // URL of the currently viewed media (null = viewer closed)
-  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const { openPreview } = usePreview();
 
-  const viewerIndex = useMemo(() => {
-    if (!viewerUrl) return 0;
-    const idx = allChatMedia.findIndex(m => m.url === viewerUrl);
-    return idx === -1 ? 0 : idx;
-  }, [viewerUrl, allChatMedia]);
-
-  const openMediaViewer = useCallback((url: string) => {
-    setViewerUrl(url);
-  }, []);
-
-  const handleViewerIndexChange = useCallback((idx: number) => {
-    if (idx >= 0 && idx < allChatMedia.length) {
-      setViewerUrl(allChatMedia[idx].url);
-    }
-  }, [allChatMedia]);
+  const openMediaViewer = useCallback((url: string, sourceEl?: HTMLElement | null) => {
+    const idx = allChatMedia.findIndex(m => m.url === url);
+    if (idx === -1 || allChatMedia.length === 0) return;
+    const previewItems: PreviewItem[] = allChatMedia.map((m, i) => ({
+      id: m.cos_key || `${m.url}-${i}`,
+      url: m.url,
+      name: m.file_name,
+      size: m.file_size,
+      type: inferPreviewType(m.file_name, m.file_type),
+      cosKey: m.cos_key,
+      source: 'chat',
+      posterUrl: m.file_type === 'image' ? getThumbnailUrl(m.url, 'image') : undefined,
+    }));
+    openPreview({
+      items: previewItems,
+      index: idx,
+      sourceEl: sourceEl ?? null,
+      onSaveToCloud: async (it) => {
+        if (!it.cosKey) {
+          showToast('该文件不支持转存', 'info');
+          return false;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/disk/save-chat-file`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ filename: it.name, size: it.size, cos_key: it.cosKey }),
+          });
+          const d = await res.json();
+          if (res.ok) {
+            showToast('已转存至云盘！', 'success');
+            return true;
+          }
+          showToast(d.error || '转存失败', 'error');
+          return false;
+        } catch {
+          showToast('网络错误', 'error');
+          return false;
+        }
+      },
+      onAddToStickers: async (it) => {
+        try {
+          const res = await fetch(`${API_BASE}/api/stickers`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ url: it.url }),
+          });
+          if (res.ok) showToast('已添加到表情包', 'success');
+          else showToast('添加表情包失败', 'error');
+        } catch {
+          showToast('网络错误，添加失败', 'error');
+        }
+      },
+    });
+  }, [allChatMedia, openPreview, showToast, token]);
 
   // Initialize chat settings when switching channels
   useEffect(() => {
@@ -3529,15 +3583,7 @@ export function ChatRoom({ currentUserId, chatId, isGroup, chatName, chatAvatar,
       </div>
       </AnimatedPortal>
 
-    {/* Global media viewer — navigates across ALL chat media */}
-    {viewerUrl !== null && allChatMedia.length > 0 && (
-      <MediaPreviewModal
-        files={allChatMedia}
-        index={viewerIndex}
-        onIndexChange={handleViewerIndexChange}
-        onClose={() => setViewerUrl(null)}
-      />
-    )}
+    {/* Global preview is handled by PreviewProvider (GSAP Flip + floating media player) */}
     {activeGameId !== null && (
       <GameRoomModal gameId={activeGameId} onClose={() => setActiveGameId(null)} />
     )}

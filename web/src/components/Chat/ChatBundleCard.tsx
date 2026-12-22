@@ -99,9 +99,9 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
   const navPrev = () => { const n = Math.max(0, activeIdx - 1); setActiveIdx(n); scrollToIdx(n); };
   const navNext = () => { const n = Math.min(files.length - 1, activeIdx + 1); setActiveIdx(n); scrollToIdx(n); };
 
-  const handleCardClick = (f: BundleFile) => {
+  const handleCardClick = (f: BundleFile, e: React.MouseEvent<HTMLDivElement>) => {
     if (hasDragged.current || f.uploading) return;
-    openViewer(f.url);
+    openViewer(f.url, e.currentTarget);
   };
 
   const CARD_W_MEDIA = 140;
@@ -140,7 +140,7 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
                       key={i}
                       className="bcbi"
                       style={{ width, cursor: f.uploading ? 'default' : 'pointer' }}
-                      onClick={() => handleCardClick(f)}
+                      onClick={(e) => handleCardClick(f, e)}
                     >
                       <div style={{
                         width: '100%', height: '100%', flexShrink: 0,
@@ -168,7 +168,7 @@ export default function ChatBundleCard({ data }: ChatBundleCardProps) {
                     key={i}
                     className="bcbi"
                     style={{ width, padding: '14px 10px', alignItems: 'center', justifyContent: 'space-between', textAlign: 'center', cursor: f.uploading ? 'default' : 'pointer' }}
-                    onClick={() => handleCardClick(f)}
+                    onClick={(e) => handleCardClick(f, e)}
                   >
                     <div style={{ color: 'var(--md-sys-color-primary)', marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {f.uploading ? (

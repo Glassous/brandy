@@ -5,7 +5,8 @@ import { useToast } from '../components/shared/Toast';
 import { confirmDialog } from '../components/shared/GlobalDialogs';
 import COS from 'cos-js-sdk-v5';
 import { API_BASE } from '../config';
-import DiskPreview from './DiskPreview';
+import { usePreview } from '../components/preview/PreviewContext';
+import { inferPreviewType, type PreviewItem } from '../components/preview/previewTypes';
 import { AnimatedPortal } from '../components/shared/AnimatedPortal';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -119,17 +120,23 @@ export function DiskPage() {
   const [selectionMap, setSelectionMap] = useState<Map<string | null, Set<string>>>(new Map());
   const selectedIds = useMemo(() => selectionMap.get(currentFolderId) ?? new Set<string>(), [selectionMap, currentFolderId]);
 
-  // File preview state
-  const [previewFile, setPreviewFile] = useState<DiskItem | null>(null);
+  // Global unified preview (with true GSAP Flip + floating media player)
+  const { openPreview } = usePreview();
   const previewFileList = useMemo(() => items.filter(i => i.type === 'file'), [items]);
-  const previewIndex = previewFile ? previewFileList.findIndex(i => i.id === previewFile.id) : -1;
-
-  // Close preview when navigating to a different folder
-  useEffect(() => { setPreviewFile(null); }, [currentFolderId]);
-  // Close preview if the file is no longer in the list
-  useEffect(() => {
-    if (previewFile && !items.some(i => i.id === previewFile.id)) setPreviewFile(null);
-  }, [items, previewFile]);
+  const openDiskPreview = useCallback((file: DiskItem, sourceEl?: HTMLElement | null) => {
+    const idx = previewFileList.findIndex(i => i.id === file.id);
+    if (idx === -1) return;
+    const previewItems: PreviewItem[] = previewFileList.map(i => ({
+      id: i.id,
+      url: i.url || '',
+      name: i.name,
+      size: i.size,
+      type: inferPreviewType(i.name),
+      source: 'disk',
+      posterUrl: inferPreviewType(i.name) === 'image' ? i.url : undefined,
+    }));
+    openPreview({ items: previewItems, index: idx, sourceEl: sourceEl ?? null });
+  }, [openPreview, previewFileList]);
 
   // Folder selector modal for move/copy
   const [showFolderSelector, setShowFolderSelector] = useState<'move' | 'copy' | null>(null);
@@ -1421,15 +1428,7 @@ export function DiskPage() {
 
         {/* File and Folder List Container */}
         <div className="disk-list-pane">
-          {previewFile && activeTab === 'drive' ? (
-            <DiskPreview
-              file={previewFile}
-              fileList={previewFileList}
-              currentIndex={previewIndex}
-              onClose={() => setPreviewFile(null)}
-              onChangeIndex={(idx) => setPreviewFile(previewFileList[idx])}
-            />
-          ) : loading ? (
+          {loading ? (
             <div className="empty-pane">
               <div>正在加载文件列表...</div>
             </div>
@@ -1506,7 +1505,7 @@ export function DiskPage() {
                         setCurrentFolderId(item.id);
                         window.history.pushState({ folderId: item.id }, '');
                       } else {
-                        setPreviewFile(item);
+                        openDiskPreview(item, e.currentTarget);
                       }
                     }
                   }}>

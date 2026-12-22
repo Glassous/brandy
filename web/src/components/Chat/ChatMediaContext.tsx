@@ -9,8 +9,8 @@ export interface MediaItem {
 }
 
 interface ChatMediaContextValue {
-  /** Open the global viewer at the given file url */
-  openViewer: (url: string) => void;
+  /** Open the global viewer at the given file url, optionally passing sourceEl for GSAP Flip */
+  openViewer: (url: string, sourceEl?: HTMLElement | null) => void;
 }
 
 export const ChatMediaContext = createContext<ChatMediaContextValue>({
