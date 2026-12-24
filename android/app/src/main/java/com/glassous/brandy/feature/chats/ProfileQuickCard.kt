@@ -18,6 +18,7 @@ import com.glassous.brandy.data.model.GroupDto
 import com.glassous.brandy.data.model.User
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.components.AppAvatar
+import com.glassous.brandy.ui.components.BrandySpecularGlassCard
 import com.glassous.glescompose.navigation.LocalSharedTransitionScope
 import com.glassous.glescompose.navigation.LocalSuppressedReturnOriginState
 import com.glassous.glescompose.motion.GlesMotion
@@ -84,10 +85,19 @@ internal fun AnimatedVisibilityScope.ProfileQuickCard(
         Button(onClick = onChat, modifier = Modifier.fillMaxWidth()) {
             Text(if (groupChat) "进入群聊" else "发消息")
         }
-        QuickSwitch(BrandyIcons.Pin, "置顶会话", item.pinnedAt > 0, onPin)
-        QuickSwitch(BrandyIcons.BellOff, "消息免打扰", item.muted, onMute)
-        group?.let { ProfileField("创建日期", it.createdAt.take(10)) }
+        Spacer(Modifier.height(10.dp))
+        BrandySpecularGlassCard(shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                QuickSwitch(BrandyIcons.Pin, "置顶会话", item.pinnedAt > 0, onPin)
+                QuickSwitch(BrandyIcons.BellOff, "消息免打扰", item.muted, onMute)
+            }
+        }
+        group?.let {
+            Spacer(Modifier.height(6.dp))
+            ProfileField("创建日期", it.createdAt.take(10))
+        }
         friend?.let {
+            Spacer(Modifier.height(6.dp))
             ProfileField("性别", it.gender)
             ProfileField("生日", it.birthday)
             ProfileField("地区", listOf(it.country, it.city).filter(String::isNotBlank).joinToString(" "))

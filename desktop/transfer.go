@@ -202,13 +202,16 @@ func (b *transferBridge) run(q bridgeRequest) (any, error) {
 			delete(b.files, q.ID)
 		}
 		flags := os.O_RDWR
-		if _, err := os.Lstat(path); os.IsNotExist(err) && q.Offset == 0 {
-			flags |= os.O_CREATE | os.O_EXCL
-		} else {
-			st, err := os.Lstat(path)
-			if err != nil || !st.Mode().IsRegular() || st.Size() < q.Offset {
-				return nil, errors.New("本地断点不可用")
+		if st, err := os.Lstat(path); err != nil {
+			if errors.Is(err, os.ErrNotExist) && q.Offset == 0 {
+				flags |= os.O_CREATE | os.O_EXCL
+			} else if errors.Is(err, os.ErrNotExist) {
+				return nil, errors.New("本地断点文件已丢失")
+			} else {
+				return nil, err
 			}
+		} else if !st.Mode().IsRegular() || st.Size() < q.Offset {
+			return nil, errors.New("本地断点不可用")
 		}
 		file, err := os.OpenFile(path, flags, 0600)
 		if err != nil {
@@ -274,6 +277,7 @@ func (b *transferBridge) run(q bridgeRequest) (any, error) {
 			}
 			return map[string]string{"name": "Downloads/Brandy/" + dest}, nil
 		}
+		return nil, errors.New("同名文件过多，请重命名后重试")
 	case "discard", "close":
 		if f != nil {
 			f.Close()

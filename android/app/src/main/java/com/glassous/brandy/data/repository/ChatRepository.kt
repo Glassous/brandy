@@ -53,6 +53,11 @@ class ChatRepository(
     private val _foreground = MutableStateFlow(false)
     val foreground: StateFlow<Boolean> = _foreground
     val groupEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val friendEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val typingEvents = MutableSharedFlow<Pair<String, Boolean>>(extraBufferCapacity = 32)
+    val readReceiptEvents = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    val reactionEvents = MutableSharedFlow<Pair<String, Map<String, List<String>>>>(extraBufferCapacity = 32)
+    val aiStreamEvents = MutableSharedFlow<RealtimeEvent>(extraBufferCapacity = 128)
 
     init {
         scope.launch {
@@ -181,11 +186,12 @@ class ChatRepository(
                 val unresolved = messages.byStatus(account, conv.id, MessageStatus.UNCERTAIN) + messages.byStatus(account, conv.id, MessageStatus.PENDING)
                 if (unresolved.isNotEmpty()) {
                     try { refreshMessages(account, conv.kind, conv.targetId, markRead = false) }
-                    catch (e: ApiException) { if (e.isUnauthorized) throw e }
+                    catch (e: ApiException) { if (e.isUnauthorized) return }
                 }
             }
         } catch (e: ApiException) {
-            if (e.isUnauthorized) throw e
+            // 401 已由 ApiClient 触发 onUnauthorized() 退出登录，不能向上抛到顶层协程导致闪退
+            if (e.isUnauthorized) return
             // 后台补拉失败时保持现有本地数据，由连接状态提示用户。
         }
     }
@@ -287,7 +293,7 @@ class ChatRepository(
                     updatePreviewIfLatest(account, id, content)
                 }
             }
-            "group_announcement_update", "group_mute_all", "group_mute_member", "group_dissolved" -> {
+            "group_announcement_update", "group_mute_all", "group_mute_member", "group_dissolved", "group_pins_update", "group_space_update" -> {
                 val groupId = data.get("group_id")?.asString.orEmpty()
                 if (groupId.isNotBlank()) {
                     if (event.name == "group_dissolved") {
@@ -296,6 +302,36 @@ class ChatRepository(
                         messages.deleteConversation(account, id)
                         conversations.delete(account, id)
                     } else groupEvents.tryEmit(groupId)
+                }
+            }
+            "friend_request", "friend_update" -> friendEvents.tryEmit(event.name)
+            "typing" -> {
+                val sid = data.get("sender_id")?.asString.orEmpty()
+                val typing = data.get("is_typing")?.asBoolean ?: false
+                if (sid.isNotBlank()) typingEvents.tryEmit(sid to typing)
+            }
+            "messages_read" -> {
+                val rid = data.get("reader_id")?.asString.orEmpty()
+                if (rid.isNotBlank()) readReceiptEvents.tryEmit(rid)
+            }
+            "message_reaction" -> {
+                val mid = data.get("message_id")?.asString.orEmpty()
+                val rObj = data.getAsJsonObject("reactions")
+                if (mid.isNotBlank() && rObj != null) {
+                    val map = rObj.entrySet().associate { (k, v) ->
+                        k to v.asJsonArray.mapNotNull { runCatching { it.asString }.getOrNull() }
+                    }
+                    reactionEvents.tryEmit(mid to map)
+                }
+            }
+            "ai_stream_start", "ai_stream_delta", "ai_stream_done" -> {
+                aiStreamEvents.tryEmit(event)
+                if (event.name == "ai_stream_done") {
+                    val dto = gsonFrom(data, MessageDto::class.java)
+                    if (dto != null) {
+                        val conv = conversationIdOf(account, dto)
+                        if (conv != null) ingestBatch(account, conv, listOf(dto), fromSync = false, reconcileFailures = false)
+                    }
                 }
             }
             else -> Unit
@@ -367,6 +403,9 @@ class ChatRepository(
         messages.markEdited(account, serverId, content)
     }
 
+    suspend fun toggleReaction(serverId: String, emoji: String): Map<String, List<String>> =
+        service.toggleReaction(serverId, emoji)
+
     suspend fun markRead(account: String, conversationId: String) = conversations.markRead(account, conversationId)
 
     suspend fun setDraft(account: String, conversationId: String, draft: String) =
@@ -375,11 +414,24 @@ class ChatRepository(
     suspend fun togglePin(account: String, conversationId: String) {
         val conv = conversations.get(account, conversationId) ?: return
         conversations.updatePinned(account, conversationId, if (conv.pinnedAt > 0) 0L else System.currentTimeMillis())
+        syncPreferencesToCloud(account)
     }
 
     suspend fun toggleMute(account: String, conversationId: String) {
         val conv = conversations.get(account, conversationId) ?: return
         conversations.updateMuted(account, conversationId, !conv.muted)
+        syncPreferencesToCloud(account)
+    }
+
+    private fun syncPreferencesToCloud(account: String) {
+        scope.launch {
+            runCatching {
+                val all = conversations.list(account)
+                val pinned = all.filter { it.pinnedAt > 0 }.map { it.targetId }
+                val muted = all.filter { it.muted }.map { it.targetId }
+                service.updatePreferences(pinnedChats = pinned, mutedChats = muted)
+            }
+        }
     }
 
     suspend fun deleteLocal(account: String, conversationId: String) {

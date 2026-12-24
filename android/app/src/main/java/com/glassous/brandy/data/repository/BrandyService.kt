@@ -36,11 +36,39 @@ class BrandyService(val api: ApiClient) {
         return api.decode(raw, TokenResponse::class.java).token.ifBlank { error("登录响应无效") }
     }
 
-    // Profile
+    // Profile & Security Center
     suspend fun profile(): User = api.get("/api/user/profile")
-    suspend fun updateProfile(body: Map<String, Any?>): User = api.put("/api/user/profile", body)
+    // Backend returns {"message": "..."} rather than User; re-fetch profile to keep session state valid.
+    suspend fun updateProfile(body: Map<String, Any?>): User {
+        api.putText("/api/user/profile", body)
+        return profile()
+    }
     suspend fun changePassword(old: String, new: String) {
         api.text("/api/user/change-password", "POST", mapOf("old_password" to old, "new_password" to new))
+    }
+    suspend fun userSessions(): List<com.glassous.brandy.data.model.UserSessionDto> =
+        api.get<com.glassous.brandy.data.model.UserSessionsResponse>("/api/user/sessions").sessions
+    suspend fun revokeSession(sid: String) {
+        api.text("/api/user/sessions/$sid", "DELETE")
+    }
+    suspend fun revokeOtherSessions() {
+        api.text("/api/user/sessions/revoke-others", "POST", mapOf<String, Any>())
+    }
+    suspend fun preferences(): com.glassous.brandy.data.model.UserPreferencesDto =
+        api.get("/api/user/preferences")
+    suspend fun updatePreferences(
+        pinnedChats: List<String>? = null,
+        hiddenChats: List<String>? = null,
+        mutedChats: List<String>? = null,
+        theme: Map<String, Any?>? = null,
+    ) {
+        val body = buildMap<String, Any> {
+            if (pinnedChats != null) put("pinned_chats", pinnedChats)
+            if (hiddenChats != null) put("hidden_chats", hiddenChats)
+            if (mutedChats != null) put("muted_chats", mutedChats)
+            if (theme != null) put("theme", theme)
+        }
+        if (body.isNotEmpty()) api.text("/api/user/preferences", "PUT", body)
     }
 
     suspend fun uploadAvatar(context: Context, uri: Uri): User {
@@ -101,6 +129,11 @@ class BrandyService(val api: ApiClient) {
     }
     suspend fun recall(id: String) { api.text("/api/chats/messages/$id/recall", "POST", mapOf<String, Any>()) }
     suspend fun edit(id: String, content: String) { api.text("/api/chats/messages/$id/edit", "PUT", mapOf("content" to content)) }
+    suspend fun toggleReaction(id: String, emoji: String): Map<String, List<String>> =
+        api.post<com.glassous.brandy.data.model.ReactionResponse>(
+            "/api/chats/messages/$id/reaction",
+            mapOf("emoji" to emoji),
+        ).reactions
     suspend fun searchMessages(q: String): List<com.glassous.brandy.data.model.SearchResultDto> = api.getList("/api/chats/search?query=" + enc(q))
 
     // Groups
@@ -131,6 +164,34 @@ class BrandyService(val api: ApiClient) {
     suspend fun removeAi(id: String, aiId: String) { api.text("/api/groups/$id/ai-members/$aiId", "DELETE") }
     suspend fun groupLogs(id: String): List<GroupLogDto> = api.getList("/api/groups/$id/logs")
     suspend fun leaveGroup(id: String, userId: String) { api.text("/api/groups/$id/members/$userId", "DELETE") }
+    suspend fun pinnedMessages(groupId: String): List<MessageDto> =
+        api.get<com.glassous.brandy.data.model.PinnedMessagesResponse>("/api/groups/$groupId/pins").messages
+    suspend fun pinMessage(groupId: String, messageId: String) {
+        api.text("/api/groups/$groupId/pins", "POST", mapOf("message_id" to messageId))
+    }
+    suspend fun unpinMessage(groupId: String, messageId: String) {
+        api.text("/api/groups/$groupId/pins/$messageId", "DELETE")
+    }
+    suspend fun groupAiConfig(groupId: String): com.glassous.brandy.data.model.GroupAiConfigDto =
+        api.get("/api/groups/$groupId/ai-config")
+    suspend fun updateGroupAiConfig(groupId: String, enabled: Boolean?, model: String?, contextSize: Int?) {
+        val body = buildMap<String, Any> {
+            if (enabled != null) put("ai_enabled", enabled)
+            if (model != null) put("ai_model", model)
+            if (contextSize != null) put("ai_context_size", contextSize)
+        }
+        if (body.isNotEmpty()) api.text("/api/groups/$groupId/ai-config", "PUT", body)
+    }
+    suspend fun groupFiles(groupId: String, parentId: String? = null): List<DiskItemDto> =
+        api.get<com.glassous.brandy.data.model.GroupItemsResponse>(
+            if (parentId.isNullOrBlank()) "/api/groups/$groupId/files" else "/api/groups/$groupId/files?parent_id=$parentId"
+        ).items
+    suspend fun createGroupFolder(groupId: String, name: String, parentId: String? = null) {
+        api.text("/api/groups/$groupId/files/folders", "POST", mapOf("name" to name, "parent_id" to (parentId ?: "root")))
+    }
+    suspend fun deleteGroupFile(groupId: String, itemId: String) {
+        api.text("/api/groups/$groupId/files/$itemId", "DELETE")
+    }
 
     // Disk
     suspend fun diskItems(parentId: String?): List<DiskItemDto> =
@@ -161,10 +222,12 @@ class BrandyService(val api: ApiClient) {
         api.get<com.glassous.brandy.data.model.TransferCheckResponse>(
             "/api/disk/check-transfer/$originId",
         ).transferred
-    suspend fun shareItems(code: String, parentId: String? = null): List<com.glassous.brandy.data.model.ShareItemDto> {
+    suspend fun shareItems(code: String, parentId: String? = null, password: String = ""): List<com.glassous.brandy.data.model.ShareItemDto> {
+        val headers = if (password.isNotBlank()) mapOf("X-Share-Password" to password) else emptyMap()
         val raw = api.text(
             if (parentId.isNullOrBlank()) "/api/share/$code/items" else "/api/share/$code/items?parent_id=$parentId",
             auth = false,
+            headers = headers,
         )
         return runCatching {
             val type = object : com.google.gson.reflect.TypeToken<List<com.glassous.brandy.data.model.ShareItemDto>>() {}.type
@@ -192,17 +255,46 @@ class BrandyService(val api: ApiClient) {
     suspend fun deleteTrash(id: String) { api.text("/api/disk/trash/$id", "DELETE") }
     suspend fun clearTrash() { api.text("/api/disk/trash/clear", "POST", mapOf<String, Any>()) }
     suspend fun myShares(): List<ShareDto> = api.getList("/api/disk/share/mine")
-    suspend fun createShare(itemId: String): ShareDto =
-        api.post<ShareCreateResponse>("/api/disk/share/create", mapOf("item_id" to itemId)).share ?: error("分享响应无效")
+    suspend fun createShare(itemId: String, password: String = "", expireDays: Int = 0): ShareDto =
+        api.post<ShareCreateResponse>(
+            "/api/disk/share/create",
+            buildMap<String, Any> {
+                put("item_id", itemId)
+                if (password.isNotBlank()) put("password", password)
+                if (expireDays > 0) put("expire_days", expireDays)
+            },
+        ).share ?: error("分享响应无效")
     suspend fun cancelShare(id: String) { api.text("/api/disk/share/$id", "DELETE") }
     suspend fun shareToFriend(itemId: String, friendId: String) {
         api.text("/api/disk/share/friend", "POST", mapOf("item_id" to itemId, "friend_id" to friendId))
     }
-    suspend fun shareInfo(code: String): Map<String, Any?> =
-        api.fromJson(api.text("/api/share/$code", auth = false), Map::class.java)
-    suspend fun transferShare(code: String, itemIds: List<String>, target: String) {
-        api.text("/api/disk/share/$code/transfer", "POST", mapOf("item_ids" to itemIds, "target_parent_id" to target))
+    suspend fun shareInfo(code: String, password: String = ""): Map<String, Any?> {
+        val headers = if (password.isNotBlank()) mapOf("X-Share-Password" to password) else emptyMap()
+        return api.fromJson(api.text("/api/share/$code", auth = false, headers = headers), Map::class.java)
     }
+    suspend fun transferShare(code: String, itemIds: List<String>, target: String, password: String = "") {
+        val headers = if (password.isNotBlank()) mapOf("X-Share-Password" to password) else emptyMap()
+        api.text("/api/disk/share/$code/transfer", "POST", mapOf("item_ids" to itemIds, "target_parent_id" to target), headers = headers)
+    }
+    suspend fun searchDisk(q: String = "", type: String = "", page: Int = 1, limit: Int = 50): com.glassous.brandy.data.model.DiskSearchResponse {
+        val params = buildList {
+            if (q.isNotBlank()) add("q=" + enc(q))
+            if (type.isNotBlank() && type != "all") add("type=" + enc(type))
+            add("page=$page")
+            add("limit=$limit")
+        }.joinToString("&")
+        return api.get("/api/disk/search?$params")
+    }
+    suspend fun instantUpload(sha256: String, size: Long, name: String, parentId: String? = null, mimeType: String = ""): com.glassous.brandy.data.model.InstantUploadResponse =
+        api.post("/api/disk/instant-upload", buildMap<String, Any> {
+            put("sha256", sha256)
+            put("size", size)
+            put("name", name)
+            if (!parentId.isNullOrBlank()) put("parent_id", parentId)
+            if (mimeType.isNotBlank()) put("mime_type", mimeType)
+        })
+    suspend fun diskTasks(): List<com.glassous.brandy.data.model.DiskTaskItemDto> =
+        api.get<com.glassous.brandy.data.model.DiskTasksResponse>("/api/disk/tasks").tasks
     suspend fun startUrlTransfer(url: String, target: String): UrlTransferTask =
         api.post("/api/disk/url-transfer", mapOf("url" to url, "parent_id" to target))
     suspend fun urlTransferStatus(id: String): UrlTransferTask = api.get("/api/disk/url-transfer/status/$id")

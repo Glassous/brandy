@@ -47,10 +47,21 @@ class ApiClient(
         baseUrl.trimEnd('/').replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") +
             "/api/ws?token=" + java.net.URLEncoder.encode(token, "UTF-8")
 
-    suspend fun text(path: String, method: String = "GET", body: Any? = null, auth: Boolean = true): String {
+    fun socketUrlWithTicket(ticket: String): String =
+        baseUrl.trimEnd('/').replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") +
+            "/api/ws?ticket=" + java.net.URLEncoder.encode(ticket, "UTF-8")
+
+    suspend fun text(
+        path: String,
+        method: String = "GET",
+        body: Any? = null,
+        auth: Boolean = true,
+        headers: Map<String, String> = emptyMap(),
+    ): String {
         val token = if (auth) tokenProvider() else null
         val builder = Request.Builder().url(url(path))
         if (token != null) builder.header("Authorization", "Bearer $token")
+        headers.forEach { (k, v) -> if (v.isNotBlank()) builder.header(k, v) }
         val payload = body?.let { gson.toJson(it).toRequestBody(mediaJson) }
         builder.method(method, when {
             payload != null -> payload

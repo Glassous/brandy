@@ -104,6 +104,7 @@ import com.glassous.brandy.ui.MessageFile
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
 import com.glassous.brandy.ui.components.FormTextField
+import com.glassous.brandy.ui.components.BrandyReactionBar
 import com.glassous.brandy.ui.components.InlineNotice
 import com.glassous.brandy.ui.components.SheetAction
 import com.glassous.brandy.ui.components.markdown.MarkdownText
@@ -1016,12 +1017,24 @@ private fun MessageActions(
     onPreview: (MediaKey) -> Unit, onTransfer: (MessageFile) -> Unit,
 ) {
     val overlay = LocalChatOverlay.current
+    val reactionScope = rememberCoroutineScope()
     val body = remember(message.content) { parseMessage(message.content) }
     val file = fileIndex?.let { body.attachments().getOrNull(it) }
     val text = when {
         body.kind == "text" -> body.text
         body.kind == "bundle" && file == null -> body.bundleText
         else -> ""
+    }
+    if (!message.serverId.isNullOrBlank()) {
+        BrandyReactionBar(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            onSelect = { emoji ->
+                overlay.dismiss()
+                reactionScope.launch {
+                    runCatching { container.chat.toggleReaction(message.serverId, emoji) }
+                }
+            },
+        )
     }
     if (text.isNotBlank()) {
         SheetAction(BrandyIcons.Copy, "复制") { overlay.dismiss(); onCopy(text) }

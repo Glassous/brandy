@@ -252,10 +252,16 @@ function restoreTasks() {
   for (const key of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
     const raw = localStorage.getItem(key);
     if (!raw) continue;
-    const item = JSON.parse(raw);
-    if (tasks.has(item.id) || item.key !== me.key || Date.now() - item.updated > 7 * 86400000) {
+    let item;
+    try {
+      item = JSON.parse(raw);
+    } catch {
       localStorage.removeItem(key);
-      if (!item.out && !tasks.has(item.id)) discard(item).catch(() => {});
+      continue;
+    }
+    if (!item || !item.id || tasks.has(item.id) || item.key !== me.key || Date.now() - item.updated > 7 * 86400000) {
+      localStorage.removeItem(key);
+      if (item && !item.out && item.id && !tasks.has(item.id)) discard(item).catch(() => {});
       continue;
     }
     const task = {

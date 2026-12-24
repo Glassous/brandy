@@ -83,6 +83,7 @@ data class MessageDto(
     @SerializedName("quote_id") val quoteId: String = "",
     @SerializedName("quote_sender_name") val quoteSenderName: String = "",
     @SerializedName("quote_content") val quoteContent: String = "",
+    val reactions: Map<String, List<String>> = emptyMap(),
     @SerializedName("created_at") val createdAt: String = "",
 )
 
@@ -96,6 +97,10 @@ data class GroupDto(
     val announcement: String = "",
     @SerializedName("mute_all") val muteAll: Boolean = false,
     @SerializedName("muted_members") val mutedMembers: Map<String, MuteInfoDto> = emptyMap(),
+    @SerializedName("pinned_message_ids") val pinnedMessageIds: List<String> = emptyList(),
+    @SerializedName("ai_enabled") val aiEnabled: Boolean? = null,
+    @SerializedName("ai_model") val aiModel: String = "",
+    @SerializedName("ai_context_size") val aiContextSize: Int = 30,
     @SerializedName("created_at") val createdAt: String = "",
     val avatar: String = "",
 ) {
@@ -126,6 +131,8 @@ data class DiskItemDto(
     val name: String = "",
     val type: String = "",
     val size: Long = 0,
+    val sha256: String = "",
+    @SerializedName("mime_type") val mimeType: String = "",
     val url: String = "",
     @SerializedName("cos_key") val cosKey: String = "",
     @SerializedName("created_at") val createdAt: String = "",
@@ -145,6 +152,10 @@ data class ShareDto(
     val type: String = "",
     val size: Long = 0,
     val status: String = "",
+    @SerializedName("has_password") val hasPassword: Boolean = false,
+    @SerializedName("expires_at") val expiresAt: String? = null,
+    @SerializedName("view_count") val viewCount: Long = 0,
+    @SerializedName("transfer_count") val transferCount: Long = 0,
     @SerializedName("created_at") val createdAt: String = "",
 )
 
@@ -281,3 +292,59 @@ data class QrScanData(
 data class QrConfirmData(
     val status: String = "",
 )
+
+data class UserSessionDto(
+    @SerializedName("session_id") val sessionId: String = "",
+    @SerializedName("device_name") val deviceName: String = "",
+    val ip: String = "",
+    val method: String = "",
+    @SerializedName("is_current") val isCurrent: Boolean = false,
+    @SerializedName("last_seen_at") val lastSeenAt: String = "",
+    @SerializedName("expires_at") val expiresAt: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class UserSessionsResponse(val sessions: List<UserSessionDto> = emptyList())
+
+data class UserPreferencesDto(
+    @SerializedName("pinned_chats") val pinnedChats: List<String> = emptyList(),
+    @SerializedName("hidden_chats") val hiddenChats: List<String> = emptyList(),
+    @SerializedName("muted_chats") val mutedChats: List<String> = emptyList(),
+    val theme: Map<String, Any?> = emptyMap(),
+)
+
+data class GroupAiConfigDto(
+    @SerializedName("ai_enabled") val aiEnabled: Boolean = true,
+    @SerializedName("ai_model") val aiModel: String = "",
+    @SerializedName("ai_context_size") val aiContextSize: Int = 30,
+)
+
+data class DiskSearchResponse(
+    val items: List<DiskItemDto> = emptyList(),
+    val total: Int = 0,
+    val page: Int = 1,
+    val limit: Int = 50,
+)
+
+data class DiskTaskItemDto(
+    val id: String = "",
+    val status: String = "",
+    val filename: String = "",
+    val size: Long = 0,
+    val progress: Int = 0,
+    @SerializedName("error_message") val errorMessage: String = "",
+    @SerializedName("updated_at") val updatedAt: String = "",
+)
+
+data class DiskTasksResponse(val tasks: List<DiskTaskItemDto> = emptyList())
+
+data class InstantUploadResponse(
+    val hit: Boolean = false,
+    val item: DiskItemDto? = null,
+)
+
+data class ReactionResponse(val reactions: Map<String, List<String>> = emptyMap())
+
+data class GroupItemsResponse(val items: List<DiskItemDto> = emptyList())
+
+data class PinnedMessagesResponse(val messages: List<MessageDto> = emptyList())

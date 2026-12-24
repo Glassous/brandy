@@ -81,7 +81,9 @@ class AppContainer(context: Context) {
                         if (token != null) realtime.connect(token)
                         val changed = lastAccount != state.user.id
                         lastAccount = state.user.id
-                        if (changed) scope.launch { chat.catchUp(state.user.id) }
+                        if (changed) scope.launch {
+                            runCatching { chat.catchUp(state.user.id) }
+                        }
                     }
                     SessionState.LoggedOut -> {
                         withContext(Dispatchers.Main) { transfer.shutdown() }
@@ -101,7 +103,9 @@ class AppContainer(context: Context) {
             realtime.state.collect { state ->
                 if (state == ConnectionState.Connected && lastConnection != ConnectionState.Connected) {
                     val account = session.accountId
-                    if (account.isNotBlank()) chat.catchUp(account)
+                    if (account.isNotBlank()) scope.launch {
+                        runCatching { chat.catchUp(account) }
+                    }
                 }
                 lastConnection = state
             }
@@ -115,7 +119,9 @@ class AppContainer(context: Context) {
         previewSession.onAppForegroundChanged(true)
         val account = session.accountId
         if (account.isNotBlank() && sessionStore.current() != null) {
-            scope.launch { chat.catchUp(account) }
+            scope.launch {
+                runCatching { chat.catchUp(account) }
+            }
         }
     }
 

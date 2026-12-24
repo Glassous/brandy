@@ -227,14 +227,15 @@ private class DriveViewModel(private val container: AppContainer, private val fo
         }
     }
 
-    fun createShare(item: DiskItemDto) {
+    fun createShare(item: DiskItemDto, password: String = "", expireDays: Int = 0) {
         if (busy) return
         viewModelScope.launch {
             busy = true
             try {
-                val share = container.service.createShare(item.id)
+                val share = container.service.createShare(item.id, password.trim(), expireDays)
+                val suffix = if (password.isNotBlank()) "（提取码：${password.trim()}）" else ""
                 copyLink(share.code)
-                notice = "分享链接已复制"
+                notice = "分享链接已复制$suffix"
                 error = null
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = e.message ?: "分享失败" }
@@ -299,6 +300,9 @@ fun DriveListScreen(
     var renaming by remember { mutableStateOf<DiskItemDto?>(null) }
     var renameInput by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<DiskItemDto?>(null) }
+    var shareTarget by remember { mutableStateOf<DiskItemDto?>(null) }
+    var sharePassword by remember { mutableStateOf("") }
+    var shareExpireDays by remember { mutableStateOf(0) }
     var friendTarget by remember { mutableStateOf<DiskItemDto?>(null) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
@@ -609,7 +613,7 @@ fun DriveListScreen(
                     SheetAction(BrandyIcons.Edit, "重命名") { actionItem = null; renameInput = item.name; renaming = item }
                     SheetAction(BrandyIcons.FolderMove, "移动到…") { actionItem = null; onPicker("move", item.id) }
                     SheetAction(BrandyIcons.FolderCopy, "复制到…") { actionItem = null; onPicker("copy", item.id) }
-                    SheetAction(BrandyIcons.Copy, "复制分享链接") { actionItem = null; vm.createShare(item) }
+                    SheetAction(BrandyIcons.Copy, "复制分享链接") { actionItem = null; sharePassword = ""; shareExpireDays = 0; shareTarget = item }
                     SheetAction(BrandyIcons.Send, "发送给好友") { actionItem = null; friendTarget = item }
                     SheetAction(BrandyIcons.Trash, "移到回收站", danger = true) { actionItem = null; deleting = item }
                 }
@@ -623,6 +627,37 @@ fun DriveListScreen(
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { renaming = null }) { Text("取消") } },
     ) }
     deleting?.let { item -> ConfirmDialog("移到回收站", "“${item.name}”将被移到回收站，之后可以恢复。", "移到回收站", { deleting = null; vm.delete(item) }, { deleting = null }, danger = true) }
+    shareTarget?.let { item ->
+        LiquidGlassAlertDialog(
+            onDismissRequest = { shareTarget = null },
+            title = { Text("创建分享链接") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FormTextField(sharePassword, { sharePassword = it }, "提取码（选填，留空则公开访问）")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "永久", 1 to "1天", 7 to "7天", 30 to "30天").forEach { (days, label) ->
+                            com.glassous.brandy.ui.components.BrandyGlassPillChip(
+                                label = label,
+                                selected = shareExpireDays == days,
+                                onClick = { shareExpireDays = days },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    val pwd = sharePassword
+                    val days = shareExpireDays
+                    shareTarget = null
+                    vm.createShare(item, pwd, days)
+                }) { Text("创建并复制") }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { shareTarget = null }) { Text("取消") }
+            },
+        )
+    }
     friendTarget?.let { item -> FriendPickerSheet(item.name, vm.friends.orEmpty(), vm::shareToFriend, item) { friendTarget = null } }
 }
 

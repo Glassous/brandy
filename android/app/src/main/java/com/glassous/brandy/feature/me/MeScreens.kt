@@ -60,6 +60,10 @@ import com.glassous.brandy.data.repository.SessionState
 import com.glassous.brandy.navigation.BrandyOrigins
 import com.glassous.brandy.ui.appViewModel
 import com.glassous.brandy.ui.components.AppAvatar
+import com.glassous.brandy.ui.components.BrandyGlassInfoBanner
+import com.glassous.brandy.ui.components.BrandyGlassPillChip
+import com.glassous.brandy.ui.components.BrandyShimmerBlock
+import com.glassous.brandy.ui.components.BrandySpecularGlassCard
 import com.glassous.brandy.ui.components.ConfirmDialog
 import com.glassous.brandy.ui.components.DetailPage
 import com.glassous.brandy.ui.components.FormTextField
@@ -122,7 +126,12 @@ fun MeScreen(
                     shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 ) { titleModifier ->
-                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCard)) {
+                    BrandySpecularGlassCard(
+                        shape = RoundedCornerShape(24.dp),
+                        accentTint = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = onEditCard,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                             AppAvatar(user.avatar, user.displayName, 64.dp)
                             Spacer(Modifier.width(16.dp))
@@ -315,17 +324,64 @@ private class SecurityViewModel(private val container: AppContainer) : ViewModel
     var new by mutableStateOf("")
     var busy by mutableStateOf(false)
         private set
+    var loadingSessions by mutableStateOf(true)
+        private set
+    var sessions by mutableStateOf<List<com.glassous.brandy.data.model.UserSessionDto>>(emptyList())
+        private set
     var error by mutableStateOf<String?>(null)
         private set
     var notice by mutableStateOf("")
         private set
+
+    init { refreshSessions() }
+
+    fun refreshSessions() {
+        viewModelScope.launch {
+            loadingSessions = true
+            try {
+                sessions = container.service.userSessions()
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "获取设备列表失败" }
+            finally { loadingSessions = false }
+        }
+    }
+
+    fun revoke(sid: String) {
+        viewModelScope.launch {
+            busy = true
+            try {
+                container.service.revokeSession(sid)
+                notice = "已下线该设备"
+                error = null
+                refreshSessions()
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "下线失败" }
+            finally { busy = false }
+        }
+    }
+
+    fun revokeOthers() {
+        viewModelScope.launch {
+            busy = true
+            try {
+                container.service.revokeOtherSessions()
+                notice = "已下线其他所有设备"
+                error = null
+                refreshSessions()
+            } catch (e: CancellationException) { throw e }
+            catch (e: ApiException) { error = e.message ?: "操作失败" }
+            finally { busy = false }
+        }
+    }
+
     fun submit() {
         if (busy) return
         viewModelScope.launch {
             busy = true
             try {
                 container.service.changePassword(old, new)
-                old = ""; new = ""; notice = "密码已修改"; error = null
+                old = ""; new = ""; notice = "密码已修改，其他设备会话已失效"; error = null
+                refreshSessions()
             } catch (e: CancellationException) { throw e }
             catch (e: ApiException) { error = e.message ?: "修改失败" }
             finally { busy = false }
@@ -336,16 +392,108 @@ private class SecurityViewModel(private val container: AppContainer) : ViewModel
 @Composable
 fun MeSecurityScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = appViewModel { SecurityViewModel(it) }
-    DetailPage(title = "账号安全", onBack = onBack) { padding ->
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(20.dp)) {
+    var revokeTarget by remember { mutableStateOf<com.glassous.brandy.data.model.UserSessionDto?>(null) }
+    var confirmRevokeAll by remember { mutableStateOf(false) }
+
+    DetailPage(title = "安全中心", onBack = onBack) { padding ->
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (vm.notice.isNotBlank()) InlineNotice(vm.notice)
-            vm.error?.let { InlineNotice(it, isError = true) }
-            FormTextField(vm.old, { vm.old = it }, "当前密码", password = true, keyboardType = KeyboardType.Password)
-            Spacer(Modifier.height(12.dp))
-            FormTextField(vm.new, { vm.new = it }, "新密码", password = true, keyboardType = KeyboardType.Password)
-            Spacer(Modifier.height(18.dp))
-            PrimaryActionButton("修改密码", vm::submit, enabled = vm.old.isNotBlank() && vm.new.isNotBlank(), loading = vm.busy)
+            vm.error?.let { InlineNotice(it, isError = true, onRetry = vm::refreshSessions) }
+
+            Text("修改密码", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            BrandySpecularGlassCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    FormTextField(vm.old, { vm.old = it }, "当前密码", password = true, keyboardType = KeyboardType.Password)
+                    Spacer(Modifier.height(10.dp))
+                    FormTextField(vm.new, { vm.new = it }, "新密码（至少 6 位）", password = true, keyboardType = KeyboardType.Password)
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryActionButton("修改密码", vm::submit, enabled = vm.old.isNotBlank() && vm.new.length >= 6, loading = vm.busy)
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("活跃登录设备", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                if (vm.sessions.count { !it.isCurrent } > 0) {
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmRevokeAll = true }, enabled = !vm.busy) {
+                        Text("下线其他设备", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            when {
+                vm.loadingSessions -> Column(Modifier.padding(top = 8.dp)) {
+                    repeat(2) {
+                        BrandyShimmerBlock(Modifier.fillMaxWidth().height(72.dp).padding(vertical = 5.dp), shape = RoundedCornerShape(18.dp))
+                    }
+                }
+                vm.sessions.isEmpty() -> BrandyGlassInfoBanner(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Icon(BrandyIcons.Devices, null, tint = MaterialTheme.colorScheme.primary)
+                    Text("当前没有可管理的其他登录设备", style = MaterialTheme.typography.bodyMedium)
+                }
+                else -> Column(Modifier.padding(top = 6.dp)) {
+                    vm.sessions.forEach { s ->
+                        val icon = when {
+                            s.deviceName.contains("Android", true) || s.deviceName.contains("iOS", true) -> BrandyIcons.Smartphone
+                            s.deviceName.contains("桌面", true) -> BrandyIcons.Laptop
+                            else -> BrandyIcons.Devices
+                        }
+                        BrandySpecularGlassCard(
+                            shape = RoundedCornerShape(18.dp),
+                            accentTint = if (s.isCurrent) MaterialTheme.colorScheme.primaryContainer else null,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, tint = if (s.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(s.deviceName.ifBlank { "未知设备" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        if (s.isCurrent) {
+                                            Spacer(Modifier.width(8.dp))
+                                            BrandyGlassPillChip(label = "本机", selected = true, onClick = {})
+                                        }
+                                    }
+                                    val meta = listOfNotNull(
+                                        s.ip.takeIf { it.isNotBlank() },
+                                        s.lastSeenAt.take(10).takeIf { it.isNotBlank() },
+                                    ).joinToString(" · ")
+                                    if (meta.isNotBlank()) {
+                                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (!s.isCurrent) {
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { revokeTarget = s }, enabled = !vm.busy) {
+                                        Text("下线", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
         }
+    }
+    revokeTarget?.let { s ->
+        ConfirmDialog(
+            "下线设备",
+            "确定要将「${s.deviceName.ifBlank { "未知设备" }}」退出登录吗？",
+            "下线",
+            { revokeTarget = null; vm.revoke(s.sessionId) },
+            { revokeTarget = null },
+            danger = true,
+        )
+    }
+    if (confirmRevokeAll) {
+        ConfirmDialog(
+            "下线其他所有设备",
+            "除当前设备外，所有已登录设备都需要重新验证登录。",
+            "确认下线",
+            { confirmRevokeAll = false; vm.revokeOthers() },
+            { confirmRevokeAll = false },
+            danger = true,
+        )
     }
 }
 

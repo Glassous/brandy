@@ -760,7 +760,9 @@ function refresh() {
   if (value.startsWith('f')) send({ type: 'list', target: value.slice(1) });
   updateTargets();
 }
-let connecting = false;
+let connecting = false,
+  retryTimer = null,
+  refreshTimer = null;
 async function connect() {
   if (connecting || (ws && ws.readyState < 2)) return;
   connecting = true;
@@ -808,7 +810,11 @@ async function connect() {
   }
 }
 function schedule() {
-  if (active) setTimeout(connect, Math.min(30000, 1500 * 2 ** retry++));
+  if (!active || retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (active) connect();
+  }, Math.min(30000, 1500 * 2 ** retry++));
 }
 async function setLAN(data) {
   if (!data || data.expires < Date.now()) return;
@@ -849,19 +855,30 @@ async function start(config) {
   $('storage').textContent = native
     ? '接收位置 · 下载 / Brandy'
     : '接收位置 · 浏览器本地收件箱。请及时另存，清除站点数据会删除未导出的文件。';
-  for (const t of JSON.parse(localStorage.getItem('xfer:history:' + account) || '[]')) tasks.set(t.id, t);
+  try {
+    const savedHistory = JSON.parse(localStorage.getItem('xfer:history:' + account) || '[]');
+    if (Array.isArray(savedHistory)) {
+      for (const t of savedHistory) if (t && t.id) tasks.set(t.id, t);
+    }
+  } catch {
+    localStorage.removeItem('xfer:history:' + account);
+  }
   restoreTasks();
   pick([]);
   render();
   updateTargets();
   if (token) {
     connect();
-    setInterval(() => {
+    refreshTimer = setInterval(() => {
       if (online) {
         send({ type: 'ping' });
         refresh();
       }
     }, 12000);
+    window.addEventListener('pagehide', () => {
+      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    }, { once: true });
     window.addEventListener('focus', () => {
       if (online)
         refreshFriends()
