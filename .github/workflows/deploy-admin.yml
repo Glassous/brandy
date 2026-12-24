@@ -1,11 +1,17 @@
 name: Build and deploy admin
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'admin/**'
+      - '.github/workflows/deploy-admin.yml'
   workflow_dispatch:
     inputs:
       deploy_path:
-        description: Existing admin static site directory on the server
-        required: true
+        description: Optional override for admin static site directory on the server
+        required: false
         type: string
 
 concurrency:
@@ -35,5 +41,5 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
           source: 'admin/dist/*'
-          target: ${{ inputs.deploy_path }}
+          target: ${{ inputs.deploy_path || secrets.ADMIN_DEPLOY_PATH }}
           strip_components: 2
