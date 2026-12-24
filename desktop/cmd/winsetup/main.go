@@ -17,7 +17,7 @@ import (
 )
 
 // version 在构建时通过 -ldflags "-X main.version=..." 注入。
-var version = "1.0.0"
+var version = "2.0.0"
 
 //go:embed web
 var webAssets embed.FS

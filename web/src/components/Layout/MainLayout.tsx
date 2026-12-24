@@ -4,7 +4,7 @@ import { useApp } from '../../contexts/AppContext';
 import { Avatar } from '../shared/Avatar';
 import { API_BASE } from '../../config';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRightLeft } from 'lucide-react';
+import { ArrowRightLeft, Monitor } from 'lucide-react';
 import { TransferHost } from '../TransferHost';
 import { Portal } from '../shared/Portal';
 import {
@@ -29,6 +29,8 @@ export function MainLayout() {
   const [invitations, setInvitations] = useState(0);
   const { chats, friendRequests, activeChatFriendId, user } = useApp();
   const [downloadUrl, setDownloadUrl] = useState<string>('');
+  const [desktopDownloadUrl, setDesktopDownloadUrl] = useState<string>('');
+  const [desktopVersionName, setDesktopVersionName] = useState<string>('');
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneAnchor, setPhoneAnchor] = useState<{ left: number; top: number } | null>(null);
   const phoneBtnRef = useRef<HTMLButtonElement>(null);
@@ -94,7 +96,7 @@ export function MainLayout() {
   useEffect(() => () => clearPhoneTimer(), [clearPhoneTimer]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/app/version`)
+    fetch(`${API_BASE}/api/app/version?platform=android`)
       .then(res => {
         if (res.ok) return res.json();
         throw new Error('Failed to fetch');
@@ -104,6 +106,18 @@ export function MainLayout() {
       })
       .catch(() => {
         setDownloadUrl(window.location.origin + '/apk/brandy.apk');
+      });
+
+    fetch(`${API_BASE}/api/app/version?platform=desktop`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data && data.download_url) {
+          setDesktopDownloadUrl(data.download_url);
+          setDesktopVersionName(data.version_name || '');
+        }
+      })
+      .catch(() => {
+        setDesktopDownloadUrl('');
       });
   }, []);
 
@@ -190,6 +204,19 @@ export function MainLayout() {
         </div>
 
         <div className="app-sidebar__footer">
+          {desktopDownloadUrl && (
+            <a
+              href={desktopDownloadUrl}
+              download
+              target="_blank"
+              rel="noreferrer"
+              className="m3e-icon-btn m3e-icon-btn--standard m3e-icon-btn--sm"
+              aria-label={`下载 Windows 桌面端${desktopVersionName ? ` v${desktopVersionName}` : ''}`}
+              data-tooltip={`下载桌面端${desktopVersionName ? ` v${desktopVersionName}` : ''}`}
+            >
+              <Monitor size={20} />
+            </a>
+          )}
           <button
             ref={phoneBtnRef}
             type="button"

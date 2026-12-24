@@ -60,8 +60,11 @@ export interface SystemStats {
   online_users: number;
 }
 
+export type AppPlatform = 'android' | 'desktop';
+
 export interface AppVersion {
   id: string;
+  platform?: AppPlatform;
   version_code: number;
   version_name: string;
   download_url: string;

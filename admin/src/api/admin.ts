@@ -24,7 +24,10 @@ export interface UpdateUserPayload {
   vip_months?: number;
 }
 
+export type AppPlatform = 'android' | 'desktop';
+
 export interface PublishVersionPayload {
+  platform?: AppPlatform;
   version_code: number;
   version_name: string;
   download_url: string;
@@ -63,11 +66,12 @@ export function deleteAdminGroup(id: string): Promise<{ message: string }> {
   return api(`/api/admin/groups/${id}`, { method: 'DELETE' });
 }
 
-/** 上传 APK 至对象存储，返回可下载 URL */
-export function uploadApk(file: File): Promise<{ url: string; filename: string }> {
+/** 上传安装包（Android .apk 或桌面端 .exe/.zip）至对象存储，返回可下载 URL */
+export function uploadApk(file: File, platform: AppPlatform = 'android'): Promise<{ url: string; filename: string; platform?: AppPlatform }> {
   const formData = new FormData();
   formData.append('file', file);
-  return api('/api/admin/app/upload', { method: 'POST', formData });
+  formData.append('platform', platform);
+  return api('/api/admin/app/upload', { method: 'POST', query: { platform }, formData });
 }
 
 /** 发布新版本 */
@@ -76,13 +80,13 @@ export function publishAppVersion(payload: PublishVersionPayload): Promise<{ mes
 }
 
 /** 版本发布历史（按时间倒序） */
-export function getVersionHistory(): Promise<AppVersion[]> {
-  return api('/api/admin/app/versions');
+export function getVersionHistory(platform: AppPlatform = 'android'): Promise<AppVersion[]> {
+  return api('/api/admin/app/versions', { query: { platform } });
 }
 
 /** 当前线上最新版本（公开接口） */
-export function getCurrentAppVersion(): Promise<AppVersion> {
-  return api('/api/app/version');
+export function getCurrentAppVersion(platform: AppPlatform = 'android'): Promise<AppVersion> {
+  return api('/api/app/version', { query: { platform } });
 }
 
 // ============ System Settings ============

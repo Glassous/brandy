@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, ExternalLink, RefreshCw, Rocket, Upload } from 'lucide-react';
+import { Download, ExternalLink, Monitor, RefreshCw, Rocket, Smartphone, Upload } from 'lucide-react';
 import {
   getCurrentAppVersion,
   getVersionHistory,
   publishAppVersion,
   uploadApk,
+  type AppPlatform,
 } from '../api/admin';
 import { ApiError } from '../api/client';
 import type { AppVersion } from '../api/types';
@@ -33,10 +34,46 @@ const EMPTY_FORM: PublishFormState = {
   minSupported: '',
 };
 
+const PLATFORM_META: Record<
+  AppPlatform,
+  {
+    label: string;
+    subtitle: string;
+    accept: string;
+    exts: string[];
+    packageLabel: string;
+    hint: string;
+    versionPlaceholder: string;
+    urlPlaceholder: string;
+  }
+> = {
+  android: {
+    label: 'Android 客户端',
+    subtitle: '管理 Android 客户端安装包与版本更新策略',
+    accept: '.apk',
+    exts: ['.apk'],
+    packageLabel: 'APK 安装包',
+    hint: '仅支持上传 .apk 格式，上传后自动填入对象存储直链',
+    versionPlaceholder: '例如 2.0.0',
+    urlPlaceholder: 'https://… 或先上传 APK 自动填入',
+  },
+  desktop: {
+    label: 'Windows 桌面端',
+    subtitle: '管理 Windows 桌面端安装包（Web 端直接提供直链下载）',
+    accept: '.exe,.zip',
+    exts: ['.exe', '.zip'],
+    packageLabel: '桌面端安装包 (.exe / .zip)',
+    hint: '支持上传 .exe 安装程序或 .zip 便携包，上传后自动填入直链',
+    versionPlaceholder: '例如 2.0.0',
+    urlPlaceholder: 'https://… 或先上传 .exe/.zip 自动填入',
+  },
+};
+
 export function VersionsPage() {
   const toast = useToast();
+  const [platform, setPlatform] = useState<AppPlatform>('android');
+  const meta = PLATFORM_META[platform];
 
-  // ---- 版本列表与当前版本 ----
   const [history, setHistory] = useState<AppVersion[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [current, setCurrent] = useState<AppVersion | null>(null);
@@ -46,7 +83,7 @@ export function VersionsPage() {
   const loadVersionData = useCallback(async () => {
     setHistoryLoading(true);
     try {
-      const h = await getVersionHistory();
+      const h = await getVersionHistory(platform);
       setHistory(h);
     } catch (err) {
       setHistory([]);
@@ -58,17 +95,16 @@ export function VersionsPage() {
     }
 
     try {
-      const c = await getCurrentAppVersion();
+      const c = await getCurrentAppVersion(platform);
       setCurrent(c);
       setCurrentError('');
     } catch (err) {
-      // 尚未发布版本时该接口返回 404，仅在顶部横幅提示，不影响历史展示
       setCurrent(null);
-      setCurrentError(err instanceof ApiError ? err.message : '暂无版本信息');
+      setCurrentError(err instanceof ApiError ? err.message : `暂无 ${PLATFORM_META[platform].label} 发布版本`);
     } finally {
       setHistoryLoading(false);
     }
-  }, [toast]);
+  }, [platform, toast]);
 
   useEffect(() => {
     void loadVersionData();
@@ -77,7 +113,6 @@ export function VersionsPage() {
   const maxCode =
     history && history.length > 0 ? Math.max(...history.map((v) => v.version_code)) : 0;
 
-  // ---- 发布表单 ----
   const [form, setForm] = useState<PublishFormState>(EMPTY_FORM);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -87,6 +122,18 @@ export function VersionsPage() {
   const [uploadedName, setUploadedName] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const switchPlatform = (next: AppPlatform) => {
+    if (next === platform) return;
+    setPlatform(next);
+    setForm(EMPTY_FORM);
+    setForceUpdate(false);
+    setFile(null);
+    setUploadedName('');
+    setCurrent(null);
+    setCurrentError('');
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
   const update = (field: keyof PublishFormState) => (value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
@@ -94,8 +141,9 @@ export function VersionsPage() {
   const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (!f.name.toLowerCase().endsWith('.apk')) {
-      toast.error('仅支持上传 .apk 格式的安装包');
+    const lower = f.name.toLowerCase();
+    if (!meta.exts.some((ext) => lower.endsWith(ext))) {
+      toast.error(`仅支持上传 ${meta.exts.join(' / ')} 格式的安装包`);
       e.target.value = '';
       return;
     }
@@ -104,19 +152,19 @@ export function VersionsPage() {
 
   const handleUpload = async () => {
     if (!file) {
-      toast.error('请先选择 .apk 安装包');
+      toast.error(`请先选择 ${meta.exts.join(' / ')} 安装包`);
       return;
     }
     setUploading(true);
     try {
-      const res = await uploadApk(file);
+      const res = await uploadApk(file, platform);
       setForm((prev) => ({ ...prev, downloadUrl: res.url }));
       setUploadedName(res.filename);
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
-      toast.success('APK 上传成功，下载地址已自动填入');
+      toast.success('安装包上传成功，直链地址已自动填入');
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'APK 上传失败');
+      toast.error(err instanceof ApiError ? err.message : '安装包上传失败');
     } finally {
       setUploading(false);
     }
@@ -130,7 +178,7 @@ export function VersionsPage() {
     const minNum = form.minSupported.trim() === '' ? 0 : Number(form.minSupported);
 
     if (!versionName) {
-      toast.error('请输入版本名称，例如 1.2.0');
+      toast.error('请输入版本名称，例如 2.0.0');
       return;
     }
     if (!Number.isInteger(codeNum) || codeNum <= 0) {
@@ -142,7 +190,7 @@ export function VersionsPage() {
       return;
     }
     if (!downloadUrl) {
-      toast.error('请上传 APK 或填写下载地址');
+      toast.error('请上传安装包或填写直链下载地址');
       return;
     }
     if (!isValidHttpUrl(downloadUrl)) {
@@ -153,6 +201,7 @@ export function VersionsPage() {
     setPublishing(true);
     try {
       await publishAppVersion({
+        platform,
         version_code: codeNum,
         version_name: versionName,
         download_url: downloadUrl,
@@ -160,7 +209,7 @@ export function VersionsPage() {
         force_update: forceUpdate,
         min_supported_version_code: minNum,
       });
-      toast.success('版本发布成功');
+      toast.success(`${meta.label} 版本发布成功`);
       setForm(EMPTY_FORM);
       setForceUpdate(false);
       setUploadedName('');
@@ -177,16 +226,32 @@ export function VersionsPage() {
       <div className="page-head">
         <div>
           <h2>版本发布</h2>
-          <p>管理 Android 客户端安装包与版本更新策略</p>
+          <p>{meta.subtitle}</p>
         </div>
-        <Button
-          variant="secondary"
-          icon={<RefreshCw size={16} />}
-          loading={historyLoading}
-          onClick={() => setLoadKey((k) => k + 1)}
-        >
-          刷新
-        </Button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Button
+            variant={platform === 'android' ? 'primary' : 'secondary'}
+            icon={<Smartphone size={16} />}
+            onClick={() => switchPlatform('android')}
+          >
+            Android
+          </Button>
+          <Button
+            variant={platform === 'desktop' ? 'primary' : 'secondary'}
+            icon={<Monitor size={16} />}
+            onClick={() => switchPlatform('desktop')}
+          >
+            桌面端
+          </Button>
+          <Button
+            variant="secondary"
+            icon={<RefreshCw size={16} />}
+            loading={historyLoading}
+            onClick={() => setLoadKey((k) => k + 1)}
+          >
+            刷新
+          </Button>
+        </div>
       </div>
 
       <section className="current-version">
@@ -197,7 +262,7 @@ export function VersionsPage() {
             </span>
             <div className="current-version-main">
               <div className="current-version-title">
-                当前线上版本 v{current.version_name}
+                当前 {meta.label} 线上版本 v{current.version_name}
                 <Badge tone="blue">code {current.version_code}</Badge>
                 {current.force_update && <Badge tone="red">强制更新</Badge>}
               </div>
@@ -218,12 +283,12 @@ export function VersionsPage() {
               <span className="btn-icon">
                 <ExternalLink size={16} />
               </span>
-              <span>下载</span>
+              <span>直链下载</span>
             </a>
           </>
         ) : (
           <div className="current-version-empty">
-            {currentError || '正在读取版本信息…'}
+            {currentError || `暂无 ${meta.label} 发布版本`}
           </div>
         )}
       </section>
@@ -231,14 +296,14 @@ export function VersionsPage() {
       <div className="versions-grid">
         <section className="panel">
           <div className="panel-head">
-            <h3>发布新版本</h3>
+            <h3>发布 {meta.label} 新版本</h3>
             {maxCode > 0 && <span className="panel-note">当前最高 code：{formatNumber(maxCode)}</span>}
           </div>
           <form className="panel-body version-form" onSubmit={handlePublish}>
             <div className="form-grid">
               <Input
                 label="版本名称 *"
-                placeholder="例如 1.2.0"
+                placeholder={meta.versionPlaceholder}
                 value={form.versionName}
                 onChange={(e) => update('versionName')(e.target.value)}
               />
@@ -253,12 +318,12 @@ export function VersionsPage() {
             </div>
 
             <div className="field">
-              <label className="field-label">APK 安装包</label>
+              <label className="field-label">{meta.packageLabel}</label>
               <div className="upload-row">
                 <input
                   ref={fileRef}
                   type="file"
-                  accept=".apk"
+                  accept={meta.accept}
                   className="upload-input"
                   onChange={handleFileSelect}
                 />
@@ -270,21 +335,21 @@ export function VersionsPage() {
                   onClick={() => void handleUpload()}
                   disabled={!file}
                 >
-                  上传并生成链接
+                  上传并生成直链
                 </Button>
               </div>
               <p className="field-hint">
                 {uploadedName
-                  ? `已上传：${uploadedName}，链接已填入下方输入框`
+                  ? `已上传：${uploadedName}，直链已填入下方输入框`
                   : file
                     ? `已选择：${file.name}`
-                    : '文件将上传到对象存储，可省去手动配置下载地址'}
+                    : meta.hint}
               </p>
             </div>
 
             <Input
-              label="下载地址 *"
-              placeholder="https://… 或先上传 APK 自动填入"
+              label="直链下载地址 *"
+              placeholder={meta.urlPlaceholder}
               value={form.downloadUrl}
               onChange={(e) => update('downloadUrl')(e.target.value)}
             />
@@ -326,14 +391,14 @@ export function VersionsPage() {
             </div>
 
             <Button type="submit" block loading={publishing} icon={<Rocket size={16} />}>
-              发布版本
+              发布 {meta.label} 版本
             </Button>
           </form>
         </section>
 
         <section className="panel">
           <div className="panel-head">
-            <h3>版本历史</h3>
+            <h3>{meta.label} 版本历史</h3>
             <span className="panel-note">共 {history?.length ?? 0} 个版本</span>
           </div>
           <div className="panel-body panel-body-plain">
@@ -342,7 +407,7 @@ export function VersionsPage() {
                 <Spinner size={30} />
               </div>
             ) : !history || history.length === 0 ? (
-              <EmptyState title="暂无历史版本" description="发布第一个版本后会在此展示" />
+              <EmptyState title="暂无历史版本" description={`发布第一个 ${meta.label} 版本后会在此展示`} />
             ) : (
               <div className="table-wrap">
                 <table className="table">
@@ -374,7 +439,7 @@ export function VersionsPage() {
                             href={v.download_url}
                             target="_blank"
                             rel="noreferrer"
-                            title="打开下载链接"
+                            title="打开下载直链"
                           >
                             <ExternalLink size={16} />
                           </a>

@@ -251,6 +251,7 @@ type Sticker struct {
 
 type AppVersion struct {
 	ID                      primitive.ObjectID `bson:"_id,omitempty" json:"id"`
+	Platform                string             `bson:"platform,omitempty" json:"platform,omitempty"` // "android" | "desktop"
 	VersionCode             int                `bson:"version_code" json:"version_code"`
 	VersionName             string             `bson:"version_name" json:"version_name"`
 	DownloadURL             string             `bson:"download_url" json:"download_url"`
