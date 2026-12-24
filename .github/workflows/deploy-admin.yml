@@ -43,3 +43,4 @@ jobs:
           source: 'admin/dist/*'
           target: ${{ inputs.deploy_path || secrets.ADMIN_DEPLOY_PATH }}
           strip_components: 2
+          overwrite: true
