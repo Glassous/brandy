@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 	"time"
 
 	"brandybackend/db"
@@ -16,42 +20,59 @@ import (
 )
 
 func CORSMiddleware() gin.HandlerFunc {
+	raw := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGINS"))
+	allowAll := raw == "" || raw == "*"
+	allowed := make(map[string]bool)
+	if !allowAll {
+		for _, item := range strings.Split(raw, ",") {
+			origin := strings.TrimSpace(item)
+			if origin != "" {
+				allowed[origin] = true
+			}
+		}
+	}
+
 	return func(c *gin.Context) {
-		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, accept, origin, Cache-Control, X-Requested-With")
+		origin := strings.TrimSpace(c.GetHeader("Origin"))
+		if allowAll {
+			if origin != "" {
+				c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
+				c.Writer.Header().Set("Vary", "Origin")
+				c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
+			} else {
+				c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
+			}
+		} else if origin != "" && allowed[origin] {
+			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
+			c.Writer.Header().Set("Vary", "Origin")
+			c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
+		}
+
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, X-Share-Password, accept, origin, Cache-Control, X-Requested-With")
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS, GET, PUT, DELETE")
 
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)
 			return
 		}
-
 		c.Next()
 	}
 }
 
 func main() {
-	// Load environmental variables from .env (ignored if file not present e.g. in Docker production)
 	if err := godotenv.Load(); err != nil {
 		log.Println("Note: No .env file found, using system environment variables")
 	}
 
-	// Initialize database connections
 	db.InitDB()
-
-	// Initialize JWT settings
 	middleware.InitJWT()
 
-	// Start WebSocket Hub in background
 	go handlers.GlobalHub.Start()
 
-	// Start recycle cleaner (定时清理过期回收站项, 物理删 COS)
 	rootCtx, rootCancel := context.WithCancel(context.Background())
 	defer rootCancel()
 	handlers.StartRecycleCleaner(rootCtx)
 
-	// Setup Gin
 	r := gin.Default()
 	r.Use(CORSMiddleware())
 	r.GET("/healthz", func(c *gin.Context) {
@@ -61,7 +82,12 @@ func main() {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+		onlineUsers, onlineConns := handlers.GlobalHub.Stats()
+		c.JSON(http.StatusOK, gin.H{
+			"status":             "ok",
+			"online_users":       onlineUsers,
+			"online_connections": onlineConns,
+		})
 	})
 
 	// Public Routes with stricter rate limiting for auth endpoints
@@ -75,7 +101,6 @@ func main() {
 		auth.POST("/reset-password", handlers.ResetPassword)
 	}
 
-	// QR login polling needs higher rate limits
 	qrAuth := r.Group("/api/auth/qr")
 	qrAuth.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
 	{
@@ -83,7 +108,7 @@ func main() {
 		qrAuth.GET("/status", handlers.GetQRStatus)
 	}
 
-	// Public Share Routes (无需登录, 供对外分享页访问)
+	// Public Share Routes
 	publicShare := r.Group("/api/share")
 	publicShare.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
 	{
@@ -112,29 +137,27 @@ func main() {
 		adminAPI.DELETE("/users/:id", handlers.DeleteAdminUser)
 		adminAPI.GET("/groups", handlers.GetAdminGroups)
 		adminAPI.DELETE("/groups/:id", handlers.DeleteAdminGroup)
+		adminAPI.GET("/audit-logs", handlers.GetAdminAuditLogs)
+		adminAPI.GET("/recycle/stats", handlers.GetAdminRecycleStats)
+		adminAPI.POST("/recycle/run", handlers.TriggerAdminRecycleRun)
 
-		// Android version control routes
 		adminAPI.POST("/app/version", handlers.PublishAppVersion)
 		adminAPI.GET("/app/versions", handlers.GetVersionHistory)
 		adminAPI.POST("/app/upload", handlers.UploadApk)
 
-		// System settings (admin)
 		adminAPI.GET("/system/settings", handlers.GetAdminSystemSettings)
 		adminAPI.PUT("/system/settings", handlers.UpdateAdminSystemSettings)
 
-		// Invite codes management (admin)
 		adminAPI.GET("/invite-codes", handlers.ListInviteCodes)
 		adminAPI.POST("/invite-codes", handlers.CreateInviteCodes)
 		adminAPI.POST("/invite-codes/:id/revoke", handlers.RevokeInviteCode)
 
-		// Cloud disk maintenance (admin)
 		adminAPI.POST("/disk/refresh-names", handlers.AdminRefreshDiskFileNames)
 		adminAPI.GET("/disk/refresh-names/status/:id", handlers.AdminGetDiskNameRefreshStatus)
 		adminAPI.POST("/disk/cleanup-orphans", handlers.AdminCleanupCOSOrphans)
 		adminAPI.GET("/disk/cleanup-orphans/status/:id", handlers.AdminGetCOSOrphanCleanupStatus)
 	}
 
-	// Public Version Check Route
 	r.GET("/api/app/version", handlers.GetAppVersion)
 
 	// Protected Routes
@@ -142,20 +165,24 @@ func main() {
 	api.Use(middleware.AuthMiddleware())
 	api.Use(middleware.RateLimitMiddleware(middleware.DefaultRateLimit))
 	api.POST("/transfer/ticket", handlers.TransferTicket)
+	api.POST("/ws/ticket", handlers.CreateWSTicket)
 	r.GET("/api/transfer/ws", handlers.TransferSocket)
 	{
-		// System settings (public to logged-in users)
 		api.GET("/system/settings", handlers.GetSystemSettingsPublic)
 
-		// VIP & invite codes (user side)
 		api.GET("/vip/status", handlers.GetVipStatus)
 		api.POST("/vip/redeem", handlers.RedeemInviteCode)
 
-		// User profile
+		// User profile, security sessions & cloud-synced preferences
 		api.GET("/user/profile", handlers.GetProfile)
 		api.PUT("/user/profile", handlers.UpdateProfile)
 		api.POST("/user/change-password", handlers.ChangePassword)
 		api.POST("/user/avatar", handlers.UploadAvatar)
+		api.GET("/user/sessions", handlers.GetUserSessions)
+		api.DELETE("/user/sessions/:sid", handlers.RevokeUserSession)
+		api.POST("/user/sessions/revoke-others", handlers.RevokeOtherSessions)
+		api.GET("/user/preferences", handlers.GetUserPreferences)
+		api.PUT("/user/preferences", handlers.UpdateUserPreferences)
 		api.GET("/users/search", handlers.SearchUser)
 
 		// Friend relationship
@@ -166,11 +193,12 @@ func main() {
 		api.PUT("/friends/requests/:id", handlers.HandleFriendRequest)
 		api.PUT("/friends/:id/remark", handlers.UpdateFriendRemark)
 
-		// Chat historical routes
+		// Chat routes
 		api.GET("/chats", handlers.GetChats)
 		api.GET("/chats/:friend_id/messages", handlers.GetChatMessages)
 		api.POST("/chats/messages/:id/recall", handlers.RecallMessage)
 		api.PUT("/chats/messages/:id/edit", handlers.EditMessage)
+		api.POST("/chats/messages/:id/reaction", handlers.ToggleMessageReaction)
 		api.GET("/chats/search", handlers.SearchMessages)
 
 		// Group chat routes
@@ -183,6 +211,11 @@ func main() {
 		api.POST("/groups/:group_id/admins", handlers.AddGroupAdmin)
 		api.DELETE("/groups/:group_id/admins/:user_id", handlers.RemoveGroupAdmin)
 		api.GET("/groups/:group_id/messages", handlers.GetGroupMessages)
+		api.GET("/groups/:group_id/pins", handlers.GetPinnedMessages)
+		api.POST("/groups/:group_id/pins", handlers.PinGroupMessage)
+		api.DELETE("/groups/:group_id/pins/:msg_id", handlers.UnpinGroupMessage)
+		api.GET("/groups/:group_id/ai-config", handlers.GetGroupAIConfig)
+		api.PUT("/groups/:group_id/ai-config", handlers.UpdateGroupAIConfig)
 		api.POST("/groups/:group_id/ai-members", handlers.AddAIMember)
 		api.GET("/groups/:group_id/ai-members", handlers.GetAIMembers)
 		api.PUT("/groups/:group_id/ai-members/:ai_id", handlers.UpdateAIMember)
@@ -193,11 +226,20 @@ func main() {
 		api.POST("/groups/:group_id/mute-member", handlers.MuteGroupMember)
 		api.GET("/groups/:group_id/logs", handlers.GetGroupAuditLogs)
 
+		// Group shared space (files)
+		api.GET("/groups/:group_id/files", handlers.GetGroupSpaceFiles)
+		api.POST("/groups/:group_id/files/folders", handlers.CreateGroupSpaceFolder)
+		api.POST("/groups/:group_id/files", handlers.AddGroupSpaceFile)
+		api.DELETE("/groups/:group_id/files/:item_id", handlers.DeleteGroupSpaceItem)
+
 		// Cloud Disk Routes
 		api.GET("/disk/items", handlers.GetDiskItems)
+		api.GET("/disk/search", handlers.SearchDiskItems)
 		api.GET("/disk/usage", handlers.GetDiskUsage)
+		api.GET("/disk/tasks", handlers.GetDiskTransferTasks)
 		api.POST("/disk/folders", handlers.CreateFolder)
-		api.POST("/disk/upload-credential", handlers.GetUploadCredential)
+		api.POST("/disk/instant-upload", handlers.InstantUploadDiskFile)
+		api.POST("/disk/upload-credential", middleware.RateLimitMiddleware(middleware.UploadRateLimit), handlers.GetUploadCredential)
 		api.POST("/disk/upload-complete", handlers.CompleteUploadDiskFile)
 		api.PUT("/disk/items/:id", handlers.RenameDiskItem)
 		api.DELETE("/disk/items/:id", handlers.DeleteDiskItem)
@@ -221,36 +263,59 @@ func main() {
 		api.POST("/disk/items/move", handlers.MoveDiskItems)
 		api.POST("/disk/items/copy", handlers.CopyDiskItems)
 
-		// Chat Routes
-		api.POST("/chat/upload-credential", handlers.GetChatUploadCredential)
+		api.POST("/chat/upload-credential", middleware.RateLimitMiddleware(middleware.UploadRateLimit), handlers.GetChatUploadCredential)
 
-		// Sticker Routes
 		api.GET("/stickers", handlers.GetStickers)
 		api.POST("/stickers", handlers.AddSticker)
 		api.DELETE("/stickers/:id", handlers.DeleteSticker)
 
-		// Game Routes
 		api.POST("/games", handlers.CreateGame)
 		api.GET("/games/:id", handlers.GetGame)
 		api.POST("/games/:id/join", handlers.JoinGame)
 		api.POST("/games/:id/move", handlers.MakeMove)
 
-		// QR Auth Scan & Confirm Routes
 		api.POST("/auth/qr/scan", handlers.ScanQR)
 		api.POST("/auth/qr/confirm", handlers.ConfirmQR)
 	}
 
-	// WebSocket endpoint
 	r.GET("/api/ws", handlers.HandleWS)
 
-	// Get server port from env, default is 8081
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8081"
 	}
 
-	log.Printf("Server starting on port %s...", port)
-	if err := r.Run(":" + port); err != nil {
-		log.Fatalf("Failed to run Gin server: %v", err)
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
+
+	// Graceful shutdown on SIGINT / SIGTERM
+	stopCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("Server starting on port %s...", port)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("Failed to run server: %v", err)
+		}
+	}()
+
+	<-stopCtx.Done()
+	log.Println("Shutting down server gracefully...")
+	rootCancel()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Server forced to shutdown: %v", err)
+	}
+	if db.MongoClient != nil {
+		_ = db.MongoClient.Disconnect(shutdownCtx)
+	}
+	if db.RedisClient != nil {
+		_ = db.RedisClient.Close()
+	}
+	log.Println("Server exited cleanly")
 }

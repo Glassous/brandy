@@ -31,6 +31,10 @@ const (
 	CollInviteCodes    = "invite_codes"
 	CollAppVersions    = "app_versions"
 	CollShares         = "shares"
+	CollUserSessions   = "user_sessions"
+	CollUserPrefs      = "user_preferences"
+	CollSystemAuditLog = "system_audit_logs"
+	CollAIMembers      = "ai_members"
 )
 
 func InitDB() {
@@ -117,6 +121,9 @@ func ensureCollections(ctx context.Context) {
 	createIfMissing(CollSystemSettings)
 	createIfMissing(CollInviteCodes)
 	createIfMissing(CollShares)
+	createIfMissing(CollUserSessions)
+	createIfMissing(CollUserPrefs)
+	createIfMissing(CollSystemAuditLog)
 
 	// invite_codes.code unique index
 	createIndex(ctx, CollInviteCodes, mongo.IndexModel{
@@ -124,21 +131,80 @@ func ensureCollections(ctx context.Context) {
 		Options: options.Index().SetUnique(true).SetName("idx_code_unique"),
 	})
 
-	// disk_items is_deleted (used by recycle cleaner)
+	// disk_items indexes
 	createIndex(ctx, CollDiskItems, mongo.IndexModel{
 		Keys:    bson.D{{Key: "deleted_at", Value: 1}},
 		Options: options.Index().SetName("idx_deleted_at").SetSparse(true),
 	})
+	createIndex(ctx, CollDiskItems, mongo.IndexModel{
+		Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "parent_id", Value: 1}, {Key: "is_deleted", Value: 1}},
+		Options: options.Index().SetName("idx_disk_user_parent_del"),
+	})
+	createIndex(ctx, CollDiskItems, mongo.IndexModel{
+		Keys:    bson.D{{Key: "group_id", Value: 1}, {Key: "parent_id", Value: 1}, {Key: "is_deleted", Value: 1}},
+		Options: options.Index().SetName("idx_disk_group_parent_del").SetSparse(true),
+	})
+	createIndex(ctx, CollDiskItems, mongo.IndexModel{
+		Keys:    bson.D{{Key: "sha256", Value: 1}, {Key: "size", Value: 1}},
+		Options: options.Index().SetName("idx_disk_sha256_size").SetSparse(true),
+	})
 
-	// shares.code unique index
+	// shares indexes
 	createIndex(ctx, CollShares, mongo.IndexModel{
 		Keys:    bson.D{{Key: "code", Value: 1}},
 		Options: options.Index().SetUnique(true).SetName("idx_share_code_unique"),
 	})
-	// shares.owner_id (list my shares)
 	createIndex(ctx, CollShares, mongo.IndexModel{
 		Keys:    bson.D{{Key: "owner_id", Value: 1}},
 		Options: options.Index().SetName("idx_share_owner"),
+	})
+
+	// users, friends, friend_requests, messages core indexes
+	createIndex(ctx, CollUsers, mongo.IndexModel{
+		Keys:    bson.D{{Key: "username", Value: 1}},
+		Options: options.Index().SetName("idx_users_username"),
+	})
+	createIndex(ctx, CollUsers, mongo.IndexModel{
+		Keys:    bson.D{{Key: "email", Value: 1}},
+		Options: options.Index().SetName("idx_users_email"),
+	})
+	createIndex(ctx, CollFriends, mongo.IndexModel{
+		Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "friend_id", Value: 1}},
+		Options: options.Index().SetName("idx_friends_pair"),
+	})
+	createIndex(ctx, CollFriendRequests, mongo.IndexModel{
+		Keys:    bson.D{{Key: "receiver_id", Value: 1}, {Key: "status", Value: 1}},
+		Options: options.Index().SetName("idx_friend_req_receiver_status"),
+	})
+	createIndex(ctx, CollMessages, mongo.IndexModel{
+		Keys:    bson.D{{Key: "group_id", Value: 1}, {Key: "created_at", Value: 1}},
+		Options: options.Index().SetName("idx_messages_group_time").SetSparse(true),
+	})
+	createIndex(ctx, CollMessages, mongo.IndexModel{
+		Keys:    bson.D{{Key: "sender_id", Value: 1}, {Key: "receiver_id", Value: 1}, {Key: "created_at", Value: 1}},
+		Options: options.Index().SetName("idx_messages_dm_time"),
+	})
+
+	// user_sessions indexes
+	createIndex(ctx, CollUserSessions, mongo.IndexModel{
+		Keys:    bson.D{{Key: "session_id", Value: 1}},
+		Options: options.Index().SetUnique(true).SetName("idx_session_id_unique"),
+	})
+	createIndex(ctx, CollUserSessions, mongo.IndexModel{
+		Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "is_revoked", Value: 1}},
+		Options: options.Index().SetName("idx_session_user_revoked"),
+	})
+	createIndex(ctx, CollUserPrefs, mongo.IndexModel{
+		Keys:    bson.D{{Key: "user_id", Value: 1}},
+		Options: options.Index().SetUnique(true).SetName("idx_user_prefs_user_unique"),
+	})
+	createIndex(ctx, CollSystemAuditLog, mongo.IndexModel{
+		Keys:    bson.D{{Key: "created_at", Value: -1}},
+		Options: options.Index().SetName("idx_audit_created_desc"),
+	})
+	createIndex(ctx, CollSystemAuditLog, mongo.IndexModel{
+		Keys:    bson.D{{Key: "severity", Value: 1}, {Key: "created_at", Value: -1}},
+		Options: options.Index().SetName("idx_audit_severity_time"),
 	})
 }
 

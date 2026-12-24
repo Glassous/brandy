@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type SearchResult struct {
@@ -42,6 +45,18 @@ func SearchMessages(c *gin.Context) {
 		c.JSON(http.StatusOK, []SearchResult{})
 		return
 	}
+	if len([]rune(query)) > 100 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "搜索关键词过长（最多 100 字符）"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	if page <= 0 {
+		page = 1
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -61,9 +76,8 @@ func SearchMessages(c *gin.Context) {
 		groupCursor.Close(ctx)
 	}
 
-	// 2. Query messages
-	// Filter: content matches regex, is not recalled, and (is private chat involving user OR is in user's groups)
-	matchQuery := bson.M{"$regex": query, "$options": "i"}
+	// 2. Query messages (escape regex metacharacters to prevent ReDoS/injection)
+	matchQuery := bson.M{"$regex": regexp.QuoteMeta(query), "$options": "i"}
 	filter := bson.M{
 		"content":     matchQuery,
 		"is_recalled": bson.M{"$ne": true},
@@ -74,7 +88,11 @@ func SearchMessages(c *gin.Context) {
 		},
 	}
 
-	cursor, err := db.MongoDB.Collection("messages").Find(ctx, filter)
+	opts := options.Find().
+		SetSort(bson.D{{Key: "created_at", Value: -1}}).
+		SetSkip(int64((page - 1) * limit)).
+		SetLimit(int64(limit))
+	cursor, err := db.MongoDB.Collection("messages").Find(ctx, filter, opts)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to search messages"})
 		return

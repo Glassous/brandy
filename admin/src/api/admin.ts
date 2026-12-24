@@ -164,3 +164,38 @@ export function startCOSOrphanCleanup(): Promise<{ task_id: string; status: stri
 export function getCOSOrphanCleanupStatus(taskId: string): Promise<COSOrphanCleanupTask> {
   return api(`/api/admin/disk/cleanup-orphans/status/${taskId}`);
 }
+
+export interface SystemAuditLogItem {
+  id: string;
+  actor_id?: string;
+  actor_name?: string;
+  action: string;
+  target_type?: string;
+  target_id?: string;
+  details: string;
+  ip?: string;
+  severity: 'info' | 'warning' | 'critical';
+  created_at: string;
+}
+
+export interface RecycleStats {
+  cleaned_files: number;
+  cleaned_folders: number;
+  last_run_at: string;
+  errors: number;
+}
+
+/** 系统审计日志与异常登录告警 */
+export function getAdminAuditLogs(params: { page?: number; limit?: number; severity?: string; action?: string } = {}): Promise<{ logs: SystemAuditLogItem[]; total: number; page: number; limit: number }> {
+  return api('/api/admin/audit-logs', { query: { ...params } });
+}
+
+/** 回收站清理统计 */
+export function getAdminRecycleStats(): Promise<RecycleStats> {
+  return api('/api/admin/recycle/stats');
+}
+
+/** 手动触发一次回收站清理 */
+export function triggerAdminRecycleRun(): Promise<{ message: string }> {
+  return api('/api/admin/recycle/run', { method: 'POST' });
+}

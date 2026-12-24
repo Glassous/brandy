@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"brandybackend/db"
-	"brandybackend/middleware"
 	"brandybackend/models"
 	"brandybackend/utils"
 
@@ -67,17 +66,37 @@ type UpdateProfileReq struct {
 	Job                string `json:"job"`
 }
 
-func generateCode() string {
+func generateCode() (string, error) {
 	var table = [...]byte{'1', '2', '3', '4', '5', '6', '7', '8', '9', '0'}
 	b := make([]byte, 6)
 	n, err := io.ReadAtLeast(rand.Reader, b, 6)
 	if n != 6 || err != nil {
-		return "123456"
+		return "", err
 	}
 	for i := 0; i < len(b); i++ {
 		b[i] = table[int(b[i])%len(table)]
 	}
-	return string(b)
+	return string(b), nil
+}
+
+// verifyEmailCode checks the stored code and enforces a 5-attempt lockout against brute-forcing.
+func verifyEmailCode(ctx context.Context, purpose, email, inputCode string) bool {
+	redisKey := "email_code:" + purpose + ":" + email
+	failKey := "email_code_fail:" + purpose + ":" + email
+	storedCode, err := db.RedisClient.Get(ctx, redisKey).Result()
+	if err != nil || storedCode == "" {
+		return false
+	}
+	if storedCode != inputCode {
+		fails, _ := db.RedisClient.Incr(ctx, failKey).Result()
+		db.RedisClient.Expire(ctx, failKey, 10*time.Minute)
+		if fails >= 5 {
+			db.RedisClient.Del(ctx, redisKey, failKey)
+		}
+		return false
+	}
+	db.RedisClient.Del(ctx, redisKey, failKey)
+	return true
 }
 
 func SendVerificationCode(c *gin.Context) {
@@ -111,7 +130,11 @@ func SendVerificationCode(c *gin.Context) {
 	}
 
 	// Generate 6-digit code
-	code := generateCode()
+	code, err := generateCode()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成验证码失败，请稍后重试"})
+		return
+	}
 
 	// Store in Redis with 10-minute expiry
 	redisKey := "email_code:" + purpose + ":" + email
@@ -156,17 +179,15 @@ func Register(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Verify code
-	redisKey := "email_code:register:" + email
-	storedCode, err := db.RedisClient.Get(ctx, redisKey).Result()
-	if err != nil || storedCode != req.Code {
+	// Verify code with brute-force protection
+	if !verifyEmailCode(ctx, "register", email, req.Code) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "验证码错误或已过期"})
 		return
 	}
 
 	// Check if username exists
 	var existingUser models.User
-	err = collection.FindOne(ctx, bson.M{"username": username}).Decode(&existingUser)
+	err := collection.FindOne(ctx, bson.M{"username": username}).Decode(&existingUser)
 	if err == nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "用户名已被占用"})
 		return
@@ -182,9 +203,6 @@ func Register(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "该邮箱已被注册"})
 		return
 	}
-
-	// Delete verification code
-	db.RedisClient.Del(ctx, redisKey)
 
 	// Encrypt password
 	pwdHash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
@@ -213,8 +231,8 @@ func Register(c *gin.Context) {
 		return
 	}
 
-	// Generate JWT token
-	token, err := middleware.GenerateToken(newUser.ID.Hex())
+	// Generate JWT token bound to a tracked session
+	token, _, err := IssueSessionToken(ctx, c, &newUser, "register")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建会话失败"})
 		return
@@ -227,8 +245,11 @@ func Register(c *gin.Context) {
 			Username:           newUser.Username,
 			Nickname:           newUser.Nickname,
 			Avatar:             newUser.Avatar,
+			Email:              newUser.Email,
 			CustomTransferPath: newUser.CustomTransferPath,
 			Role:               newUser.Role,
+			IsVIP:              newUser.IsVIP,
+			VIPExpiresAt:       newUser.VIPExpiresAt,
 			CreatedAt:          newUser.CreatedAt,
 		},
 	})
@@ -267,8 +288,8 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	// Generate Token
-	token, err := middleware.GenerateToken(user.ID.Hex())
+	// Generate Token bound to a tracked session
+	token, _, err := IssueSessionToken(ctx, c, &user, "password")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建会话失败"})
 		return
@@ -281,8 +302,11 @@ func Login(c *gin.Context) {
 			Username:           user.Username,
 			Nickname:           user.Nickname,
 			Avatar:             user.Avatar,
+			Email:              user.Email,
 			CustomTransferPath: user.CustomTransferPath,
 			Role:               user.Role,
+			IsVIP:              utils.IsUserVipEffective(&user, time.Now()),
+			VIPExpiresAt:       user.VIPExpiresAt,
 			CreatedAt:          user.CreatedAt,
 		},
 	})
@@ -300,28 +324,23 @@ func LoginWithCode(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Verify code
-	redisKey := "email_code:login:" + email
-	storedCode, err := db.RedisClient.Get(ctx, redisKey).Result()
-	if err != nil || storedCode != req.Code {
+	// Verify code with brute-force protection
+	if !verifyEmailCode(ctx, "login", email, req.Code) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "验证码错误或已过期"})
 		return
 	}
 
-	// Delete verification code
-	db.RedisClient.Del(ctx, redisKey)
-
 	// Find user
 	collection := db.MongoDB.Collection("users")
 	var user models.User
-	err = collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	err := collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "该邮箱未绑定任何账户"})
 		return
 	}
 
-	// Generate Token
-	token, err := middleware.GenerateToken(user.ID.Hex())
+	// Generate Token bound to tracked session
+	token, _, err := IssueSessionToken(ctx, c, &user, "code")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建会话失败"})
 		return
@@ -334,8 +353,11 @@ func LoginWithCode(c *gin.Context) {
 			Username:           user.Username,
 			Nickname:           user.Nickname,
 			Avatar:             user.Avatar,
+			Email:              user.Email,
 			CustomTransferPath: user.CustomTransferPath,
 			Role:               user.Role,
+			IsVIP:              utils.IsUserVipEffective(&user, time.Now()),
+			VIPExpiresAt:       user.VIPExpiresAt,
 			CreatedAt:          user.CreatedAt,
 		},
 	})
@@ -354,24 +376,19 @@ func ResetPassword(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Verify code
-	redisKey := "email_code:reset:" + email
-	storedCode, err := db.RedisClient.Get(ctx, redisKey).Result()
-	if err != nil || storedCode != req.Code {
+	// Verify code with brute-force protection
+	if !verifyEmailCode(ctx, "reset", email, req.Code) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "验证码错误或已过期"})
 		return
 	}
 
 	// Find user
 	var user models.User
-	err = collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	err := collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "该邮箱绑定的用户不存在"})
 		return
 	}
-
-	// Delete verification code
-	db.RedisClient.Del(ctx, redisKey)
 
 	// Hash new password
 	pwdHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
@@ -380,14 +397,16 @@ func ResetPassword(c *gin.Context) {
 		return
 	}
 
-	// Update password in DB
+	// Update password in DB and bump token_version to revoke old sessions
 	_, err = collection.UpdateOne(ctx, bson.M{"_id": user.ID}, bson.M{"$set": bson.M{"password_hash": string(pwdHash)}})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "重置密码失败"})
 		return
 	}
+	_ = BumpUserTokenVersion(ctx, user.ID)
+	RecordSystemAuditLog(user.ID.Hex(), user.Username, "reset_password", "user", user.ID.Hex(), "通过邮箱重置了密码并吊销旧会话", c.ClientIP(), "info")
 
-	c.JSON(http.StatusOK, gin.H{"message": "密码已重置成功"})
+	c.JSON(http.StatusOK, gin.H{"message": "密码已重置成功，请重新登录"})
 }
 
 func ChangePassword(c *gin.Context) {
@@ -430,14 +449,16 @@ func ChangePassword(c *gin.Context) {
 		return
 	}
 
-	// Update password in DB
+	// Update password in DB and bump token_version to revoke old sessions
 	_, err = collection.UpdateOne(ctx, bson.M{"_id": user.ID}, bson.M{"$set": bson.M{"password_hash": string(pwdHash)}})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新密码失败"})
 		return
 	}
+	_ = BumpUserTokenVersion(ctx, user.ID)
+	RecordSystemAuditLog(user.ID.Hex(), user.Username, "change_password", "user", user.ID.Hex(), "用户修改密码并吊销旧会话", c.ClientIP(), "info")
 
-	c.JSON(http.StatusOK, gin.H{"message": "密码修改成功"})
+	c.JSON(http.StatusOK, gin.H{"message": "密码修改成功，请重新登录"})
 }
 
 func GetProfile(c *gin.Context) {
@@ -464,8 +485,11 @@ func GetProfile(c *gin.Context) {
 		Username:           user.Username,
 		Nickname:           user.Nickname,
 		Avatar:             user.Avatar,
+		Email:              user.Email,
 		CustomTransferPath: user.CustomTransferPath,
 		Role:               user.Role,
+		IsVIP:              utils.IsUserVipEffective(&user, time.Now()),
+		VIPExpiresAt:       user.VIPExpiresAt,
 		CreatedAt:          user.CreatedAt,
 		Bio:                user.Bio,
 		Gender:             user.Gender,

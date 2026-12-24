@@ -109,6 +109,12 @@ func SendFriendRequest(c *gin.Context) {
 		return
 	}
 
+	// Real-time push to receiver
+	publishUserEvent(receiver.ID.Hex(), "friend_request", gin.H{
+		"request_id": newRequest.ID.Hex(),
+		"sender_id":  senderIDStr,
+	})
+
 	c.JSON(http.StatusCreated, gin.H{"message": "Friend request sent successfully"})
 }
 
@@ -194,6 +200,16 @@ func HandleFriendRequest(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update friend request status"})
 		return
 	}
+
+	// Real-time push to both sides so contact lists refresh immediately
+	publishUserEvent(friendReq.SenderID.Hex(), "friend_update", gin.H{
+		"action":    req.Status,
+		"friend_id": friendReq.ReceiverID.Hex(),
+	})
+	publishUserEvent(friendReq.ReceiverID.Hex(), "friend_update", gin.H{
+		"action":    req.Status,
+		"friend_id": friendReq.SenderID.Hex(),
+	})
 
 	c.JSON(http.StatusOK, gin.H{"message": "Friend request processed successfully"})
 }
@@ -284,6 +300,10 @@ func DeleteFriend(c *gin.Context) {
 		return
 	}
 
+	// Notify both parties in real-time
+	publishUserEvent(userIDStr, "friend_update", gin.H{"action": "deleted", "friend_id": friendIDStr})
+	publishUserEvent(friendIDStr, "friend_update", gin.H{"action": "deleted", "friend_id": userIDStr})
+
 	c.JSON(http.StatusOK, gin.H{"message": "Friend deleted successfully"})
 }
 
@@ -345,22 +365,21 @@ func SearchUser(c *gin.Context) {
 		return
 	}
 
+	// Do not expose sensitive internal fields (email, custom_transfer_path, role) to arbitrary searchers
 	c.JSON(http.StatusOK, models.UserResponse{
-		ID:                 user.ID.Hex(),
-		Username:           user.Username,
-		Nickname:           user.Nickname,
-		Avatar:             user.Avatar,
-		CustomTransferPath: user.CustomTransferPath,
-		IsAI:               user.IsAI,
-		Role:               user.Role,
-		CreatedAt:          user.CreatedAt,
-		Bio:                user.Bio,
-		Gender:             user.Gender,
-		Birthday:           user.Birthday,
-		Country:            user.Country,
-		City:               user.City,
-		Website:            user.Website,
-		Job:                user.Job,
+		ID:        user.ID.Hex(),
+		Username:  user.Username,
+		Nickname:  user.Nickname,
+		Avatar:    user.Avatar,
+		IsAI:      user.IsAI,
+		CreatedAt: user.CreatedAt,
+		Bio:       user.Bio,
+		Gender:    user.Gender,
+		Birthday:  user.Birthday,
+		Country:   user.Country,
+		City:      user.City,
+		Website:   user.Website,
+		Job:       user.Job,
 	})
 }
 

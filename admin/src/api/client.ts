@@ -65,7 +65,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     const qs = sp.toString();
     if (qs) url += (url.includes('?') ? '&' : '?') + qs;
   }
-  const fullUrl = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const fullUrl = url.startsWith('http') ? url : `${API_BASE}${url}`;
 
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';

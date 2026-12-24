@@ -86,6 +86,16 @@ func runCleanupOnce(ctx context.Context) {
 	c, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
+	// Distributed lock via Redis so multi-instance deployments don't run cleanup concurrently
+	if db.RedisClient != nil {
+		ok, err := db.RedisClient.SetNX(c, "lock:recycle_cleaner", "1", 10*time.Minute).Result()
+		if err == nil && !ok {
+			log.Println("[recycle] skipped: another instance holds lock")
+			return
+		}
+		defer db.RedisClient.Del(context.Background(), "lock:recycle_cleaner")
+	}
+
 	// 1. 找出所有在回收站的项目
 	cur, err := db.MongoDB.Collection(db.CollDiskItems).Find(c, bson.M{
 		"is_deleted":       true,
@@ -167,11 +177,15 @@ func runCleanupOnce(ctx context.Context) {
 			if e := db.MongoDB.Collection(db.CollDiskItems).FindOne(c, bson.M{"_id": id}).Decode(&it); e != nil {
 				continue
 			}
-			if client != nil && it.CosKey != "" {
+			if it.CosKey != "" {
+				if client == nil {
+					log.Printf("[recycle] skip db delete for %s: COS client unavailable", id.Hex())
+					continue
+				}
 				if _, derr := client.Object.Delete(c, it.CosKey); derr != nil {
-					log.Printf("[recycle] delete COS %s: %v", it.CosKey, derr)
+					log.Printf("[recycle] delete COS %s failed (keeping DB record for retry): %v", it.CosKey, derr)
 					atomic.AddInt64(&recycleStatsErrors, 1)
-					// continue with db deletion anyway to avoid stuck file
+					continue
 				}
 			}
 			_, _ = db.MongoDB.Collection(db.CollDiskItems).DeleteOne(c, bson.M{"_id": id})

@@ -54,46 +54,50 @@ func ensureMainQuotaAllowAdd(ctx context.Context, user *models.User, newSize int
 	return nil
 }
 
-// 计算用户主盘用量(排除回收站)
+// 计算用户主盘用量(排除回收站)，使用 MongoDB Aggregation 避免拉取全量文档到内存
 func calculateUsedSpace(ctx context.Context, userID primitive.ObjectID) (int64, error) {
-	collection := db.MongoDB.Collection("disk_items")
-	filter := bson.M{"user_id": userID, "type": "file", "is_deleted": bson.M{"$ne": true}}
-	cursor, err := collection.Find(ctx, filter)
-	if err != nil {
-		return 0, err
-	}
-	defer cursor.Close(ctx)
-
-	var total int64
-	for cursor.Next(ctx) {
-		var item models.DiskItem
-		if err := cursor.Decode(&item); err != nil {
-			return 0, err
-		}
-		total += item.Size
-	}
-	return total, nil
+	return aggregateDiskSize(ctx, bson.M{
+		"user_id":    userID,
+		"group_id":   bson.M{"$exists": false},
+		"type":       "file",
+		"is_deleted": bson.M{"$ne": true},
+	})
 }
 
-// 计算用户回收站用量(每个文件单独占用空间, sum 所有 is_deleted=true 且 directly_deleted=true 的 file)
+// 计算用户回收站用量，使用 MongoDB Aggregation
 func calculateRecycleUsedSpace(ctx context.Context, userID primitive.ObjectID) (int64, error) {
-	collection := db.MongoDB.Collection("disk_items")
-	filter := bson.M{"user_id": userID, "type": "file", "is_deleted": true, "directly_deleted": true}
-	cursor, err := collection.Find(ctx, filter)
+	return aggregateDiskSize(ctx, bson.M{
+		"user_id":          userID,
+		"group_id":         bson.M{"$exists": false},
+		"type":             "file",
+		"is_deleted":       true,
+		"directly_deleted": true,
+	})
+}
+
+func aggregateDiskSize(ctx context.Context, match bson.M) (int64, error) {
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: match}},
+		{{Key: "$group", Value: bson.D{
+			{Key: "_id", Value: nil},
+			{Key: "total", Value: bson.D{{Key: "$sum", Value: "$size"}}},
+		}}},
+	}
+	cursor, err := db.MongoDB.Collection(db.CollDiskItems).Aggregate(ctx, pipeline)
 	if err != nil {
 		return 0, err
 	}
 	defer cursor.Close(ctx)
-
-	var total int64
-	for cursor.Next(ctx) {
-		var item models.DiskItem
-		if err := cursor.Decode(&item); err != nil {
-			return 0, err
-		}
-		total += item.Size
+	var results []struct {
+		Total int64 `bson:"total"`
 	}
-	return total, nil
+	if err := cursor.All(ctx, &results); err != nil {
+		return 0, err
+	}
+	if len(results) == 0 {
+		return 0, nil
+	}
+	return results[0].Total, nil
 }
 
 // 增加新文件到主盘前: 同时校验主盘和回收站配额(主盘配额是 used+new, 回收站是单独计算的, 不受 newSize 影响)

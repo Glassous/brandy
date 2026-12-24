@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -35,12 +36,14 @@ func AdminRegister(c *gin.Context) {
 		return
 	}
 
-	// Verify Admin Invitation Code
-	expectedCode := os.Getenv("ADMIN_INVITATION_CODE")
+	// Verify Admin Invitation Code strictly from environment (no hard-coded fallback)
+	expectedCode := strings.TrimSpace(os.Getenv("ADMIN_INVITATION_CODE"))
 	if expectedCode == "" {
-		expectedCode = "BrandyAdminSecret2026" // Safe default fallback
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "服务端未配置 ADMIN_INVITATION_CODE，暂不允许注册管理员账号"})
+		return
 	}
 	if req.InvitationCode != expectedCode {
+		RecordSystemAuditLog("", req.Username, "admin_register_denied", "admin", "", "错误的管理员注册邀请码", c.ClientIP(), "warning")
 		c.JSON(http.StatusForbidden, gin.H{"error": "注册邀请码不正确，拒绝注册管理员账号"})
 		return
 	}
@@ -300,16 +303,26 @@ func GetSystemStats(c *gin.Context) {
 		}
 	}
 
-	// Also count online WS clients if possible
-	onlineUsers := len(GlobalHub.clients)
+	// Count online WS users & total connections safely (locked)
+	onlineUsers, onlineConnections := GlobalHub.Stats()
+
+	// Warning/critical alerts in the last 24 hours
+	since24h := time.Now().Add(-24 * time.Hour)
+	recentAlerts, _ := db.MongoDB.Collection(db.CollSystemAuditLog).CountDocuments(ctx, bson.M{
+		"severity":   bson.M{"$in": []string{"warning", "critical"}},
+		"created_at": bson.M{"$gte": since24h},
+	})
 
 	c.JSON(http.StatusOK, gin.H{
-		"total_users":      totalUsers,
-		"total_groups":     totalGroups,
-		"total_messages":   totalMessages,
-		"total_disk_size":  totalDiskSize,
-		"total_disk_files": totalDiskFiles,
-		"online_users":     onlineUsers,
+		"total_users":        totalUsers,
+		"total_groups":       totalGroups,
+		"total_messages":     totalMessages,
+		"total_disk_size":    totalDiskSize,
+		"total_disk_files":   totalDiskFiles,
+		"online_users":       onlineUsers,
+		"online_connections": onlineConnections,
+		"recent_alerts":      recentAlerts,
+		"recycle_stats":      GetRecycleStats(),
 	})
 }
 
@@ -331,10 +344,11 @@ func GetAdminUsers(c *gin.Context) {
 
 	filter := bson.M{}
 	if search != "" {
+		escaped := regexp.QuoteMeta(search)
 		filter["$or"] = []bson.M{
-			{"username": bson.M{"$regex": search, "$options": "i"}},
-			{"nickname": bson.M{"$regex": search, "$options": "i"}},
-			{"email": bson.M{"$regex": search, "$options": "i"}},
+			{"username": bson.M{"$regex": escaped, "$options": "i"}},
+			{"nickname": bson.M{"$regex": escaped, "$options": "i"}},
+			{"email": bson.M{"$regex": escaped, "$options": "i"}},
 		}
 	}
 
@@ -586,7 +600,7 @@ func GetAdminGroups(c *gin.Context) {
 
 	filter := bson.M{}
 	if search != "" {
-		filter["name"] = bson.M{"$regex": search, "$options": "i"}
+		filter["name"] = bson.M{"$regex": regexp.QuoteMeta(search), "$options": "i"}
 	}
 
 	groupColl := db.MongoDB.Collection("groups")
@@ -679,9 +693,68 @@ func DeleteAdminGroup(c *gin.Context) {
 		return
 	}
 
-	// Also delete group messages
+	// Also delete group messages and AI members (correct collection name: ai_members)
 	db.MongoDB.Collection("messages").DeleteMany(ctx, bson.M{"group_id": groupID})
-	db.MongoDB.Collection("aimembers").DeleteMany(ctx, bson.M{"group_id": groupID})
+	db.MongoDB.Collection(db.CollAIMembers).DeleteMany(ctx, bson.M{"group_id": groupID})
+	RecordSystemAuditLog(c.GetString("userID"), "", "admin_delete_group", "group", groupID.Hex(), "管理员解散了群组", c.ClientIP(), "warning")
 
 	c.JSON(http.StatusOK, gin.H{"message": "群组解散成功"})
+}
+
+// GetAdminAuditLogs returns system audit logs and login anomaly alerts.
+func GetAdminAuditLogs(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "30"))
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	severity := strings.TrimSpace(c.Query("severity"))
+	action := strings.TrimSpace(c.Query("action"))
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	if page <= 0 {
+		page = 1
+	}
+
+	filter := bson.M{}
+	if severity != "" {
+		filter["severity"] = severity
+	}
+	if action != "" {
+		filter["action"] = action
+	}
+
+	coll := db.MongoDB.Collection(db.CollSystemAuditLog)
+	total, err := coll.CountDocuments(ctx, filter)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询审计日志失败"})
+		return
+	}
+	opts := options.Find().
+		SetSort(bson.D{{Key: "created_at", Value: -1}}).
+		SetSkip(int64((page - 1) * limit)).
+		SetLimit(int64(limit))
+	cur, err := coll.Find(ctx, filter, opts)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "获取审计日志失败"})
+		return
+	}
+	defer cur.Close(ctx)
+
+	logs := make([]models.SystemAuditLog, 0)
+	_ = cur.All(ctx, &logs)
+	c.JSON(http.StatusOK, gin.H{"logs": logs, "total": total, "page": page, "limit": limit})
+}
+
+// GetAdminRecycleStats returns recycle cleaner runtime stats.
+func GetAdminRecycleStats(c *gin.Context) {
+	c.JSON(http.StatusOK, GetRecycleStats())
+}
+
+// TriggerAdminRecycleRun manually triggers a recycle cleanup cycle.
+func TriggerAdminRecycleRun(c *gin.Context) {
+	RunRecycleCleanerNow()
+	RecordSystemAuditLog(c.GetString("userID"), "", "admin_trigger_recycle", "system", "recycle", "管理员手动触发了回收站清理", c.ClientIP(), "info")
+	c.JSON(http.StatusAccepted, gin.H{"message": "回收站清理任务已触发"})
 }

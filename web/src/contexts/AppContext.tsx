@@ -79,6 +79,7 @@ export interface Message {
   quote_id?: string;
   quote_sender_name?: string;
   quote_content?: string;
+  reactions?: Record<string, string[]>;
   created_at: string;
 }
 
@@ -1306,14 +1307,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token) return;
 
-    const connect = () => {
+    const connect = async () => {
       if (wsRef.current) return;
-      const ws = new WebSocket(getWsUrl(token));
+      let wsUrl = getWsUrl(token, false);
+      try {
+        const ticketRes = await fetch(`${API_BASE}/api/ws/ticket`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (ticketRes.ok) {
+          const data = await ticketRes.json();
+          if (data?.ticket) {
+            wsUrl = getWsUrl(data.ticket, true);
+          }
+        }
+      } catch {
+        // Fallback to legacy token query if ticket endpoint is temporarily unreachable
+      }
+      if (!tokenRef.current || wsRef.current) return;
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
-      ws.onmessage = (e) => {
+      const handleWSPayload = (raw: string) => {
         try {
-          const msg = JSON.parse(e.data);
+          const msg = JSON.parse(raw);
           if (msg.event === 'message') {
             const m: Message = msg.data;
             const currentUser = userRef.current;
@@ -1348,12 +1365,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 return prev;
               });
 
-              // Only append to active chat room messages to avoid cross-chat bleeding
+              // Only append to active chat room messages to avoid cross-chat bleeding (replace streaming placeholder if same id)
               if (partnerId === currentActiveFriendId) {
-                setMessages(prev => prev.some(x => x.id === m.id) ? prev : [...prev, m]);
+                setMessages(prev => {
+                  const idx = prev.findIndex(x => x.id === m.id);
+                  if (idx >= 0) {
+                    const next = [...prev];
+                    next[idx] = m;
+                    return next;
+                  }
+                  return [...prev, m];
+                });
               }
             }
             throttledFetchChats();
+          } else if (msg.event === 'ai_stream_start') {
+            const d = msg.data;
+            if (d?.group_id === activeChatFriendIdRef.current) {
+              setMessages(prev => prev.some(x => x.id === d.id) ? prev : [...prev, {
+                id: d.id,
+                sender_id: d.sender_id,
+                group_id: d.group_id,
+                content: '',
+                sender_name: d.sender_name,
+                sender_avatar: d.sender_avatar,
+                created_at: d.created_at || new Date().toISOString(),
+              }]);
+            }
+          } else if (msg.event === 'ai_stream_delta') {
+            const d = msg.data;
+            if (d?.group_id === activeChatFriendIdRef.current) {
+              setMessages(prev => prev.map(m => m.id === d.id ? { ...m, content: (m.content || '') + (d.delta || '') } : m));
+            }
+          } else if (msg.event === 'ai_stream_done') {
+            const d: Message = msg.data;
+            if (d?.group_id === activeChatFriendIdRef.current) {
+              setMessages(prev => prev.map(m => m.id === d.id ? d : m));
+            }
+          } else if (msg.event === 'message_reaction') {
+            const d = msg.data;
+            setMessages(prev => prev.map(m => m.id === d.message_id ? { ...m, reactions: d.reactions } : m));
+          } else if (msg.event === 'friend_request' || msg.event === 'friend_update') {
+            fetchFriendRequests();
+            fetchFriends();
+            throttledFetchChats();
+          } else if (msg.event === 'messages_read' || msg.event === 'typing' || msg.event === 'group_pins_update' || msg.event === 'group_space_update') {
+            window.dispatchEvent(new CustomEvent(`brandy-${msg.event}`, { detail: msg.data }));
           } else if (msg.event === 'message_recall') {
             const data = msg.data;
             const messageId = data.message_id;
@@ -1401,7 +1458,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
           } else if (msg.event === 'error') {
             showToast(msg.data.message, 'error');
           }
-        } catch { /* ignore */ }
+        } catch (err) {
+          console.error('WS message parse error:', err);
+        }
+      };
+
+      ws.onmessage = (e) => {
+        if (typeof e.data !== 'string') return;
+        const lines = e.data.split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed) handleWSPayload(trimmed);
+        }
       };
 
       ws.onclose = () => {
@@ -1450,10 +1518,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(i);
   }, [token, refreshVipStatus]);
 
-  // Periodic poll friend requests
+  // Fallback poll friend requests at a relaxed interval (real-time pushes arrive via WS)
   useEffect(() => {
     if (!token) return;
-    const i = setInterval(fetchFriendRequests, 15000);
+    const i = setInterval(fetchFriendRequests, 120_000);
     return () => clearInterval(i);
   }, [token, fetchFriendRequests]);
 

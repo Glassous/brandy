@@ -24,6 +24,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // ============================================================
@@ -107,6 +108,24 @@ func shareOwnerView(ctx context.Context, ownerID primitive.ObjectID) gin.H {
 	return view
 }
 
+func isShareExpired(share *models.Share) bool {
+	return share.ExpiresAt != nil && time.Now().After(*share.ExpiresAt)
+}
+
+func checkSharePassword(share *models.Share, c *gin.Context) bool {
+	if !share.HasPassword || share.PasswordHash == "" {
+		return true
+	}
+	pwd := strings.TrimSpace(c.GetHeader("X-Share-Password"))
+	if pwd == "" {
+		pwd = strings.TrimSpace(c.Query("password"))
+	}
+	if pwd == "" {
+		return false
+	}
+	return bcrypt.CompareHashAndPassword([]byte(share.PasswordHash), []byte(pwd)) == nil
+}
+
 // GetShareInfo 公开: 分享元信息 (GET /api/share/:code)
 func GetShareInfo(c *gin.Context) {
 	code := strings.TrimSpace(c.Param("code"))
@@ -127,6 +146,10 @@ func GetShareInfo(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "分享不存在或已取消"})
 		return
 	}
+	if isShareExpired(share) {
+		c.JSON(http.StatusGone, gin.H{"error": "该分享链接已过期"})
+		return
+	}
 
 	// 分享的根节点必须仍然存在且未被删除
 	collection := db.MongoDB.Collection(db.CollDiskItems)
@@ -136,14 +159,30 @@ func GetShareInfo(c *gin.Context) {
 		return
 	}
 
+	go func(shareID primitive.ObjectID) {
+		bctx, bcancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer bcancel()
+		_, _ = db.MongoDB.Collection(db.CollShares).UpdateOne(bctx, bson.M{"_id": shareID}, bson.M{"$inc": bson.M{"view_count": 1}})
+	}(share.ID)
+
+	locked := share.HasPassword && !checkSharePassword(share, c)
 	resp := gin.H{
-		"code":       share.Code,
-		"type":       share.Type,
-		"name":       share.Name,
-		"size":       share.Size,
-		"item_id":    share.ItemID.Hex(),
-		"owner":      shareOwnerView(ctx, share.OwnerID),
-		"created_at": share.CreatedAt,
+		"code":           share.Code,
+		"type":           share.Type,
+		"name":           share.Name,
+		"size":           share.Size,
+		"item_id":        share.ItemID.Hex(),
+		"owner":          shareOwnerView(ctx, share.OwnerID),
+		"has_password":   share.HasPassword,
+		"locked":         locked,
+		"expires_at":     share.ExpiresAt,
+		"view_count":     share.ViewCount + 1,
+		"transfer_count": share.TransferCount,
+		"created_at":     share.CreatedAt,
+	}
+	if locked {
+		c.JSON(http.StatusOK, resp)
+		return
 	}
 	if share.Type == "file" {
 		resp["url"] = root.URL
@@ -170,6 +209,14 @@ func GetShareItems(c *gin.Context) {
 	}
 	if share == nil || share.Status != "active" {
 		c.JSON(http.StatusNotFound, gin.H{"error": "分享不存在或已取消"})
+		return
+	}
+	if isShareExpired(share) {
+		c.JSON(http.StatusGone, gin.H{"error": "该分享链接已过期"})
+		return
+	}
+	if !checkSharePassword(share, c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "提取码不正确"})
 		return
 	}
 	if share.Type != "folder" {
@@ -234,7 +281,9 @@ func CreateDiskShare(c *gin.Context) {
 	userID, _ := primitive.ObjectIDFromHex(userIDStr)
 
 	var req struct {
-		ItemID string `json:"item_id" binding:"required"`
+		ItemID     string `json:"item_id" binding:"required"`
+		Password   string `json:"password"`
+		ExpireDays int    `json:"expire_days"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -280,6 +329,27 @@ func CreateDiskShare(c *gin.Context) {
 	}
 
 	now := time.Now()
+	var expiresAt *time.Time
+	if req.ExpireDays > 0 {
+		exp := now.Add(time.Duration(req.ExpireDays) * 24 * time.Hour)
+		expiresAt = &exp
+	}
+	var passwordHash string
+	hasPassword := false
+	if pwd := strings.TrimSpace(req.Password); pwd != "" {
+		if len(pwd) > 32 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "提取码长度不能超过 32 位"})
+			return
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(pwd), bcrypt.DefaultCost)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "设置提取码失败"})
+			return
+		}
+		passwordHash = string(h)
+		hasPassword = true
+	}
+
 	// 生成唯一 code, 冲突时重试
 	var shareRecord models.Share
 	inserted := false
@@ -290,16 +360,19 @@ func CreateDiskShare(c *gin.Context) {
 			return
 		}
 		shareRecord = models.Share{
-			ID:        primitive.NewObjectID(),
-			OwnerID:   userID,
-			ItemID:    item.ID,
-			Type:      item.Type,
-			Code:      code,
-			Name:      item.Name,
-			Size:      size,
-			Status:    "active",
-			CreatedAt: now,
-			UpdatedAt: now,
+			ID:           primitive.NewObjectID(),
+			OwnerID:      userID,
+			ItemID:       item.ID,
+			Type:         item.Type,
+			Code:         code,
+			Name:         item.Name,
+			Size:         size,
+			Status:       "active",
+			PasswordHash: passwordHash,
+			HasPassword:  hasPassword,
+			ExpiresAt:    expiresAt,
+			CreatedAt:    now,
+			UpdatedAt:    now,
 		}
 		if _, err := shareColl.InsertOne(ctx, shareRecord); err != nil {
 			if mongo.IsDuplicateKeyError(err) {
@@ -407,6 +480,14 @@ func TransferShareItems(c *gin.Context) {
 	}
 
 	// 目标文件夹校验
+	if isShareExpired(share) {
+		c.JSON(http.StatusGone, gin.H{"error": "该分享链接已过期"})
+		return
+	}
+	if !checkSharePassword(share, c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "提取码不正确"})
+		return
+	}
 	var targetParent *primitive.ObjectID = nil
 	if req.TargetParentID != "" && req.TargetParentID != "root" {
 		tpid, err := primitive.ObjectIDFromHex(req.TargetParentID)
@@ -479,12 +560,13 @@ func TransferShareItems(c *gin.Context) {
 	var transferred []gin.H
 	var skipped []gin.H
 	for _, s := range srcs {
-		// 防重: 相同根条目且目标位置相同则跳过
+		// 防重: 相同根条目且目标位置相同且未删除则跳过
 		var dup models.DiskItem
 		err = collection.FindOne(ctx, bson.M{
 			"user_id":        userID,
 			"parent_id":      targetParent,
 			"origin_item_id": s.item.ID,
+			"is_deleted":     bson.M{"$ne": true},
 		}).Decode(&dup)
 		if err == nil {
 			skipped = append(skipped, gin.H{"id": s.item.ID.Hex(), "name": s.item.Name})
@@ -505,6 +587,10 @@ func TransferShareItems(c *gin.Context) {
 			return
 		}
 		transferred = append(transferred, gin.H{"id": s.item.ID.Hex(), "name": s.item.Name})
+	}
+
+	if len(transferred) > 0 {
+		_, _ = db.MongoDB.Collection(db.CollShares).UpdateOne(ctx, bson.M{"_id": share.ID}, bson.M{"$inc": bson.M{"transfer_count": len(transferred)}})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
